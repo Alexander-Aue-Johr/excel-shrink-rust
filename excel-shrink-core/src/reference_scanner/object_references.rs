@@ -5,15 +5,18 @@ static FORMULAS: OnceLock<Regex> = OnceLock::new();
 static LINKS: OnceLock<Regex> = OnceLock::new();
 static PIVOT_SOURCES: OnceLock<Regex> = OnceLock::new();
 static PIVOT_LOCATIONS: OnceLock<Regex> = OnceLock::new();
+static PIVOT_CHART_SOURCE: OnceLock<Regex> = OnceLock::new();
 
 impl PreparedReferenceScanner<'_> {
-    /// Collect the first cell of each explicit chart source reference.
-    /// Excel can derive a source-linked axis format from this cell even when
-    /// it contains no value. Retaining the entire source range is unnecessary.
-    /// Call this only for chart parts; ordinary formula inputs have no such
-    /// first-cell formatting dependency.
+    /// Ordinary charts can derive an axis format from the first source cell.
+    /// PivotCharts also consume blank-cell formats throughout their source ranges.
+    /// Keep those ranges as sparse rectangles, without enumerating their cells.
+    /// Call this only for chart parts.
     pub fn scan_chart_format_anchors(&self, xml: &[u8]) -> ProtectedWorkbookRefs {
         let mut anchors = ProtectedWorkbookRefs::default();
+        let pivot_chart = PIVOT_CHART_SOURCE
+            .get_or_init(|| Regex::new(r"<(?:[\w.-]+:)?pivotSource\b").unwrap())
+            .is_match(xml);
         let formulas = FORMULAS.get_or_init(|| {
             Regex::new(r"(?is)<(?:[\w.-]+:)?(?:f|FmlaLink|FmlaRange)\b[^>]*>([^<]*)</").unwrap()
         });
@@ -26,6 +29,15 @@ impl PreparedReferenceScanner<'_> {
                 else {
                     continue;
                 };
+                if pivot_chart {
+                    extract_reference_token_for_sheet_bytes(
+                        reference,
+                        Some(sheet),
+                        &self.sheet_name_to_file,
+                        &mut anchors,
+                    );
+                    continue;
+                }
                 let first = match parse_reference_token(reference) {
                     Some(
                         ParsedReferenceToken::Single(first) | ParsedReferenceToken::Range(first, _),
@@ -199,6 +211,34 @@ mod tests {
         assert!(!anchors.contains("sheet2", 3, 7));
         assert_eq!(anchors.by_sheet["sheet1"].cell_ref_count(), 1);
         assert_eq!(anchors.by_sheet["sheet1"].range_ref_count(), 0);
+    }
+
+    /// DoublingBy2020 - ProjectDatabase - public final_811742c0ca71.xlsx:
+    /// missing blank formats D6, C9:C12, D14 and C15:C16 changed PivotChart labels
+    /// on C&G (Chart 5) and C&G for report (Chart 1) from integers to decimals.
+    /// Restoring only these eight blank cells removed both native differences.
+    #[test]
+    fn pivot_chart_format_anchors_preserve_the_source_range_without_expanding_cells() {
+        let names = HashMap::from([("Pvt_byLocation".into(), "sheet20".into())]);
+        let scanner = PreparedReferenceScanner::new(&[], Some(&names), None);
+        let anchors = scanner.scan_chart_format_anchors(
+            br#"<c:chartSpace><c:pivotSource/><c:numRef><c:f>Pvt_byLocation!$D$5:$D$25</c:f></c:numRef></c:chartSpace>"#,
+        );
+        assert!(anchors.contains("sheet20", 4, 5));
+        assert!(anchors.contains("sheet20", 4, 6));
+        assert!(anchors.contains("sheet20", 4, 25));
+        assert!(!anchors.contains("sheet20", 3, 6));
+        assert!(!anchors.contains("sheet20", 4, 26));
+        assert_eq!(anchors.by_sheet["sheet20"].cell_ref_count(), 0);
+        assert_eq!(anchors.by_sheet["sheet20"].range_ref_count(), 1);
+
+        let whole_column = scanner.scan_chart_format_anchors(
+            br#"<pivotSource/><f>Pvt_byLocation!D:D</f>"#,
+        );
+        assert!(whole_column.contains("sheet20", 4, 1));
+        assert!(whole_column.contains("sheet20", 4, 1_048_576));
+        assert_eq!(whole_column.by_sheet["sheet20"].cell_ref_count(), 0);
+        assert_eq!(whole_column.by_sheet["sheet20"].range_ref_count(), 1);
     }
 
     #[test]

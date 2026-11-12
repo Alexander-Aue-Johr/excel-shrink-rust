@@ -3452,10 +3452,9 @@ fn process_file(
         if part.starts_with("xl/charts/") {
             let anchors = scanner.scan_chart_format_anchors(xml);
             for (sheet, references) in anchors.by_sheet {
-                chart_format_anchors
-                    .refs_for_sheet_mut(&sheet)
-                    .cells
-                    .extend(references.cells);
+                let target = chart_format_anchors.refs_for_sheet_mut(&sheet);
+                target.cells.extend(references.cells);
+                target.ranges.extend(references.ranges);
             }
         }
     }

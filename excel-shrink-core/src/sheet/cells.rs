@@ -198,8 +198,8 @@ pub(crate) fn replace_parsed_cell_with_empty_style_policy<'a, 'r>(
         ),
     };
 
-    // Chart axes can inherit the first source cell's format even if it is blank.
-    // Keep the explicit XF, rather than retaining the whole chart source range.
+    // Chart axes and PivotChart labels can inherit formats from blank source cells.
+    // The scanner supplies first-cell anchors or sparse PivotChart source ranges.
     if !has_cell_content && params.chart_format_anchors.contains(
         &params.zip_info_filename,
         cell.col_num,
