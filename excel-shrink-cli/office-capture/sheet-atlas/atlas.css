@@ -77,3 +77,34 @@
 [data-theme="light"] .legend-box.unknown { background: #e5edf2; border-color: #819aa8; }
 [data-theme="light"] .explorer-item:hover,
 [data-theme="light"] .pipeline-option:hover { background: #edf2f5; }
+
+.reduction-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: .8rem 1.5rem;
+  border-bottom: 1px solid var(--border, #34434b);
+}
+.reduction-controls label, .reduction-presets {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.reduction-presets [aria-pressed="true"] {
+  outline: 2px solid currentColor;
+}
+
+.legend-box.verified-regression {
+  background-color: #b74913;
+  background-image: repeating-linear-gradient(45deg, transparent 0 3px, #6d2606 3px 4px), repeating-linear-gradient(-45deg, transparent 0 3px, #6d2606 3px 4px);
+}
+.legend-box.suspected-rendering {
+  background: repeating-linear-gradient(0deg, #fff0ce 0 3px, #c5aa76 3px 4px);
+}
+.legend-box.formula-variation {
+  background: radial-gradient(#756294 1px, transparent 1px) 0 0 / 4px 4px #e9e4f7;
+}
+.legend-box.deterministic-exclusion { background: #e1eaf0; border-color: #7a94a6; }
+.legend-box.empty-extent { background: #eceeef; border: 2px solid #7c858b; }
+.legend-box.review-required { background: #f2e9dd; border-color: #8d7556; }

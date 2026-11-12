@@ -80,7 +80,7 @@ pub(crate) fn label_atlas(root: &Path, labels: &Path) -> Result<()> {
     let labels = read_json_file(labels)?;
     anyhow::ensure!(
         labels.is_object(),
-        "Atlas labels must be keyed by source run ID"
+        "Atlas labels must be keyed by pair ID or source run ID"
     );
     for label in labels.as_object().unwrap().values() {
         anyhow::ensure!(
@@ -98,13 +98,11 @@ pub(crate) fn label_atlas(root: &Path, labels: &Path) -> Result<()> {
 }
 
 pub(super) fn copy_labels(source: &Path, destination: &Path) -> Result<()> {
-    if source.join("atlas-cohort.json").is_file() {
-        let path = evidence::confined_file(source, "atlas-cohort.json")?;
-        evidence::write_new(&destination.join("atlas-cohort.json"), &fs::read(path)?)?;
-    }
-    if source.join("atlas-labels.json").is_file() {
-        let labels = evidence::confined_file(source, "atlas-labels.json")?;
-        evidence::write_new(&destination.join("atlas-labels.json"), &fs::read(labels)?)?;
+    for name in ["atlas-cohort.json", "atlas-labels.json", "atlas-reductions.json", "atlas-reviews.json"] {
+        if source.join(name).is_file() {
+            let path = evidence::confined_file(source, name)?;
+            evidence::write_new(&destination.join(name), &fs::read(path)?)?;
+        }
     }
     Ok(())
 }
@@ -151,7 +149,8 @@ fn cohort_books(cohort: &Value) -> Result<BTreeMap<String, Value>> {
         anyhow::ensure!(ranks.insert((corpus, rank)), "Duplicate cohort rank");
         let id = digest(&json!([corpus, name, original]))?;
         let book = json!({"id":id,"name":name,"corpus":corpus,"rank":rank,
-            "original_identity":original,"inventory_complete":false,"sheets":[],"observations":[],
+            "original_identity":original,"inventory_complete":false,
+            "sheets":entry.get("sheets").filter(|value| value.is_array()).cloned().unwrap_or(json!([])),"observations":[],
             "cohort_entry":entry});
         anyhow::ensure!(books.insert(id, book).is_none(), "Duplicate cohort workbook");
     }
@@ -204,6 +203,35 @@ pub(super) fn write(root: &Path, run: &Value) -> Result<std::path::PathBuf> {
                     },
             )
         })?;
+    // Producer measurements refer to the input and output before Excel captures.
+    // Review decisions additionally belong to this immutable report run.
+    for (file, field) in [
+        ("atlas-reductions.json", "reduction"),
+        ("atlas-reviews.json", "review"),
+    ] {
+        if !root.join(file).is_file() {
+            continue;
+        }
+        let annotations = read_json_file(&evidence::confined_file(root, file)?)?;
+        let entries = if field == "review" {
+            anyhow::ensure!(
+                annotations["schema"] == 1 && annotations["run_id"] == run["run_id"],
+                "Atlas reviews must belong to this report run"
+            );
+            annotations["workbooks"].as_object()
+        } else {
+            annotations.as_object()
+        }
+        .context("Atlas annotations must be keyed by original SHA-256")?;
+        for book in books.values_mut() {
+            if let Some(annotation) = book["original_identity"]
+                .as_str()
+                .and_then(|identity| entries.get(identity))
+            {
+                book[field] = annotation.clone();
+            }
+        }
+    }
     let mut books: Vec<_> = books.into_values().collect();
     books.sort_by(|a, b| {
         a["corpus"].as_str().cmp(&b["corpus"].as_str())
@@ -240,11 +268,15 @@ fn append_observation(
 ) -> Result<()> {
     let source = source_metadata(run, pair);
     let run_id = source["run_id"].as_str().unwrap_or("unknown");
-    let label = labels.get(run_id).or_else(|| {
-        pair["merge_source"]["source_run_sha256"]
-            .as_str()
-            .and_then(|id| labels.get(id))
-    });
+    let label = pair["id"]
+        .as_str()
+        .and_then(|id| labels.get(id))
+        .or_else(|| labels.get(run_id))
+        .or_else(|| {
+            pair["merge_source"]["source_run_sha256"]
+                .as_str()
+                .and_then(|id| labels.get(id))
+        });
     let atlas = label.unwrap_or(&source["config"]["atlas"]);
     let corpus = atlas["corpus"]
         .as_str()
@@ -538,8 +570,26 @@ mod tests {
             "schema":1,"workbooks":[{"corpus":"Corpus","name":"book.xlsx",
                 "rank":1,"original_sha256":"0".repeat(64)}]
         }))?)?;
+        fs::write(root.join("atlas-reductions.json"), serde_json::to_vec(&json!({
+            ("0".repeat(64)): {"workbook_percent": 96.0, "worksheet_percent_by_name": {"Data": 99.0}}
+        }))?)?;
+        fs::write(root.join("atlas-reviews.json"), serde_json::to_vec(&json!({
+            "schema":1, "run_id":"collection", "workbooks": {
+                ("0".repeat(64)): {"candidate_sha256":"1".repeat(64),"sheets":{
+                    "Data":{"category":"review_required","review_status":"visual_review_required"}
+                }}
+            }
+        }))?)?;
         write(&root, &run)?;
         let catalog = catalog(&root)?;
+        let metadata_copy = root.join("metadata-copy");
+        fs::create_dir_all(&metadata_copy)?;
+        copy_labels(&root.canonicalize()?, &metadata_copy)?;
+        for name in ["atlas-reductions.json", "atlas-reviews.json"] {
+            assert_eq!(fs::read(root.join(name))?, fs::read(metadata_copy.join(name))?);
+        }
+        assert_eq!(catalog["books"][0]["review"]["sheets"]["Data"]["review_status"], "visual_review_required");
+        assert_eq!(catalog["books"][0]["reduction"]["workbook_percent"], 96.0);
         assert_eq!(catalog["books"].as_array().unwrap().len(), 1);
         assert_eq!(catalog["variants"].as_array().unwrap().len(), 2);
         let book = &catalog["books"][0];

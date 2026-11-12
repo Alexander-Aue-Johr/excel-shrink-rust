@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import { paintSheetCard, getSheetLayout, atlasColors } from './card-painter.js';
-import { assetUrl, loadImage, sheetSummary, sheetEvidence } from './model.js';
+import { assetUrl, loadImage, sheetSummary, sheetEvidence, reviewAppearance } from './model.js';
 
 const CARD_WIDTH = 1;
 const CARD_HEIGHT = .7;
@@ -170,19 +170,46 @@ export class AtlasGallery {
     const summaries = observations.map(o => sheetSummary(o, entry.sheet.name)).filter(Boolean);
     const evidence = sheetEvidence(summaries);
     const count = summaries.reduce((sum, s) => sum + s.differences, 0);
+    const review = entry.book.reduction ? reviewAppearance(entry.book, entry.sheet, evidence) : null;
     const incomplete = observations.some(o => !o.detail || !String(o.status).startsWith('completed'));
     const ctx = entry.canvas.getContext('2d');
     ctx.setTransform(entry.canvas.width / 420, 0, 0, entry.canvas.height / 294, 0, 0);
-    ctx.fillStyle = count ? colors.observedFill : evidence.captures ? colors.checkedFill : colors.tile;
+    ctx.fillStyle = review?.fill || (count ? colors.observedFill : evidence.captures ? colors.checkedFill : colors.tile);
     ctx.fillRect(0, 0, 420, 294);
-    ctx.strokeStyle = count ? colors.observedEdge : evidence.captures ? colors.checkedEdge : colors.tileEdge;
+    ctx.strokeStyle = review?.edge || (count ? colors.observedEdge : evidence.captures ? colors.checkedEdge : colors.tileEdge);
     ctx.lineWidth = 3;
     ctx.strokeRect(1, 1, 418, 292);
-    ctx.fillStyle = count ? colors.observedText : colors.muted;
+    if (review && review.pattern !== 'none') {
+      ctx.save();
+      ctx.strokeStyle = review.edge;
+      ctx.fillStyle = review.edge;
+      ctx.globalAlpha = .16;
+      ctx.lineWidth = 1;
+      if (review.pattern === 'horizontal') {
+        for (let y = 8; y < 294; y += 12) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(420, y); ctx.stroke();
+        }
+      } else if (review.pattern === 'cross') {
+        for (let x = -294; x < 714; x += 14) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 294, 294);
+          ctx.moveTo(x, 294); ctx.lineTo(x + 294, 0); ctx.stroke();
+        }
+      } else if (review.pattern === 'dots') {
+        for (let y = 10; y < 294; y += 16) {
+          for (let x = 10; x < 420; x += 16) ctx.fillRect(x, y, 2, 2);
+        }
+      } else if (review.pattern === 'edge') {
+        ctx.lineWidth = 9;
+        ctx.strokeRect(5, 5, 410, 284);
+      }
+      ctx.restore();
+    }
+    ctx.fillStyle = review?.text || (count ? colors.observedText : colors.muted);
     ctx.font = '18px Segoe UI'; ctx.fillText(String(entry.sheet.order + 1).padStart(2, '0'), 15, 27);
     ctx.font = '20px Segoe UI'; ctx.fillText(entry.sheet.name.slice(0, 32), 15, 150);
     ctx.font = '16px Segoe UI';
-    ctx.fillText(evidence.label.split(' · ')[0], 15, 267);
+    ctx.fillText(review?.label || evidence.label.split(' · ')[0], 15, 267);
+    if (review?.reviewLabel) ctx.fillText(review.reviewLabel, 15, 237);
     const badges = [evidence.planned && 'P', evidence.indirect && 'I', evidence.conservative && 'F'].filter(Boolean);
     ctx.fillText(badges.join(' '), 325, 27);
     if (incomplete) ctx.fillText('Incomplete', 15, 58);
@@ -190,7 +217,7 @@ export class AtlasGallery {
     entry.button.classList.toggle('has-differences', count > 0);
     entry.button.classList.toggle('has-checked-captures', !count && evidence.captures > 0);
     entry.button.classList.toggle('is-incomplete', incomplete);
-    entry.button.setAttribute('aria-label', `${entry.sheet.name}, ${evidence.label}${evidence.planned ? ', capture plan retained' : ''}${evidence.indirect ? ', conditional-formatting dependency candidate' : ''}${evidence.conservative ? ', conservative rule capture' : ''}${incomplete ? ', incomplete' : ''}`);
+    entry.button.setAttribute('aria-label', `${entry.sheet.name}, ${review?.label || evidence.label}${evidence.planned ? ', capture plan retained' : ''}${evidence.indirect ? ', conditional-formatting dependency candidate' : ''}${evidence.conservative ? ', conservative rule capture' : ''}${incomplete ? ', incomplete' : ''}`);
     entry.metadata.textContent = summaries.find(s => s.rows)?.rows
       ? `Envelope · ${summaries.find(s => s.rows).rows} rows · ${summaries.find(s => s.columns)?.columns || '?'} columns`
       : entry.sheet.state;

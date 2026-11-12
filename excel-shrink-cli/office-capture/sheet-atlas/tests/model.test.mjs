@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { readGzip, contextKey, assetUrl, candidatePair, sheetSummary, recordedOutcome, groupOutcome } from '../model.js';
 import { bookLayout } from '../gallery.js';
-import { catalogCollections } from '../model.js';
+import { catalogCollections, reductionMatches, reviewAppearance } from '../model.js';
 
 test('optional cohorts match original identities while retaining source corpora and missing members', () => {
   const original = 'a'.repeat(64);
@@ -147,4 +147,29 @@ test('comparison header colors follow recorded verdicts and preserve unknown out
   assert.equal(groupOutcome(['original', 'same'], { original: 'equal', same: 'equal' }), 'equal');
   assert.equal(groupOutcome(['original', 'changed'], { original: 'equal', changed: 'different' }), 'different');
   assert.equal(groupOutcome(['original', 'missing'], { original: 'equal' }), 'unknown');
+});
+
+test('reduction filters preserve interval boundaries and distinguish workbook from worksheet rates', () => {
+  const book = { reduction: { workbook_percent: 70, worksheet_percent_by_name: { Data: 95, Summary: 99.5 } } };
+  assert.equal(reductionMatches(book, { scope: 'workbook', min: 95, max: 100, exclusiveMin: true }), false);
+  assert.equal(reductionMatches(book, { scope: 'worksheet', min: 95, max: 100, exclusiveMin: true }), true);
+  assert.equal(reductionMatches(book, { scope: 'worksheet', min: 99.6, max: 100 }), false);
+  assert.equal(reductionMatches(book, { scope: 'worksheet', min: 90, max: 95 }), true);
+  assert.equal(reductionMatches(book, { scope: 'workbook', min: 50, max: 70, exclusiveMax: true }), false);
+  assert.equal(reductionMatches({}, { scope: 'worksheet', min: 0, max: 100 }), false);
+  assert.equal(reductionMatches({}, { scope: 'all' }), true);
+});
+
+test('review markings require an explicit researcher decision for the current candidate', () => {
+  const book = { reduction: { candidate_sha256: 'a'.repeat(64) }, review: { candidate_sha256: 'a'.repeat(64), sheets: { Data: { category: 'regression', review_status: 'visual_review_required' } } } };
+  const evidence = { differences: 1, captures: 1 };
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).category, 'review_required');
+  book.review.sheets.Data = { category: 'rendering_suspected', review_status: 'visual_review_required' };
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).reviewLabel, 'Visual review required');
+  book.review.sheets.Data = { category: 'regression', review_status: 'researcher_reviewed' };
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).pattern, 'cross');
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).reviewLabel, 'Researcher reviewed');
+  book.review.candidate_sha256 = 'b'.repeat(64);
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).category, 'review_required');
+  assert.equal(reviewAppearance({}, { name: 'Data' }, { captures: 0, differences: 0 }).category, 'unavailable');
 });

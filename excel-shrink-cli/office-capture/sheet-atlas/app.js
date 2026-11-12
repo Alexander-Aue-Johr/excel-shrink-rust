@@ -1,9 +1,13 @@
 import { AtlasGallery } from './gallery.js';
 import { ComparisonView } from './comparison.js';
-import { readGzip, assetUrl, loadSheet, comparisonContext, sheetSummary, sheetEvidence, catalogCollections } from './model.js';
+import { readGzip, assetUrl, loadSheet, comparisonContext, sheetSummary, sheetEvidence, catalogCollections, reductionMatches, reviewAppearance } from './model.js';
 
 const $ = id => document.getElementById(id);
 const state = { corpus: null, selected: new Set(), book: null, sheet: null, detail: null, compare: false, token: 0 };
+let reductionFilter = { scope: 'all', min: 0, max: 100 };
+let reductionPage = 0;
+const reductionPageSize = 49;
+let refreshReductionPage = () => {};
 let catalog;
 let collections;
 let gallery;
@@ -33,7 +37,14 @@ function button(text, action, className = 'explorer-item') {
 }
 
 function collection() { return collections.find(entry => entry.value === state.corpus); }
-function books() { return collection()?.books || []; }
+function matchingBooks() {
+  return (collection()?.books || []).filter(book => reductionMatches(book, reductionFilter));
+}
+function books() {
+  const matches = matchingBooks();
+  if (!catalog?.books.some(book => book.reduction)) return matches;
+  return matches.slice(reductionPage * reductionPageSize, (reductionPage + 1) * reductionPageSize);
+}
 function activeVariants() { return new Set(books().flatMap(book => book.observations.map(o => o.variant))); }
 function selectedVariants() {
   const active = activeVariants();
@@ -107,6 +118,7 @@ async function openFinding(book, sheet, id) {
         $('comparison-host').replaceChildren();
         comparison = new ComparisonView($('comparison-host'), { onBack: back });
       }
+      if (book.reduction) context.review = reviewAppearance(book, sheet, sheetEvidence(summaries(book, sheet)));
       comparison.setContext(context);
     }
     const unavailable = [...selectedVariants()].filter(id => !context.variants.includes(id)).map(id => names[id]);
@@ -138,6 +150,13 @@ function render() {
   $('viewer-layout').hidden = state.compare;
   $('compare-page').hidden = !state.compare;
   $('back-button').disabled = !state.book;
+  const review = state.book?.reduction && state.sheet
+    ? reviewAppearance(state.book, state.sheet, sheetEvidence(summaries(state.book, state.sheet))) : null;
+  const status = document.querySelector('.changes-only');
+  status.textContent = review
+    ? [...new Set([review.label, review.reviewLabel].filter(Boolean))].join(' · ')
+    : 'Visual changes after processing';
+  status.dataset.review = review?.category || '';
   $('breadcrumbs').replaceChildren(button(collection().label, overview, 'quiet-button'));
   if (state.book) $('breadcrumbs').append(button(state.book.name, () => openBook(state.book), 'quiet-button'));
   if (state.sheet) $('breadcrumbs').append(element('span', '', state.sheet.name));
@@ -152,10 +171,14 @@ function render() {
     $('gallery-description').textContent = `${state.book.sheets.length} sheets · ${changedSheets(state.book)} with recorded changes${coverageText(state.book)}`
       + (state.book.inventory_complete ? '' : ' · Sheet inventory is unavailable');
   } else {
-    $('gallery-description').textContent = `${books().length} workbooks · ${books().reduce((sum, book) => sum + book.sheets.length, 0)} sheets · ${catalog.variants.length} recorded runs`;
+    $('gallery-description').textContent = `${books().length} workbooks · ${books().reduce((sum, book) => sum + book.sheets.length, 0)} sheets · ${catalog.variants.length} recorded variants`;
     if (collection().missing.length) {
       $('gallery-description').textContent += ` · ${collection().missing.length} collection members unavailable`;
     }
+  }
+  if (!state.book && !matchingBooks().length && catalog.books.some(book => book.reduction)) {
+    $('gallery-title').textContent = 'No workbooks match this filter';
+    $('gallery-description').textContent = 'Adjust the reduction percentage or measurement.';
   }
   $('gallery-hint').textContent = state.sheet ? 'Red finding → native comparison' : state.book ? 'Sheet → details' : 'Workbook → all sheets';
   $('rail-explanation').textContent = 'Δ Difference, cause unclassified. = No difference in compared captures. ? No pixel comparison. P Capture plan. I Conditional-formatting dependency candidate. F Conservative rule capture. A rule capture can cover part of a sheet. Full-sheet fallback and causal attribution require separate evidence. Dashed borders mark incomplete runs.';
@@ -211,11 +234,98 @@ function renderSidebar() {
 function corpusChanged() {
   state.corpus = $('corpus-select').value;
   state.token++; state.book = null; state.sheet = null; state.detail = null; state.compare = false;
+  refreshReductionPage();
   gallery.setBooks(books(), state.selected); render();
 }
 
+function attachReductionControls() {
+  if (!catalog.books.some(book => book.reduction)) return;
+  const controls = element('section', 'reduction-controls');
+  controls.setAttribute('aria-label', 'Reduction filter');
+  const scopeLabel = element('label', '', 'Reduction measured per ');
+  const scope = element('select');
+  scope.setAttribute('aria-label', 'Reduction measurement');
+  for (const [value, text] of [
+    ['all', 'All selected workbooks'],
+    ['either', 'Workbook or any worksheet'],
+    ['workbook', 'Workbook payload bytes'],
+    ['worksheet', 'Worksheet XML bytes'],
+  ]) {
+    const option = element('option', '', text);
+    option.value = value;
+    scope.append(option);
+  }
+  scopeLabel.append(scope);
+  const minimumLabel = element('label', '', 'Minimum reduction ');
+  const minimum = element('input');
+  minimum.type = 'range';
+  minimum.min = '0';
+  minimum.max = '100';
+  minimum.step = '0.1';
+  minimum.value = '0';
+  minimum.setAttribute('aria-label', 'Minimum reduction percent');
+  const value = element('output', '', '0%');
+  minimumLabel.append(minimum, value);
+  const presets = element('div', 'reduction-presets');
+  const pageStatus = element('output');
+  const previousPage = button('Previous', () => changePage(-1), 'quiet-button');
+  const nextPage = button('Next', () => changePage(1), 'quiet-button');
+  const definitions = [
+    ['Over 95%', 95, 100, true, false],
+    ['90–95%', 90, 95, false, false],
+    ['80–90%', 80, 90, false, true],
+    ['50–80%', 50, 80, false, true],
+  ];
+  refreshReductionPage = () => {
+    const pages = Math.max(1, Math.ceil(matchingBooks().length / reductionPageSize));
+    reductionPage = Math.max(0, Math.min(reductionPage, pages - 1));
+    pageStatus.textContent = `${matchingBooks().length} workbooks · Page ${reductionPage + 1} of ${pages}`;
+    previousPage.disabled = reductionPage === 0;
+    nextPage.disabled = reductionPage >= pages - 1;
+  };
+  function changePage(direction) {
+    reductionPage += direction;
+    corpusChanged();
+  }
+  function refresh() {
+    reductionPage = 0;
+    value.textContent = `${minimum.value}%`;
+    corpusChanged();
+  }
+  function clearPresets() {
+    for (const preset of presets.children) preset.setAttribute('aria-pressed', 'false');
+  }
+  scope.addEventListener('change', () => {
+    reductionFilter.scope = scope.value;
+    refresh();
+  });
+  minimum.addEventListener('input', () => {
+    if (scope.value === 'all') scope.value = 'either';
+    reductionFilter = { scope: scope.value, min: Number(minimum.value), max: 100 };
+    clearPresets();
+    refresh();
+  });
+  for (const [text, min, max, exclusiveMin, exclusiveMax] of definitions) {
+    const preset = button(text, () => {
+      if (scope.value === 'all') scope.value = 'either';
+      reductionFilter = { scope: scope.value, min, max, exclusiveMin, exclusiveMax };
+      minimum.value = String(min);
+      clearPresets();
+      preset.setAttribute('aria-pressed', 'true');
+      refresh();
+    }, 'quiet-button');
+    preset.setAttribute('aria-pressed', 'false');
+    presets.append(preset);
+  }
+  const stages = new Set(catalog.books.map(book => book.cohort_entry?.selection_stage).filter(Boolean));
+  const cohortScope = element('span', 'reduction-cohort', stages.size === 1 && stages.has('over95')
+    ? 'Stage 1 · over 95% in workbook or any worksheet' : 'Filters apply to the current report cohort');
+  controls.append(cohortScope, scopeLabel, minimumLabel, presets, previousPage, pageStatus, nextPage);
+  $('workspace').before(controls);
+}
+
 function attachControls() {
-  $('corpus-select').addEventListener('change', corpusChanged);
+  $('corpus-select').addEventListener('change', () => { reductionPage = 0; corpusChanged(); });
   $('home-button').addEventListener('click', overview);
   $('back-button').addEventListener('click', back);
   $('back-to-sheet').addEventListener('click', back);
@@ -275,7 +385,7 @@ async function start() {
     book: book => { state.token++; state.book = book; state.sheet = null; state.detail = null; render(); },
     sheet: openSheet, findings: openFinding,
     renderer: mode => {
-      $('renderer-status').textContent = mode === 'webgl' ? 'Three.js · WebGL' : mode === 'css' ? 'Flache CSS-Ansicht' : 'WebGL unavailable · choose Flat · CSS';
+      $('renderer-status').textContent = mode === 'webgl' ? 'Three.js · WebGL' : mode === 'css' ? 'Flat CSS view' : 'WebGL unavailable · choose Flat · CSS';
       $('webgl-button').setAttribute('aria-pressed', String(mode === 'webgl'));
       $('css-button').setAttribute('aria-pressed', String(mode === 'css'));
       let note = $('webgl-note');
@@ -288,6 +398,7 @@ async function start() {
   });
   comparison = new ComparisonView($('comparison-host'), { onBack: back });
   attachControls();
+  attachReductionControls();
   if (!collections.length) { $('gallery-title').textContent = 'No recorded workbooks'; return; }
   const query = new URLSearchParams(location.search);
   if (collections.some(entry => entry.value === query.get('collection'))) {
@@ -299,6 +410,9 @@ async function start() {
 
   if (!books().includes(book)) {
     $('corpus-select').value = book.corpus;
+    state.corpus = book.corpus;
+    const index = matchingBooks().indexOf(book);
+    reductionPage = index < 0 ? 0 : Math.floor(index / reductionPageSize);
     corpusChanged();
   }
   const sheet = book.sheets.find(entry => entry.name === query.get('sheet'));

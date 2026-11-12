@@ -25,6 +25,17 @@ const CSS = `
 .scv-pane-head{height:66px;min-height:66px;display:flex;flex-direction:column;justify-content:center;padding:7px 12px;gap:3px;overflow:hidden;border-bottom:1px solid var(--scv-line)}
 .scv-pane-head[data-outcome=equal]{background:#234d40;color:#e0f5e8;border-color:#638f7e}
 .scv-pane-head[data-outcome=different]{background:#5a3039;color:#ffe5e8;border-color:#a4646d}
+.scv-pane-head[data-review-pattern=horizontal] {
+  background-image: repeating-linear-gradient(0deg, transparent 0 7px, rgba(149,97,24,.12) 7px 8px);
+}
+.scv-pane-head[data-review-pattern=cross] {
+  background-image: repeating-linear-gradient(45deg, transparent 0 7px, rgba(0,0,0,.15) 7px 8px),
+    repeating-linear-gradient(-45deg, transparent 0 7px, rgba(0,0,0,.15) 7px 8px);
+}
+.scv-pane-head[data-review-pattern=dots] {
+  background-image: radial-gradient(rgba(73,52,100,.3) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
 .scv-pane-head[data-outcome=unknown]{background:#293e48;color:#d9e3e7}
 .scv-names{font-size:12px;font-weight:500;line-height:17px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .scv-pane-note{font-size:10px;line-height:13px;color:var(--scv-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -234,8 +245,9 @@ export class ComparisonView {
     this.root.append(this.toolbar, this.grid, this.footer);
   }
 
-  setContext({ sheet, change, variants, changes, names, notes, outcomes, motion = true }) {
+  setContext({ sheet, change, variants, changes, names, notes, outcomes, review, motion = true }) {
     Object.assign(NAMES, names || {});
+    this.review = review;
     this.notes = notes || {};
     this.outcomes = outcomes || {};
     if (this.destroyed) return;
@@ -334,6 +346,12 @@ export class ComparisonView {
       const names = el('div', 'scv-names', label); names.title = label;
       const outcome = groupOutcome(group.variants, this.outcomes);
       header.dataset.outcome = outcome;
+      if (outcome === 'different' && this.review) {
+        header.style.backgroundColor = this.review.fill;
+        header.style.color = this.review.text;
+        header.style.borderColor = this.review.edge;
+        header.dataset.reviewPattern = this.review.pattern;
+      }
       header.title = { equal: 'No recorded difference', different: 'Recorded difference', unknown: 'Not assessed' }[outcome];
       names.prepend(el('span', 'scv-verdict', { equal: '✓ ', different: 'Δ ', unknown: '? ' }[outcome]));
       const isReference = group.variants.includes('original');
@@ -341,6 +359,9 @@ export class ComparisonView {
       if (!this.differentPixels) note = 'No changed pixels in the shared image extent';
       const evidenceNotes = group.variants.map(id => this.notes[id]).filter(Boolean);
       if (evidenceNotes.length) note += ' · ' + [...new Set(evidenceNotes)].join(' / ');
+      if (outcome === 'different' && this.review) {
+        note = [...new Set([this.review.label, this.review.reviewLabel].filter(Boolean))].join(' · ');
+      }
       header.append(names, el('div', 'scv-pane-note', note));
       const stage = el('div', 'scv-stage');
       const canvas = el('canvas', 'scv-image');
@@ -377,7 +398,8 @@ export class ComparisonView {
 
   _select(change) {
     if (!change || change.id === this.change?.id) return;
-    this.setContext({ sheet: this.sheet, change, variants: this.variants, changes: this.changes, motion: this.motion });
+    this.setContext({ sheet: this.sheet, change, variants: this.variants, changes: this.changes,
+      names: NAMES, notes: this.notes, outcomes: this.outcomes, review: this.review, motion: this.motion });
     this.callbacks.onSelectChange?.(change);
   }
 

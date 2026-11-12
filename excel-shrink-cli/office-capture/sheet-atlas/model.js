@@ -231,3 +231,43 @@ export async function comparisonContext(sheet, change, names) {
     change: { ...change, x: 0, y: 0, w: width, h: height, native: true },
     variants: Object.keys(captures), names, notes, outcomes, changes: [], motion: true };
 }
+
+// Percentages refer to the recorded producer input and output, before Excel capture.
+export function reductionMatches(book, filter) {
+  if (!filter || filter.scope === 'all') return true;
+  const reduction = book.reduction;
+  if (!reduction) return false;
+  const worksheets = Object.values(reduction.worksheet_percent_by_name || {});
+  const values = filter.scope === 'workbook' ? [reduction.workbook_percent]
+    : filter.scope === 'either' ? [reduction.workbook_percent, ...worksheets] : worksheets;
+  return values.some(value => Number.isFinite(value)
+    && (filter.exclusiveMin ? value > filter.min : value >= filter.min)
+    && (filter.exclusiveMax ? value < filter.max : value <= filter.max));
+}
+
+export function reviewAppearance(book, sheet, evidence) {
+  const currentCandidate = book.reduction?.candidate_sha256;
+  const annotation = currentCandidate && book.review?.candidate_sha256 === currentCandidate
+    ? book.review.sheets?.[sheet.name] : null;
+  const reviewed = annotation?.review_status === 'researcher_reviewed';
+  let category = evidence.differences ? 'review_required' : evidence.captures ? 'unchanged' : 'unavailable';
+  if (reviewed && ['regression', 'rendering', 'volatile', 'empty_clip'].includes(annotation.category)) {
+    category = annotation.category;
+  } else if (evidence.differences && annotation?.category === 'rendering_suspected') {
+    category = 'rendering_suspected';
+  } else if (!evidence.differences && annotation?.category === 'deterministic_exclusion') {
+    category = 'deterministic_exclusion';
+  }
+  const appearances = {
+    regression: { fill: '#b74913', edge: '#6d2606', text: '#ffffff', pattern: 'cross', label: 'Verified visual regression' },
+    rendering: { fill: '#fff0ce', edge: '#956118', text: '#744b10', pattern: 'horizontal', label: 'Rendering variation' },
+    rendering_suspected: { fill: '#fff0ce', edge: '#956118', text: '#744b10', pattern: 'horizontal', label: 'Suspected rendering variation' },
+    volatile: { fill: '#e9e4f7', edge: '#756294', text: '#493464', pattern: 'dots', label: 'Explained formula variation' },
+    empty_clip: { fill: '#eceeef', edge: '#7c858b', text: '#465058', pattern: 'edge', label: 'Empty extent variation' },
+    unchanged: { fill: '#e3f1eb', edge: '#4c8a73', text: '#17644d', pattern: 'none', label: '= Compared captures unchanged' },
+    deterministic_exclusion: { fill: '#e1eaf0', edge: '#7a94a6', text: '#334f62', pattern: 'none', label: 'Deterministically excluded' },
+    review_required: { fill: '#f2e9dd', edge: '#8d7556', text: '#594832', pattern: 'none', label: 'Visual review required' },
+    unavailable: { fill: '#edf2f5', edge: '#819aa8', text: '#506773', pattern: 'none', label: 'No capture available' },
+  };
+  return { ...appearances[category], category, reviewLabel: reviewed ? 'Researcher reviewed' : evidence.differences ? 'Visual review required' : '' };
+}
