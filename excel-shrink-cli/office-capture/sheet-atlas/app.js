@@ -181,7 +181,7 @@ function render() {
     $('gallery-description').textContent = 'Adjust the reduction percentage or measurement.';
   }
   $('gallery-hint').textContent = state.sheet ? 'Red finding → native comparison' : state.book ? 'Sheet → details' : 'Workbook → all sheets';
-  $('rail-explanation').textContent = 'Δ Difference, cause unclassified. = No difference in compared captures. ? No pixel comparison. P Capture plan. I Conditional-formatting dependency candidate. F Conservative rule capture. A rule capture can cover part of a sheet. Full-sheet fallback and causal attribution require separate evidence. Dashed borders mark incomplete runs.';
+  $('rail-explanation').textContent = 'Δ Difference, cause unclassified. = No difference in compared captures. ? No pixel comparison. P Capture plan. I Conditional-formatting dependency candidate. F Conservative rule capture. D Conservative drawing bounds. A rule capture can cover part of a sheet. Full-sheet fallback and causal attribution require separate evidence. Dashed borders mark incomplete runs.';
   renderSidebar();
 }
 
@@ -196,6 +196,7 @@ function renderSidebar() {
     if (!state.detail.changes.length) list.append(element('p', 'atlas-capture-note', 'No recorded visual differences for this selection.'));
     list.append(element('p', 'atlas-capture-note', 'Uncaptured areas have no image. The map covers recorded coordinates, not a complete sheet rendering.'));
     for (const observation of state.book.observations.filter(o => state.selected.has(o.variant))) {
+      appendPlanningDetails(list, observation);
       if (observation.page) {
         const link = element('a', 'atlas-detail-link', `${names[observation.variant]} · detailed report`);
         link.href = assetUrl(observation.page); list.append(link);
@@ -213,6 +214,7 @@ function renderSidebar() {
       item.append(element('small', '', evidence.label));
       if (evidence.indirect) item.append(element('small', '', 'I · Conditional-formatting dependency candidate'));
       if (evidence.conservative) item.append(element('small', '', 'F · Conservative rule capture'));
+      if (evidence.drawingFallback) item.append(element('small', '', 'D · Conservative drawing bounds'));
     }
     if (!state.book.sheets.length) list.append(element('p', 'atlas-status', 'Sheet inventory is unavailable. This view does not establish visual equality.'));
     for (const observation of state.book.observations.filter(o => !o.detail)) {
@@ -229,6 +231,65 @@ function renderSidebar() {
       list.append(item);
     }
   }
+}
+
+function appendPlanningDetails(list, observation) {
+  const summary = observation.sheets?.[state.sheet.name];
+  if (!summary) return;
+  const details = element('details', 'atlas-planning');
+  details.append(element('summary', '', `${names[observation.variant]} · Capture planning and dependencies`));
+  const planning = summary.planning;
+  if (planning) {
+    const metrics = element('dl');
+    for (const [key, label] of [
+      ['requested_candidates', 'Requested candidates'],
+      ['selected_capture_regions', 'Selected capture regions'],
+      ['selected_grid_tiles', 'Selected grid tiles'],
+      ['skipped_outside_content', 'Excluded outside content'],
+      ['clipped_to_content', 'Clipped to content'],
+      ['background_tail_sampling', 'Uniform background tail sampling'],
+      ['cf_blank_tail_excluded', 'Conditional-formatting blank tail excluded'],
+    ]) {
+      if (planning[key] == null) continue;
+      metrics.append(element('dt', '', label), element('dd', '', String(planning[key])));
+    }
+    details.append(metrics);
+    if (planning.reason) details.append(element('p', '', `Selection reason · ${planning.reason}`));
+  } else {
+    details.append(element('p', '', 'Capture planning metadata was not retained for this observation.'));
+  }
+  details.append(element('p', '', 'Full-sheet fallback requires an explicit recorded decision. The detailed report contains the retained planning evidence.'));
+  for (const [key, label] of [
+    ['conditional_formatting', 'Conditional-formatting dependencies'],
+    ['chart_dependencies', 'Chart dependencies'],
+  ]) {
+    const decisions = summary[key];
+    if (!decisions?.length) continue;
+    const group = element('details');
+    group.append(element('summary', '', `${label} · ${decisions.length} decisions`));
+    const reasons = new Map();
+    for (const decision of decisions) {
+      const reason = `${decision.outcome || 'Outcome unrecorded'} · ${decision.reason || 'Reason unrecorded'}`;
+      reasons.set(reason, (reasons.get(reason) || 0) + 1);
+    }
+    const items = element('ul');
+    for (const [reason, count] of reasons) items.append(element('li', '', `${reason} · ${count}`));
+    group.append(items);
+    details.append(group);
+  }
+  const drawings = summary.native_drawing_bounds;
+  if (drawings?.length) {
+    const group = element('details');
+    group.append(element('summary', '', `Drawing-bound qualification · ${drawings.length} observations`));
+    const items = element('ul');
+    for (const decision of drawings) {
+      const outcome = decision.qualified ? 'Bounded drawing qualified' : 'Conservative drawing bounds retained';
+      items.append(element('li', '', `${decision.lane} · ${outcome} · ${decision.reason || 'Native object coverage verified'}`));
+    }
+    group.append(items);
+    details.append(group);
+  }
+  list.append(details);
 }
 
 function corpusChanged() {

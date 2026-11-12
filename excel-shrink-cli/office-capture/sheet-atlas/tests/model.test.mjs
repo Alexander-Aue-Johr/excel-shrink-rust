@@ -40,6 +40,9 @@ import { atlasColors } from '../card-painter.js';
 
 test('sheet badges preserve unknown causes and limit equality to retained captures', () => {
   assert.equal(sheetEvidence([]).outcome, 'unknown');
+  assert.equal(sheetEvidence([{ native_drawing_bounds: [{ qualified: false }] }]).drawingFallback, true);
+  assert.equal(sheetEvidence([{ native_drawing_bounds: [{ qualified: true }] }]).drawingFallback, false);
+  assert.equal(sheetEvidence([{ planning: { selected_capture_regions: 1000 } }]).drawingFallback, false);
   assert.equal(sheetEvidence([{ captures: 1 }]).outcome, 'checked');
   assert.equal(sheetEvidence([{ differences: 1, volatile_formula: true }]).outcome, 'difference');
   assert.match(sheetEvidence([{ differences: 1 }]).label, /unclassified/);

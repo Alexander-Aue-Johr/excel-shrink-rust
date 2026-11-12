@@ -118,13 +118,15 @@ export function sheetEvidence(summaries) {
     && (rule.referenced_input_changes > 0 || rule.formula_input_observations > 0));
   const conservative = rules.some(rule => rule.outcome === 'capture'
     && rule.reason === 'unsupported-rule-semantics');
+  const drawingFallback = summaries.some(value =>
+    value.native_drawing_bounds?.some(decision => decision.qualified === false));
   const outcome = differences ? 'difference' : captures ? 'checked' : 'unknown';
   const labels = {
     difference: 'Δ Recorded difference · cause unclassified',
     checked: '= No difference in compared captures',
     unknown: '? No pixel comparison retained',
   };
-  return { outcome, label: labels[outcome], planned, indirect, conservative, captures, differences };
+  return { outcome, label: labels[outcome], planned, indirect, conservative, drawingFallback, captures, differences };
 }
 
 export function loadDetail(observation) {

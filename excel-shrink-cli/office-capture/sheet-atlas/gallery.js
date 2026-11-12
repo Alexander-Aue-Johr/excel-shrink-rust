@@ -210,14 +210,14 @@ export class AtlasGallery {
     ctx.font = '16px Segoe UI';
     ctx.fillText(review?.label || evidence.label.split(' · ')[0], 15, 267);
     if (review?.reviewLabel) ctx.fillText(review.reviewLabel, 15, 237);
-    const badges = [evidence.planned && 'P', evidence.indirect && 'I', evidence.conservative && 'F'].filter(Boolean);
+    const badges = [evidence.planned && 'P', evidence.indirect && 'I', evidence.conservative && 'F', evidence.drawingFallback && 'D'].filter(Boolean);
     ctx.fillText(badges.join(' '), 325, 27);
     if (incomplete) ctx.fillText('Incomplete', 15, 58);
     entry.texture.needsUpdate = true;
     entry.button.classList.toggle('has-differences', count > 0);
     entry.button.classList.toggle('has-checked-captures', !count && evidence.captures > 0);
     entry.button.classList.toggle('is-incomplete', incomplete);
-    entry.button.setAttribute('aria-label', `${entry.sheet.name}, ${review?.label || evidence.label}${evidence.planned ? ', capture plan retained' : ''}${evidence.indirect ? ', conditional-formatting dependency candidate' : ''}${evidence.conservative ? ', conservative rule capture' : ''}${incomplete ? ', incomplete' : ''}`);
+    entry.button.setAttribute('aria-label', `${entry.sheet.name}, ${review?.label || evidence.label}${evidence.planned ? ', capture plan retained' : ''}${evidence.indirect ? ', conditional-formatting dependency candidate' : ''}${evidence.conservative ? ', conservative rule capture' : ''}${evidence.drawingFallback ? ', conservative drawing bounds' : ''}${incomplete ? ', incomplete' : ''}`);
     entry.metadata.textContent = summaries.find(s => s.rows)?.rows
       ? `Envelope · ${summaries.find(s => s.rows).rows} rows · ${summaries.find(s => s.columns)?.columns || '?'} columns`
       : entry.sheet.state;

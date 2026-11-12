@@ -108,3 +108,10 @@
 .legend-box.deterministic-exclusion { background: #e1eaf0; border-color: #7a94a6; }
 .legend-box.empty-extent { background: #eceeef; border: 2px solid #7c858b; }
 .legend-box.review-required { background: #f2e9dd; border-color: #8d7556; }
+
+.atlas-planning { margin: 12px 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; overflow-wrap: anywhere; }
+.atlas-planning summary { cursor: pointer; }
+.atlas-planning dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; }
+.atlas-planning dd { margin: 0; }
+.atlas-planning ul { padding-left: 18px; }
+.atlas-planning li { margin: 6px 0; }

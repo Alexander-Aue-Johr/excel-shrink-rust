@@ -422,6 +422,17 @@ fn append_observation(
                 }
             }
         }
+        for decision in report["native_drawing_bounds"].as_array().into_iter().flatten() {
+            let Some(name) = decision["sheet"].as_str() else {
+                continue;
+            };
+            let sheet = sheets.entry(name.to_owned())
+                .or_insert_with(|| json!({"differences":0,"captures":0}));
+            if sheet["native_drawing_bounds"].is_null() {
+                sheet["native_drawing_bounds"] = json!([]);
+            }
+            sheet["native_drawing_bounds"].as_array_mut().unwrap().push(decision.clone());
+        }
         for name in sheets.keys() {
             if !book["sheets"]
                 .as_array()
@@ -551,6 +562,8 @@ mod tests {
                 {"id":"1","name":"Data","order":0,"state":"visible"},
                 {"id":"2","name":"Empty","order":1,"state":"hidden"}]},
             "content_coverage":[{"sheet":"Data","selected_capture_regions":2}],
+            "native_drawing_bounds":[{"sheet":"Data","lane":"OR","qualified":false,
+                "reason":"Unsupported line namespace"}],
             "conditional_formatting":[{"left":"OR","right":"SDR","decisions":[
                 {"sheet":"Data","outcome":"capture","reason":"unsupported-rule-semantics"}]}],
             "comparisons":[{"left":"OR","right":"SDR","findings":[
@@ -596,6 +609,7 @@ mod tests {
         assert_eq!(book["sheets"][1]["name"], "Empty");
         assert_eq!(book["inventory_complete"], true);
         assert_eq!(book["observations"][0]["sheets"]["Data"]["planning"]["selected_capture_regions"], 2);
+        assert_eq!(book["observations"][0]["sheets"]["Data"]["native_drawing_bounds"][0]["qualified"], false);
         assert_eq!(book["observations"][0]["sheets"]["Data"]["conditional_formatting"][0]["reason"],
             "unsupported-rule-semantics");
         assert_eq!(book["observations"].as_array().unwrap().len(), 2);
