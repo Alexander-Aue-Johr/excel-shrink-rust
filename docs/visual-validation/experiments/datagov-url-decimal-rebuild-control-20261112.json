@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "workbook": "08.1_CalWave_BP1_ComponentContentModel_314be607bcce.xlsx",
+  "case_index": 35,
+  "scope": "One-file native full-rebuild control for a concatenated URL changing its numeric decimal separator.",
+  "native_original_control_seconds": 3.159042599989334,
+  "matched_rebuilt_cell_comparison_status": "equal_cell_contents",
+  "matched_rebuilt_cell_differences": 0,
+  "observations": {
+    "original_input": {
+      "sha256": "314be607bcce3632947d9fd4b166e77a507f496f4615e227a3e9676d02dabd7d",
+      "About_B5_xml": "<c r=\"B5\" s=\"3\" t=\"str\"><f>\"https://mhkdr.openei.org/models/Component%20Content%20Model%20v\"&amp;B3&amp;\".xlsx\"</f><v>https://mhkdr.openei.org/models/Component%20Content%20Model%20v2.1.xlsx</v></c>"
+    },
+    "sheetshrink_input": {
+      "sha256": "6f05a9eb125a44eb9ba250e5f7cffa24c10b8fb9c42f2b31f5309f243c3398bd",
+      "About_B5_xml": "<c r=\"B5\" s=\"3\" t=\"str\"><f>\"https://mhkdr.openei.org/models/Component%20Content%20Model%20v\"&amp;B3&amp;\".xlsx\"</f><v>https://mhkdr.openei.org/models/Component%20Content%20Model%20v2.1.xlsx</v></c>"
+    },
+    "rebuilt_original": {
+      "sha256": "b93135fd44ec8ca2186bef6c9cfdb3bb7b7385314b87cd6730151cde9fd46e64",
+      "About_B5_xml": "<c r=\"B5\" t=\"str\"><f>\"https://mhkdr.openei.org/models/Component%20Content%20Model%20v\"&amp;B3&amp;\".xlsx\"</f><v>https://mhkdr.openei.org/models/Component%20Content%20Model%20v2,1.xlsx</v></c>"
+    },
+    "rebuilt_sheetshrink": {
+      "sha256": "532ca4a215538531ad06d8f6304a096e0cfea697d2d5345c2f4add1df2f0bf71",
+      "About_B5_xml": "<c r=\"B5\" t=\"str\"><f>\"https://mhkdr.openei.org/models/Component%20Content%20Model%20v\"&amp;B3&amp;\".xlsx\"</f><v>https://mhkdr.openei.org/models/Component%20Content%20Model%20v2,1.xlsx</v></c>"
+    }
+  },
+  "conclusion": "The unchanged original and SheetShrink output produce identical saved cell contents after full rebuilding on the same host. The URL text change also occurs in the original control.",
+  "limits": "This controlled result applies to this workbook. Other differences require their own evidence."
+}
