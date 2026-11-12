@@ -513,14 +513,39 @@ fn read_order(zip: &mut ZipArchive<File>) -> Result<Vec<String>> {
     }
     let mut listed = BTreeSet::new();
     for name in &order { ensure!(listed.insert(name.clone()), "worksheet listed twice in workbook"); }
+    let sort_maps = worksheet_sort_maps(zip)?;
+    ensure!(listed.is_disjoint(&sort_maps), "workbook sheet refers to a sort map");
     let mut remaining = Vec::new();
     for i in 0..zip.len() {
         let file = zip.by_index(i)?; let name = file.name();
-        if cache::is_sheet(name) && !listed.contains(name) { remaining.push(name.to_owned()); }
+        if cache::is_sheet(name) && !listed.contains(name) && !sort_maps.contains(name) { remaining.push(name.to_owned()); }
     }
     remaining.sort_by_key(|n| (n.strip_prefix("xl/worksheets/sheet").and_then(|n| n.strip_suffix(".xml")).and_then(|n| n.parse::<u32>().ok()).unwrap_or(u32::MAX), n.clone()));
     order.extend(remaining);
     Ok(order)
+}
+
+// Excel stores sort history alongside worksheet XML. Its declared part type and
+// root must both identify a sort map before excluding it from cell comparison.
+fn worksheet_sort_maps(zip: &mut ZipArchive<File>) -> Result<BTreeSet<String>> {
+    let mut parts = BTreeSet::new();
+    let Some(types) = read_optional(zip, "[Content_Types].xml")? else {
+        return Ok(parts);
+    };
+    let mut reader = Reader::<128>::new(&types)?;
+    while let Some(tag) = reader.next()? {
+        if tag.kind == Kind::End || tag.local() != b"Override"
+            || tag.attr(b"ContentType")? != Some(b"application/vnd.ms-excel.wsSortMap+xml".as_slice()) {
+            continue;
+        }
+        let part = target_name(&decode_attr(tag.attr(b"PartName")?.context("sort map part name missing")?)?)?;
+        let bytes = read_optional(zip, &part)?.context("declared sort map missing")?;
+        let mut xml = Reader::<128>::new(&bytes)?;
+        let root = xml.next()?.context("sort map root missing")?;
+        ensure!(root.kind != Kind::End && root.local() == b"worksheetSortMap", "invalid sort map root");
+        parts.insert(part);
+    }
+    Ok(parts)
 }
 
 pub fn compare_workbook_values(left: &Path, right: &Path, policy: MissingCellPolicy, only: Option<&HashSet<String>>) -> Result<WorkbookComparisonReport> {

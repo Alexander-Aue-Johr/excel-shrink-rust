@@ -22,3 +22,20 @@ against its independent expected mutations. Preserve source, compiler, binary,
 host, input and repetition identities for each additional measurement lane.
 The measurement compares immediate consumption with retaining emitted
 `CellChange` records. It does not represent all full-pipeline evidence storage.
+
+### Worksheet sort-map parts
+
+Excel can place `wsSortMap1.xml` beside worksheet parts. Cell comparison excludes
+a part only when its content-type override declares
+`application/vnd.ms-excel.wsSortMap+xml` and its root is `worksheetSortMap`.
+A workbook sheet referring to that part remains an error. Unknown part types
+and a worksheet disguised as a sort map remain errors as well.
+
+The Enron input with SHA-256
+`2d99a7027a84b392674a6ff25fe7b458630c7228aa3f465c7dc6c70fe2eb1913`
+contains seven worksheets and one sort map. The previous cell audit rejected
+the sort map as an invalid worksheet root. After the correction, the native
+Rust audit compares all seven worksheets with zero cell-content differences.
+The sort-map bytes are identical in both packages. This result concerns cell
+contents and does not certify sort-map semantics or rendered equality.
+The focused test also rejects a mismatched root and an unknown content type.

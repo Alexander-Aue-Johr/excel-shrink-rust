@@ -37,6 +37,36 @@ fn workbook(path:&Path, xml:&[u8], strings:Option<&str>) -> Result<()> {
 }
 
 #[test]
+fn cell_audit_distinguishes_declared_sort_maps_from_worksheets() -> Result<()> {
+    let fixture = Fixture::new();
+    let path = fixture.0.join("sort-map.xlsx");
+    for (content_type, root, succeeds) in [
+        ("application/vnd.ms-excel.wsSortMap+xml", "worksheetSortMap", true),
+        ("application/vnd.ms-excel.wsSortMap+xml", "worksheet", false),
+        ("application/unknown+xml", "worksheetSortMap", false),
+    ] {
+        workbook(&path, &sheet("<c r='A1'><v>42</v></c>"), None)?;
+        let file = fs::OpenOptions::new().read(true).write(true).open(&path)?;
+        let mut writer = zip::ZipWriter::new_append(file)?;
+        let options = zip::write::FileOptions::default();
+        writer.start_file("[Content_Types].xml", options)?;
+        write!(writer, "<Types><Override PartName='/xl/worksheets/wsSortMap1.xml' ContentType='{content_type}'/></Types>")?;
+        writer.start_file("xl/worksheets/wsSortMap1.xml", options)?;
+        write!(writer, "<{root}/>")?;
+        writer.finish()?;
+        let result = compare_workbook_values(&path, &path, MissingCellPolicy::strict(), None);
+        if succeeds {
+            let report = result?;
+            assert_eq!(report.compared_sheets, 1);
+            assert_eq!(report.difference_count, 0);
+        } else {
+            assert!(result.is_err(), "unexpected acceptance of {content_type} / {root}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn changed_rows_compact_large_recalculation_without_difference_strings() -> Result<()> {
     let fixture = Fixture::new();
     let left = fixture.0.join("stored.xlsx");
