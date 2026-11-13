@@ -187,6 +187,14 @@ function render() {
 
 function renderSidebar() {
   const list = $('explorer-list'); list.replaceChildren();
+  const exception = state.book?.cohort_entry?.validation_exception;
+  if (state.book?.reduction?.candidate_sha256
+      && exception?.candidate_sha256 === state.book.reduction.candidate_sha256) {
+    const notice = element('section', 'atlas-status');
+    notice.append(element('strong', '', 'Validation incomplete'));
+    notice.append(element('p', '', exception.reason));
+    list.append(notice);
+  }
   if (state.sheet && state.detail) {
     $('rail-title').textContent = 'Recorded findings';
     $('rail-count').textContent = state.detail.changes.length;
