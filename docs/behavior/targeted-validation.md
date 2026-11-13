@@ -1955,8 +1955,15 @@ containment remain mandatory for every saved/rebuilt state.
 The retained metadata inspection is recorded in
 `finanzvermoegen-v24-ole-inspection-001.json`. Unit tests cover inch conversion,
 invalid lengths and inherited/disabled fills. The targeted-comparison suite
-passes 196 regular tests. Native Excel verification of this workbook remains
-pending. The earlier Gotham attempt encountered an Original name conflict;
+passes 196 regular tests. The retained finance icon frame test also passes.
+The subsequent native comparison on Computer Susann completes in 213.735
+seconds of whole-run wall time, including Excel startup and control saves.
+It selects seven regions per partner, records 14 captures and finds zero
+differing regions. All three PDF icons independently qualify in O, SD, OR
+and SDR. Capture selection and transport take 20.211 seconds. File identities
+and candidate ZIP-member hashes are verified in
+`stage80to90-finanzvermoegen-v24-native-proof.json`. The earlier Gotham attempt
+encountered an Original name conflict;
 the Susann v23 attempt opened the Original but rejected the unsupported icon
 frame. Both failures remain retained.
 
