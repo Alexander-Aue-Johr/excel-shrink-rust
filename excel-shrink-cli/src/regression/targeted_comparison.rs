@@ -41,7 +41,7 @@ mod workbooks;
 mod xml_changes;
 
 use anyhow::{ensure, Result};
-use candidates::{discover_candidates, find_changes_caused_by_save, SaveChanges};
+use candidates::discover_candidates;
 use clap::Parser;
 pub(in crate::regression) use evidence::matching_content_origin;
 use evidence::{compare_evidence, Evidence};
@@ -250,28 +250,18 @@ impl<'a> Comparison<'a> {
         })
     }
 
-    /// Discover bounded candidates without interpreting absent screenshots as equality.
-    fn inspect_initial_xml(&mut self) -> Result<()> {
+    /// Capture selection belongs to rebuilt states. Raw XML controls are audited later.
+    fn record_input_identity(&mut self) -> Result<()> {
         self.telemetry
             .update(|state| state.pair_step(Phase::Discover, StepStatus::Running))?;
-        self.candidates = if self.report.input_identity.identical() {
-            BTreeSet::new()
-        } else {
-            discover_candidates(
-                &self.paths.original,
-                &self.paths.default,
-                &mut self.snapshots,
-            )?
-        };
         self.report
             .phases
             .push(if self.report.input_identity.identical() {
                 "raw input byte identity confirmed".into()
             } else {
-                "initial XML compared".into()
+                "raw input bytes differ; XML controls pending".into()
             });
         self.telemetry.update(|state| {
-            state.candidates(self.candidates.len());
             state.pair_step(Phase::Discover, StepStatus::Done);
         })
     }
@@ -288,9 +278,9 @@ impl<'a> Comparison<'a> {
         Ok(())
     }
 
-    /// Separate ordinary save effects from the later explicit rebuild controls.
-    fn inspect_save_effects(&mut self, include_default: bool) -> Result<()> {
-        let before_save = self.paths.preserve_before_save()?;
+    /// Retain save controls without selecting regions discarded before the rebuild.
+    fn save_input_controls(&mut self, include_default: bool) -> Result<()> {
+        self.paths.preserve_before_save()?;
         self.save_workbooks(include_default)?;
         self.telemetry.update(|state| {
             for id in [LaneId::O, LaneId::SD]
@@ -301,30 +291,9 @@ impl<'a> Comparison<'a> {
             }
         })?;
 
-        let save_changes =
-            find_changes_caused_by_save(&before_save, &self.paths, &mut self.snapshots)?;
-        self.include_save_changes(save_changes)?;
-
         self.report
             .phases
-            .push("Excel save effects inspected".into());
-        self.telemetry.update(|state| {
-            state.candidates(self.candidates.len());
-            for id in [LaneId::O, LaneId::SD]
-                .into_iter()
-                .filter(|id| *id == LaneId::O || include_default)
-            {
-                state.step(id, Phase::InspectSave, StepStatus::Done);
-            }
-        })
-    }
-
-    /// Keep Original's save drift separate while extending the capture selection.
-    fn include_save_changes(&mut self, changes: SaveChanges) -> Result<()> {
-        self.original_save_changes = changes.original;
-        self.candidates
-            .extend(self.original_save_changes.iter().cloned());
-        self.candidates.extend(changes.default);
+            .push("Excel input/save controls retained for XML audit".into());
         Ok(())
     }
 

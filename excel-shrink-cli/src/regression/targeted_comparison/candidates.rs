@@ -1,26 +1,9 @@
 //! Candidate discovery; unrelated workbook changes remain explicit limitations.
 use super::snapshot_cache::Snapshots;
 use super::xml_changes::cell_candidates;
-use super::{Candidate, WorkingPaths};
+use super::Candidate;
 use anyhow::Result;
 use std::{collections::BTreeSet, path::Path};
-
-/// Ordinary save effects are distinct controls for Original and Default.
-pub(super) struct SaveChanges {
-    pub(super) original: BTreeSet<Candidate>,
-    pub(super) default: BTreeSet<Candidate>,
-}
-
-/// Compare each working copy with its own pre-save snapshot, not with its partner.
-pub(super) fn find_changes_caused_by_save(
-    before: &WorkingPaths,
-    after: &WorkingPaths,
-    snapshots: &mut Snapshots,
-) -> Result<SaveChanges> {
-    let original = discover_candidates(&before.original, &after.original, snapshots)?;
-    let default = discover_candidates(&before.default, &after.default, snapshots)?;
-    Ok(SaveChanges { original, default })
-}
 
 /// Maps changed cell XML to visible cell or row-geometry capture candidates.
 pub(super) fn discover_candidates(
@@ -36,6 +19,7 @@ pub(super) fn discover_candidates(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::WorkingPaths;
     use crate::regression::artifact_cache;
     use std::{
         fs::{self, File},
@@ -59,20 +43,18 @@ mod tests {
         write_cells(&after.original, [3, 2])?;
         write_cells(&after.default, [100, 300])?;
 
-        let changes = find_changes_caused_by_save(
-            &before,
-            &after,
-            &mut Snapshots::new(directory.join("scratch")),
-        )?;
+        let mut snapshots = Snapshots::new(directory.join("scratch"));
+        let original = discover_candidates(&before.original, &after.original, &mut snapshots)?;
+        let default = discover_candidates(&before.default, &after.default, &mut snapshots)?;
         assert_eq!(
-            changes.original,
+            original,
             BTreeSet::from([Candidate {
                 sheet: "Data".into(),
                 cell: "A1".into(),
             }])
         );
         assert_eq!(
-            changes.default,
+            default,
             BTreeSet::from([Candidate {
                 sheet: "Data".into(),
                 cell: "B1".into(),

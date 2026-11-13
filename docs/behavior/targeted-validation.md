@@ -2168,6 +2168,28 @@ full-capture baseline. The native proof is
 `stage50to80-acrobat-v25-native-proof-002.json`, with original and full candidate
 ZIP-member identities checked in `stage50to80-verified-observations-003.json`.
 
+### Discarded input and save candidates before paired rebuilds
+
+`Element or Compound_Analysis_ce18bd19e614.xlsx` completed on Gotham in 205.096
+seconds with 70 regions per rebuilt partner and zero recorded differences.
+Its raw-input transition contains 3,822,235 XML changes. Earlier preparation
+also allocated 3,822,234 provisional cell candidates before opening Excel,
+then extended that set with opening/save drift. The paired workflow discards
+those candidates before rebuilding and selects its actual capture coverage
+from the rebuilt partners.
+
+Preparation now records raw byte identity and retains the pre-save copies.
+The existing independent Original-save, raw-input and Default-save XML audits
+remain in place, including attribution hashes and change counts. Discovery of
+capture regions starts from the rebuilt comparison states. Check Performance's
+own candidate discovery remains available to its existing callers.
+
+The focused identity test verifies that different ZIP containers with identical
+XML cause zero snapshot reads and allocate no preliminary capture candidates.
+The independent per-workbook save-drift test remains covered. All 198 focused
+targeted-comparison tests pass. A fresh native comparison is required before
+claiming a measured runtime improvement or unchanged observed coverage.
+
 ### Legacy notes can keep a uniform background unbounded
 
 For Enron workbook

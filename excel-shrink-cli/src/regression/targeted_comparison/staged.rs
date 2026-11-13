@@ -126,7 +126,7 @@ impl Workflow<'_, '_> {
     }
 
     fn open_and_save_controls(&mut self) -> Result<()> {
-        self.comparison.inspect_initial_xml()?;
+        self.comparison.record_input_identity()?;
         let include_default = !self.comparison.report.input_identity.identical();
         if !include_default {
             self.skip_state(
@@ -151,7 +151,7 @@ impl Workflow<'_, '_> {
                 .insert(LaneId::CPR, StateDecision::Disabled);
         }
         self.comparison.open_workbooks(include_default)?;
-        self.comparison.inspect_save_effects(include_default)?;
+        self.comparison.save_input_controls(include_default)?;
         let raw_original = self.comparison.args.original.clone();
         let raw_default = self.comparison.args.default.clone();
         let original = self.comparison.paths.original.clone();
@@ -165,6 +165,14 @@ impl Workflow<'_, '_> {
             )?;
             self.audit("default opening/saving control", &raw_default, &default)?;
         }
+        self.comparison.telemetry.update(|state| {
+            for id in [LaneId::O, LaneId::SD]
+                .into_iter()
+                .filter(|id| *id == LaneId::O || include_default)
+            {
+                state.step(id, Phase::InspectSave, StepStatus::Done);
+            }
+        })?;
         self.register(LaneId::O, original)?;
         if include_default {
             self.register(LaneId::SD, default)?;
@@ -1186,6 +1194,48 @@ fn capture_phase(id: LaneId) -> Phase {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn input_identity_does_not_build_pre_rebuild_capture_candidates() -> Result<()> {
+        let directory = crate::regression::artifact_cache::unique_path(
+            &std::env::temp_dir(), "input-identity-only",
+        )?;
+        fs::create_dir(&directory)?;
+        let original = directory.join("original.xlsx");
+        let default = directory.join("default.xlsx");
+        let mut archive = zip::ZipWriter::new(fs::File::create(&original)?);
+        archive.start_file("xl/workbook.xml", zip::write::FileOptions::default())?;
+        archive.write_all(br#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>"#)?;
+        archive.finish()?;
+        fs::copy(&original, &default)?;
+        let file = fs::OpenOptions::new().read(true).write(true).open(&default)?;
+        let mut archive = zip::ZipWriter::new_append(file)?;
+        archive.set_comment("Different container, identical XML");
+        archive.finish()?;
+        let args = super::super::Args {
+            original,
+            default,
+            output: directory.join("output"),
+            host_script: None,
+            observatory_group_dir: None,
+            workbook_label: None,
+            operation_timeout_seconds: 120,
+            skip_check_performance: true,
+            check_performance: false,
+            serial_captures: false,
+            chart_capture_mode: Default::default(),
+            prepare_artifacts_only: false,
+        };
+        let mut comparison = Comparison::prepare(&args)?;
+        assert!(!comparison.report.input_identity.identical());
+        comparison.record_input_identity()?;
+        assert_eq!(comparison.snapshots.statistics().reads, 0);
+        assert!(comparison.candidates.is_empty());
+        assert!(comparison.excel.is_none());
+        drop(comparison);
+        fs::remove_dir_all(directory)?;
+        Ok(())
+    }
 
     #[test]
     fn absent_pre_rebuild_original_skips_legacy_projection() -> Result<()> {
