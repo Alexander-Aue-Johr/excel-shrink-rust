@@ -1905,3 +1905,19 @@ The focused tests cover the retained Elterngeld metadata, active OLE properties,
 visible compatibility representations, unsupported VML effects, native identity,
 geometry, extra/missing objects and padding. The targeted-comparison test suite
 also passes. A fresh native comparison provides the subsequent runtime check.
+
+The first native v23 experiment qualified the icon in all four saved/rebuilt
+states, but two independent worksheet-background gates still rejected its
+legacy OLE metadata. It retained 104,836 regions and was stopped after 513.782
+seconds and 1,384 captures. Its receipt is
+`elterngeld-v23-initial-narrowing-failure.json`. These are partial measurements
+from an interrupted experiment.
+
+The follow-up keeps icon qualification separate from line qualification in the
+snapshot reader. Only the independently qualified icon's `oleObjects` subtree
+and `legacyDrawing` declaration pass the background gates. Its choice/fallback
+subtree has the closed OLE proof, while unrelated worksheet extensions retain
+their existing validation. The retained-workbook test demonstrates full-height
+fallback without icon qualification, including when only line qualification is
+supplied. With icon qualification, the same background has finite bounds.
+Synthetic unknown-table markup still forces conservative coverage.

@@ -348,8 +348,9 @@ impl Workflow<'_, '_> {
         }
         // Keep qualified snapshots out of the archive-only audit cache. A later
         // state needs its own native observations even when archive bytes match.
-        let mut bounded = Snapshot::read_with_bounded_drawings(
-            path, &self.comparison.args.output.join("xml-scratch"), &qualified,
+        let icon_sheets = qualified_icon_areas.keys().cloned().collect();
+        let mut bounded = Snapshot::read_with_qualified_drawings(
+            path, &self.comparison.args.output.join("xml-scratch"), &qualified, &icon_sheets,
         )?;
         // Keep the independently measured icon area inside later content clipping,
         // even when its worksheet contains only a few cells above the icon.

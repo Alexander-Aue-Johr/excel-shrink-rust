@@ -135,6 +135,15 @@ impl Snapshot {
         scratch: &Path,
         bounded_drawings: &BTreeSet<String>,
     ) -> Result<Self> {
+        Self::read_with_qualified_drawings(path, scratch, bounded_drawings, &BTreeSet::new())
+    }
+
+    pub(super) fn read_with_qualified_drawings(
+        path: &Path,
+        scratch: &Path,
+        bounded_drawings: &BTreeSet<String>,
+        bounded_icons: &BTreeSet<String>,
+    ) -> Result<Self> {
         let plan = build_workbook_visual_plan(path)?;
         let mut archive = ZipArchive::new(File::open(path)?)?;
         let mut workbook = Vec::new();
@@ -169,6 +178,7 @@ impl Snapshot {
                 &style_identity,
                 &solid_fills,
                 !sheet.drawing_fallback_required || bounded_drawings.contains(&sheet.sheet),
+                bounded_icons.contains(&sheet.sheet),
             )?;
             sheets.insert(sheet.sheet, model);
         }
@@ -435,6 +445,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     style_identity: &super::style_identity::StyleIdentity,
     solid_fills: &BTreeSet<u32>,
     drawings_bounded: bool,
+    icons_bounded: bool,
 ) -> Result<Sheet> {
     let mut visual = super::visual_bounds::VisualBounds::new(styles);
     let mut model = Sheet::default();
@@ -464,11 +475,26 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     let mut merge_order = super::merge_order::MergeOrder::default();
     let mut uniform_background_supported = true;
     let mut validation_extensions = super::validation_extensions::ValidationExtensions::default();
+    let mut inside_qualified_icon_metadata = false;
     let mut sheet_views = 0;
     let mut sheet_views_supported = true;
     streaming_xml::scan_with_offsets(archive.by_name(part)?, |event| {
-        if data_depth.is_none() {
+        if let Event::Tag(tag) = &event {
+            if icons_bounded && tag.depth == 1 && tag.name == b"oleObjects"
+                && tag.kind == Kind::Start
+            {
+                inside_qualified_icon_metadata = true;
+            }
+        }
+        // The qualified icon's choice/fallback subtree has its own closed
+        // metadata proof. Unrelated validation extensions retain their checks.
+        if data_depth.is_none() && !inside_qualified_icon_metadata {
             validation_extensions.observe(&event)?;
+        }
+        if let Event::Tag(tag) = &event {
+            if tag.depth == 1 && tag.name == b"oleObjects" && tag.kind == Kind::End {
+                inside_qualified_icon_metadata = false;
+            }
         }
         if let Event::Tag(tag) = &event {
             let filter_bounds = if standard_namespace {
@@ -485,6 +511,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                 if reason != "worksheet formula"
                     && !(reason == "unsupported worksheet extension" && data_depth.is_none())
                     && !(tag.name == b"drawing" && drawings_bounded)
+                    && !(icons_bounded && matches!(tag.name, b"legacyDrawing" | b"oleObjects"))
                     && !(tag.name == b"conditionalFormatting" && tag.depth == 1)
                     && filter_bounds.is_none()
                 {
@@ -839,7 +866,7 @@ pub(super) fn conditional_catalogue_for_audit(
     archive: &mut ZipArchive<File>,
     part: &str,
 ) -> Result<Arc<xml::Catalogue>> {
-    Ok(read_sheet::<false>(archive, part, 0, 0, None, &[], &crate::regression::targeted_comparison::style_identity::StyleIdentity::default(), &BTreeSet::new(), false)?.conditional)
+    Ok(read_sheet::<false>(archive, part, 0, 0, None, &[], &crate::regression::targeted_comparison::style_identity::StyleIdentity::default(), &BTreeSet::new(), false, false)?.conditional)
 }
 
 impl Sheet {
@@ -944,7 +971,7 @@ mod tests {
         let mut archive = ZipArchive::new(File::open(&path)?)?;
         let sheet = read_sheet::<true>(
             &mut archive, "xl/worksheets/sheet.xml", 1_048_576, 1, None, &[],
-            &super::super::style_identity::StyleIdentity::default(), &BTreeSet::new(), false,
+            &super::super::style_identity::StyleIdentity::default(), &BTreeSet::new(), false, false,
         )?;
         assert_eq!(sheet.rows.keys().copied().collect::<Vec<_>>(), [2, 3, 4, 1_048_576]);
         assert!(Arc::ptr_eq(&sheet.rows[&2], &sheet.rows[&3]));
@@ -974,7 +1001,7 @@ mod tests {
         zip.write_all(br#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="2" width="12"/></cols><sheetData><row r="1" ht="25" customHeight="1"><c r="A1"><v>7</v></c></row></sheetData><extLst><xdr:from><xdr:row>5</xdr:row><xdr:col>2</xdr:col></xdr:from><row r="0"/><col min="99" max="100"/><sheetFormatPr defaultRowHeight="99"/></extLst></worksheet>"#)?;
         zip.finish()?;
         let mut archive = ZipArchive::new(File::open(&path)?)?;
-        let sheet = read_sheet::<true>(&mut archive, "xl/worksheets/sheet.xml", 10, 2, None, &[], &crate::regression::targeted_comparison::style_identity::StyleIdentity::default(), &BTreeSet::new(), false)?;
+        let sheet = read_sheet::<true>(&mut archive, "xl/worksheets/sheet.xml", 10, 2, None, &[], &crate::regression::targeted_comparison::style_identity::StyleIdentity::default(), &BTreeSet::new(), false, false)?;
         assert_eq!(sheet.rows.len(), 1);
         assert_eq!(sheet.fixed_height(1), Some(("25", false)));
         assert_eq!(
@@ -1001,7 +1028,7 @@ mod tests {
         zip.write_all(br#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData><conditionalFormatting sqref="A1:A10"><cfRule type="cellIs" operator="greaterThan" priority="1"><formula>5</formula></cfRule></conditionalFormatting></worksheet>"#)?;
         zip.finish()?;
         let mut archive = ZipArchive::new(File::open(&path)?)?;
-        let full = read_sheet::<true>(&mut archive, "xl/worksheets/sheet.xml", 10, 1, None, &[], &crate::regression::targeted_comparison::style_identity::StyleIdentity::default(), &BTreeSet::new(), false)?;
+        let full = read_sheet::<true>(&mut archive, "xl/worksheets/sheet.xml", 10, 1, None, &[], &crate::regression::targeted_comparison::style_identity::StyleIdentity::default(), &BTreeSet::new(), false, false)?;
         let audit = conditional_catalogue_for_audit(&mut archive, "xl/worksheets/sheet.xml")?;
         assert_eq!(audit.fingerprints, full.conditional.fingerprints);
         assert_eq!(
@@ -1096,7 +1123,7 @@ mod tests {
             let mut archive = ZipArchive::new(File::open(&path)?)?;
             let model = read_sheet::<true>(
                 &mut archive, "sheet.xml", 1, 1, None,
-                &[Default::default(), Default::default()], identity, &BTreeSet::new(), false,
+                &[Default::default(), Default::default()], identity, &BTreeSet::new(), false, false,
             )?;
             drop(archive);
             std::fs::remove_file(path)?;
@@ -1136,7 +1163,7 @@ mod tests {
             let mut archive = ZipArchive::new(File::open(&path)?)?;
             models.push(read_sheet::<true>(
                 &mut archive, "sheet.xml", 1, 1, None,
-                &[Default::default()], &identity, &BTreeSet::new(), false,
+                &[Default::default()], &identity, &BTreeSet::new(), false, false,
             )?);
         }
         assert_eq!(models[0].cf_layout, models[1].cf_layout);
@@ -1161,7 +1188,7 @@ mod tests {
             let mut archive = ZipArchive::new(File::open(&path)?)?;
             let sheet = read_sheet::<false>(
                 &mut archive, "sheet.xml", 1, 1, None,
-                &[Default::default()], &identity, &BTreeSet::new(), false,
+                &[Default::default()], &identity, &BTreeSet::new(), false, false,
             )?;
             Ok(sheet.cf_layout)
         };
@@ -1177,16 +1204,38 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Requires XML_DIAG_LEFT retained Elterngeld workbook"]
+    fn retained_pdf_icon_background_keeps_ole_qualification_separate() -> Result<()> {
+        let input = std::env::var("XML_DIAG_LEFT")?;
+        let sheet = "Erl\u{e4}uterung";
+        let qualified = BTreeSet::from([sheet.to_owned()]);
+        let raw = Snapshot::read(Path::new(&input))?;
+        assert_eq!(raw.sheets[sheet].visual_bounds.unwrap().bottom, 1_048_576);
+        let lines_only = Snapshot::read_with_bounded_drawings(
+            Path::new(&input), &std::env::temp_dir(), &qualified,
+        )?;
+        assert_eq!(lines_only.sheets[sheet].visual_bounds.unwrap().bottom, 1_048_576);
+        let bounded = Snapshot::read_with_qualified_drawings(
+            Path::new(&input), &std::env::temp_dir(), &qualified, &qualified,
+        )?;
+        assert!(bounded.sheets[sheet].background_tail_sampling);
+        assert!(bounded.sheets[sheet].visual_bounds.unwrap().bottom < 100);
+        Ok(())
+    }
+
+    #[test]
     fn bounded_drawings_preserve_uniform_background_proof_and_unknown_markup_fallback() -> Result<()> {
         use std::io::Write;
         let styles_xml = br#"<styleSheet><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill></fills><cellXfs><xf fontId="0" fillId="0" borderId="0"/><xf fontId="0" fillId="1" borderId="0" applyFill="1"/></cellXfs></styleSheet>"#;
         let styles = excel_shrink_core::styles::parse_xfs(styles_xml)?;
         let identity = super::super::style_identity::StyleIdentity::read(styles_xml)?;
         let fills = super::super::style_identity::solid_fill_ids(styles_xml)?;
-        for (bounded, extra, expected_bottom) in [
-            (true, "", 80),
-            (false, "", 1_048_576),
-            (true, "<tableParts count=\"0\"/>", 1_048_576),
+        for (bounded, icons_bounded, extra, expected_bottom) in [
+            (true, false, "", 80),
+            (false, false, "", 1_048_576),
+            (true, false, "<tableParts count=\"0\"/>", 1_048_576),
+            (true, true, "<oleObjects><mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"/></oleObjects><legacyDrawing/>", 80),
+            (true, true, "<tableParts count=\"0\"/>", 1_048_576),
         ] {
             let xml = format!(r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><cols><col min="1" max="16384" style="1"/></cols><sheetData><row r="60"><c r="B60"><v>1</v></c></row></sheetData><drawing r:id="one"/>{extra}</worksheet>"#);
             let path = std::env::temp_dir().join(format!("bounded-background-{}.zip", uuid::Uuid::new_v4()));
@@ -1196,7 +1245,8 @@ mod tests {
             writer.finish()?;
             let mut archive = ZipArchive::new(File::open(&path)?)?;
             let model = read_sheet::<true>(
-                &mut archive, "sheet.xml", 80, 20, None, &styles, &identity, &fills, bounded,
+                &mut archive, "sheet.xml", 80, 20, None, &styles, &identity, &fills,
+                bounded, icons_bounded,
             )?;
             assert_eq!(model.visual_bounds.unwrap().bottom, expected_bottom);
             assert!(!model.rebuild_blockers.is_empty());
@@ -1241,7 +1291,7 @@ mod tests {
             writer.finish()?;
             let mut archive = ZipArchive::new(File::open(&path)?)?;
             let model = read_sheet::<true>(
-                &mut archive, "sheet.xml", 80, 20, None, &styles, &identity, &fills, false,
+                &mut archive, "sheet.xml", 80, 20, None, &styles, &identity, &fills, false, false,
             )?;
             assert_eq!(model.background_tail_sampling, sampled);
             if sampled {
@@ -1284,7 +1334,7 @@ mod tests {
                 &styles,
                 &identity,
                 &fills,
-                true,
+                true, false,
             )?;
             assert_eq!(model.background_tail_sampling, expected_sampling);
             assert!(!model.cf_blank_tail_excluded);
@@ -1384,7 +1434,7 @@ mod tests {
                 &styles,
                 &identity,
                 &fills,
-                true,
+                true, false,
             )?;
             assert_eq!(model.background_tail_sampling, sampled);
             assert_eq!(model.cf_blank_tail_excluded, sampled && cf.contains("cfRule"));
