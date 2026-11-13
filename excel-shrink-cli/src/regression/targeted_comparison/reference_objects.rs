@@ -242,6 +242,38 @@ mod tests {
     }
 
     #[test]
+    fn zero_length_line_still_requires_a_padded_native_envelope() -> Result<()> {
+        let line = super::super::ole_metadata::LineFrame {
+            name: "Point line".into(),
+            geometry: Geometry {
+                left: 10.0,
+                top: 20.0,
+                width: 0.0,
+                height: 0.0,
+            },
+            stroke_points: 0.75,
+        };
+        let inventory = json!({"objects": [{
+            "name": line.name, "kind": "GeometricShape", "rotation": 0,
+            "geometry": line.geometry,
+        }]});
+        let area = Geometry {
+            left: 0.0,
+            top: 0.0,
+            width: 30.0,
+            height: 40.0,
+        };
+        validate_line_sheet(&inventory, &[area], std::slice::from_ref(&line))?;
+        assert!(validate_line_sheet(
+            &inventory, &[line.geometry], std::slice::from_ref(&line),
+        ).is_err());
+        let mut shifted = inventory.clone();
+        shifted["objects"][0]["geometry"]["left"] = json!(11.0);
+        assert!(validate_line_sheet(&shifted, &[area], &[line]).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn only_supported_unrotated_contained_objects_qualify() -> Result<()> {
         let area = Geometry {
             top: 0.0,

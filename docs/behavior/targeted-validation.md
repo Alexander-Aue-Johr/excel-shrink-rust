@@ -1667,3 +1667,31 @@ Their disappearance is retained as geometry evidence, without a fabricated pixel
 comparison or an automatic researcher-review label. The related GH workbook
 still fails the bounded-background qualification on `Input Tab`; v20 preserves
 that exception.
+
+## Repeated hidden rows and zero-length line drawings
+
+`verkehrsunfaelle-zeitreihen-xlsx-5462403.xlsx` retains worksheets with up to
+1,048,576 row definitions. The snapshot reader now shares immutable attribute
+maps between consecutive rows with identical metadata. It preserves every row
+coordinate and the serialized change identities. A bounded debug diagnostic
+using the same source SHA-256 and 180-second timeout reached 3,276,054,528 bytes
+of Job commitment before sharing and 134,467,584 bytes after sharing. Both runs
+hit that timeout, so these censored measurements establish no speedup or complete
+snapshot memory bound. The six-GiB Job limit and eight-GiB system RAM/commit
+reserves remained active.
+
+The release native retry proceeded through opening, saving and full rebuild,
+with peak Job commitment 9,963,188,224 bytes. It stopped before capture because
+worksheet `10.1` still requested `A1:XFD1048576`. Its `drawing191.xml` contains
+nine effect-free, 0.75-point line shapes with zero width and zero height. The
+previous closed line recognizer required positive width and rejected them.
+
+Capture policy v21 admits zero-width members of the same closed horizontal-line
+family. Every shape must still match a named native geometric shape one-to-one,
+with identical horizontal position and width, zero rotation and zero height.
+The supplied capture rectangle must cover both stored and native vertical
+positions, half the stroke width and two points of rasterization padding.
+Zero-length geometry therefore retains a positive capture envelope. Unknown
+markup, effects, arrows, mismatched objects and incomplete native inventories
+retain their fallback. The retained drawing test names this workbook and sheet;
+the actual native retry remains required before claiming successful coverage.

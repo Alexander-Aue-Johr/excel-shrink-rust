@@ -99,9 +99,12 @@ fn frame(nodes: BTreeMap<String, Node>) -> Result<Frame> {
             }
             "sp/spPr/xfrm/ext" => {
                 ensure!(
-                    node.attrs.len() == 2 && number(node, "cx")? > 0 && number(node, "cy")? == 0,
+                    node.attrs.len() == 2 && number(node, "cy")? == 0,
                     "Expected a horizontal line"
                 );
+                // Zero-length lines still need the native identity check and
+                // padded stroke envelope used for every other line.
+                number(node, "cx")?;
             }
             "sp/spPr/prstGeom" => exact(node, &[("prst", "line")])?,
             "sp/spPr/ln" => {
@@ -305,6 +308,35 @@ mod tests {
             }
         );
         assert_eq!(frames[0].stroke_points, 0.85);
+        Ok(())
+    }
+
+    /// verkehrsunfaelle-zeitreihen-xlsx-5462403.xlsx, worksheet 10.1.
+    #[test]
+    #[ignore = "Requires ZERO_LINE_DRAWING_FIXTURE with retained drawing191.xml"]
+    fn retained_traffic_zero_length_lines_keep_all_nine_frames() -> Result<()> {
+        let path = std::env::var("ZERO_LINE_DRAWING_FIXTURE")?;
+        let frames = read(&std::fs::read(path)?)?;
+        assert_eq!(frames.len(), 9);
+        for (index, frame) in frames.iter().enumerate() {
+            assert_eq!(frame.name, format!("Line {}", index + 1));
+            assert_eq!(frame.geometry.width, 0.0);
+            assert_eq!(frame.geometry.height, 0.0);
+            assert_eq!(frame.stroke_points, 0.75);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn zero_length_lines_retain_their_stroke_and_position() -> Result<()> {
+        let xml = LINE.replace("cx=\"9925050\"", "cx=\"0\"");
+        let frames = read(xml.as_bytes())?;
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].geometry.width, 0.0);
+        assert_eq!(frames[0].geometry.height, 0.0);
+        assert_eq!(frames[0].geometry.top, 25.5);
+        assert_eq!(frames[0].stroke_points, 0.85);
+        assert!(read(xml.replace("cy=\"0\"", "cy=\"1\"").as_bytes()).is_err());
         Ok(())
     }
 
