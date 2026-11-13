@@ -2154,8 +2154,19 @@ The registration identifier alone grants no bounded capture area.
 in both retained Originals. It also rejects active-loading/link/update
 properties and content-mode objects. An ordinary unit test keeps unknown OLE
 programs rejected. The four retained cases pass in
-`arbeitskosten-acrobat-document-closed-template-tests-003.json`. Complete native
-comparisons with the new policy remain pending at this point.
+`arbeitskosten-acrobat-document-closed-template-tests-003.json`.
+
+Both complete native v25 comparisons now finish with zero recorded differences.
+The `fb` workbook takes 213.219 seconds with 376 regions and one chart per
+partner. The `nl` workbook takes 80.265 seconds with 120 regions and one chart
+per partner. These elapsed times come from each native telemetry start/finish
+pair. Every saved and rebuilt partner independently qualifies
+`Qualitätsbericht!A1:H16`. `VO_1737-2005!A1:WVO14` retains its finite-height
+background coverage. The previous attempts rejected an unresolved whole-sheet
+plan before completing a visual comparison, so their runtime is not a completed
+full-capture baseline. The native proof is
+`stage50to80-acrobat-v25-native-proof-002.json`, with original and full candidate
+ZIP-member identities checked in `stage50to80-verified-observations-003.json`.
 
 ### Legacy notes can keep a uniform background unbounded
 
