@@ -1703,3 +1703,17 @@ addresses the missing active-cell metadata in the GH Cookstove workbook's
 `Input Tab`, whose validation targets begin at row 28. The rule follows
 [MS-OE376 section 2.1.677](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oe376/aa7da0da-b17f-4005-bd03-1c6584e699e0).
 Native completion is verified separately.
+
+The v21 native traffic retry passed the former `10.1` rejection and then stopped
+at `10.3`. A complete XML inventory found 116 drawing-bearing sheets: two matched
+the closed line family, 71 retained unsupported namespaces and 43 retained
+non-unique template paths. On `10.3`, nine zero-length lines coexist with a
+white-filled, zero-height text box containing the publication footer. That mixed
+family remains unsupported. Its clipped text and dormant line extension need
+separate native qualification; the line rule does not silently admit it.
+
+The v22 GH retry passed `Input Tab` and performed native chart-capture operations
+before stopping at `OLCAexport`. That worksheet includes a legacy VML drawing,
+list validations and full-width column formatting. No complete GH comparison is
+claimed. Failed-run working evidence now also retains
+`native-drawing-bounds.json` with the recorded native/XML qualification reasons.
