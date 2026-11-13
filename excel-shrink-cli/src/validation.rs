@@ -84,6 +84,8 @@ enum Command {
     },
     /// Open an existing independent report without Excel or the original workbooks.
     Open { report: PathBuf },
+    /// Retain an existing targeted comparison and its images without opening Excel.
+    RetainComparison { comparison: PathBuf, output: PathBuf },
     /// Refresh the derived Atlas without copying retained evidence or opening Excel.
     Atlas {
         report: PathBuf,
@@ -670,6 +672,11 @@ pub(crate) fn run_cli_for(application: crate::validation_room::Application) -> R
                 crate::validation_report::label_atlas(&output, &labels)?;
             }
             println!("Static report: {}", output.display());
+            Ok(())
+        }
+        Some(Command::RetainComparison { comparison, output }) => {
+            let retained = crate::validation_report::package_comparison(&comparison, &output)?;
+            println!("Retained comparison: {}", retained.report_path.display());
             Ok(())
         }
         Some(Command::Template) => {
