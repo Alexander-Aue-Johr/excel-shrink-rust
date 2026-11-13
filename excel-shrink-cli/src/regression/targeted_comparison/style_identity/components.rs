@@ -177,7 +177,26 @@ fn supported_component(bytes: &[u8]) -> Result<bool> {
 fn known_global_links(bytes: &[u8]) -> Result<bool> {
     let mut reader = Reader::<128>::new(bytes)?;
     let mut extension = false;
+    let mut section = None;
     while let Some(tag) = reader.next()? {
+        if tag.depth == 1 {
+            section = (tag.kind == Kind::Start).then_some(tag.name);
+        }
+        if tag.kind != Kind::End && tag.local() == b"numFmt" {
+            // Differential number formats must carry their own definition.
+            // An unresolved global-ID reference cannot qualify for table removal.
+            if tag.attr(b"formatCode")?.is_none() {
+                return Ok(false);
+            }
+        }
+        if tag.kind != Kind::End && tag.attr(b"numFmtId")?.is_some() {
+            let resolved_xf = tag.name == b"xf"
+                && tag.depth == 2
+                && matches!(section, Some(b"cellXfs" | b"cellStyleXfs"));
+            if !resolved_xf && tag.name != b"numFmt" {
+                return Ok(false);
+            }
+        }
         if tag.depth == 1 {
             extension = tag.name == b"extLst" && tag.kind == Kind::Start;
             if ![

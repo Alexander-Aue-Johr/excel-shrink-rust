@@ -2228,6 +2228,32 @@ visibility and cell indicators. Other worksheets in the workbook contain button
 controls, which require separate treatment. This diagnosis changes no capture
 selection or validation verdict.
 
+### Optional number-format table and duplicate-rule fallback
+
+`liste-extrahaushalte-2023-stand-30-juni-2023-xlsx.xlsx`, sheet `Abgang`,
+contains 142 content-bearing cells through row 48 and stored rows through 54.
+The v24 native plan allocates 2,304 of its 2,327 measured regions to this
+sheet, covering `A1:E1048576`. All 15 duplicate-value rules have unchanged
+inputs. The shared-context safeguard instead detects the disappearance of the
+last custom number-format table after its unused XF was removed. Retained
+native inputs and planning evidence are in
+`stage50to80-extrahaushalte-live-diagnosis-001`.
+
+Policy v26 resolves number formats through their referencing XFs as before,
+and omits the presence marker of an optional count-only `numFmts` table from
+the shared context. Additional table metadata remains significant. A
+differential number format without its own `formatCode`, or an unresolved
+number-format link outside the supported XF owners, retains the raw fallback.
+Used definitions, built-in format overrides and actual applied-format changes
+remain covered by their resolved identities and capture candidates.
+
+Two focused tests cover table disappearance, actual applied-format changes,
+built-in overrides, unknown metadata and unresolved differential links. All
+200 targeted-comparison tests pass. The retained-rebuild regression test
+checks the actual `Abgang` case and confirms that its 15 rules produce no
+CF capture candidates. A fresh Excel comparison remains required before
+recording final measured coverage and runtime.
+
 ### Horizontal continuation review evidence
 
 `P EMergy 2018_Latest_2606261350a8.xlsx`, sheet `UEVs`, records 63

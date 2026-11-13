@@ -82,10 +82,16 @@ pub(super) fn shared_context(bytes: &[u8], tables: &[&Table]) -> Vec<u8> {
     tables.sort_by_key(|table| table.range.start);
     let mut result = Vec::new();
     let mut offset = 0;
+    let empty_attributes: [u8; 32] = Sha256::digest([]).into();
     for table in tables {
         result.extend_from_slice(&bytes[offset..table.range.start]);
-        result.extend_from_slice(table.name);
-        result.extend_from_slice(&table.attributes);
+        // Number formats are resolved into each referencing XF. An optional
+        // count-only table can disappear when its last unused definition is removed.
+        // Retain any additional table metadata in the shared context.
+        if table.name != b"numFmts" || table.attributes != empty_attributes {
+            result.extend_from_slice(table.name);
+            result.extend_from_slice(&table.attributes);
+        }
         offset = table.range.end;
     }
     result.extend_from_slice(&bytes[offset..]);

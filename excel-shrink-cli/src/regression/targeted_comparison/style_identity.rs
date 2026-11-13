@@ -384,6 +384,47 @@ mod tests {
     }
 
     #[test]
+    fn removing_the_last_unused_number_format_preserves_shared_context() -> Result<()> {
+        let before = concat!(
+            "<styleSheet><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.00\"/></numFmts>",
+            "<cellXfs><xf numFmtId=\"0\"/><xf numFmtId=\"164\"/></cellXfs></styleSheet>",
+        );
+        let after = "<styleSheet><cellXfs><xf numFmtId=\"0\"/></cellXfs></styleSheet>";
+        let left = StyleIdentity::read(before.as_bytes())?;
+        let right = StyleIdentity::read(after.as_bytes())?;
+        assert_eq!(left.index_text(b"0")?, right.index_text(b"0")?);
+        assert_eq!(left.conditional_context, right.conditional_context);
+        assert_ne!(left.context, right.context);
+
+        let used = after.replace("numFmtId=\"0\"", "numFmtId=\"164\"");
+        assert_ne!(
+            left.index_text(b"1")?,
+            StyleIdentity::read(used.as_bytes())?.index_text(b"0")?
+        );
+        let override_builtin = before.replace("numFmtId=\"164\"", "numFmtId=\"0\"");
+        assert_ne!(
+            StyleIdentity::read(override_builtin.as_bytes())?.index_text(b"0")?,
+            right.index_text(b"0")?
+        );
+        let unknown_metadata = before.replace("count=\"1\"", "count=\"1\" future=\"1\"");
+        assert_ne!(
+            StyleIdentity::read(unknown_metadata.as_bytes())?.conditional_context,
+            right.conditional_context
+        );
+        let unresolved_dxf = before.replace(
+            "</styleSheet>",
+            "<dxfs><dxf><numFmt numFmtId=\"164\"/></dxf></dxfs></styleSheet>",
+        );
+        assert!(StyleIdentity::read(unresolved_dxf.as_bytes())?.formats.is_empty());
+        let unknown_link = before.replace(
+            "</styleSheet>",
+            "<dxfs><dxf><xf numFmtId=\"164\"/></dxf></dxfs></styleSheet>",
+        );
+        assert!(StyleIdentity::read(unknown_link.as_bytes())?.formats.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn changed_used_base_and_implicit_default_are_not_hidden() -> Result<()> {
         let left = StyleIdentity::read(br#"<styleSheet><cellStyleXfs count="1"><xf fontId="0"/></cellStyleXfs><cellXfs count="1"><xf xfId="0"/></cellXfs></styleSheet>"#)?;
         let right = StyleIdentity::read(br#"<styleSheet><cellStyleXfs count="1"><xf fontId="1"/></cellStyleXfs><cellXfs count="1"><xf xfId="0"/></cellXfs></styleSheet>"#)?;

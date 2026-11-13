@@ -236,6 +236,58 @@ fn removing_untyped_blank_styles_does_not_change_duplicate_rule_inputs() -> Resu
 }
 
 #[test]
+fn unused_number_format_table_removal_keeps_duplicate_rule_bounded() -> Result<()> {
+    let root = crate::regression::artifact_cache::unique_path(
+        &std::env::temp_dir(),
+        "cf-unused-number-format-table",
+    )?;
+    fs::create_dir_all(&root)?;
+    let before = root.join("before.xlsx");
+    let after = root.join("after.xlsx");
+    let cells = r#"<row r="1"><c r="A1"><v>7</v></c></row>"#;
+    let rule = r#"<conditionalFormatting sqref="A1:A1048576"><cfRule type="duplicateValues" dxfId="0" priority="1"/></conditionalFormatting>"#;
+    let styles = concat!(
+        r#"<numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>"#,
+        r#"<cellXfs><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs>"#,
+        r#"<dxfs><dxf><font><b/></font></dxf></dxfs>"#,
+    );
+    let cleaned = concat!(
+        r#"<cellXfs><xf numFmtId="0"/></cellXfs>"#,
+        r#"<dxfs><dxf><font><b/></font></dxf></dxfs>"#,
+    );
+    write_book(&before, cells, rule, "", "", styles)?;
+    write_book(&after, cells, rule, "", "", cleaned)?;
+    let (decisions, candidates) = check(&before, &after)?;
+    assert_eq!(decisions[0].changed_inputs, 0);
+    assert_ne!(decisions[0].outcome, "capture");
+    assert!(candidates.is_empty());
+
+    let changed_cells = cells.replace("<c r=\"A1\">", "<c r=\"A1\" s=\"1\">");
+    write_book(&before, &changed_cells, rule, "", "", styles)?;
+    assert_eq!(check(&before, &after)?.0[0].outcome, "capture");
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+/// liste-extrahaushalte-2023-stand-30-juni-2023-xlsx.xlsx, Abgang.
+/// The old shared-context fallback extended capture to row 1,048,576.
+#[test]
+#[ignore = "Requires XML_DIAG_LEFT and XML_DIAG_RIGHT retained Extrahaushalte rebuilds"]
+fn retained_extrahaushalte_unused_number_format_avoids_tail() -> Result<()> {
+    let before = Snapshot::read(Path::new(&std::env::var("XML_DIAG_LEFT")?))?;
+    let after = Snapshot::read(Path::new(&std::env::var("XML_DIAG_RIGHT")?))?;
+    assert_eq!(before.cf_context, after.cf_context);
+    let (changes, _) = before.content_changes(&after)?;
+    let mut candidates = std::collections::BTreeSet::new();
+    let decisions = select(&before, &after, &changes, &mut candidates)?;
+    let abgang: Vec<_> = decisions.iter().filter(|decision| decision.sheet == "Abgang").collect();
+    assert_eq!(abgang.len(), 15);
+    assert!(abgang.iter().all(|decision| decision.outcome != "capture"));
+    assert!(candidates.iter().all(|candidate| candidate.sheet != "Abgang"));
+    Ok(())
+}
+
+#[test]
 fn x14_expression_adapter_requires_known_namespaces_and_static_format_content() -> Result<()> {
     let root =
         crate::regression::artifact_cache::unique_path(&std::env::temp_dir(), "cf-x14-expression")?;
