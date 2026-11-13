@@ -2030,6 +2030,15 @@ prevents finite sampling of the inherited solid-fill background through XFD.
 A future bounded rectangle/shadow proof must account for the complete native
 inventory and stroke/shadow envelopes. This diagnosis does not remove regions.
 
+The fresh Gotham recovery with the health-retry and native-window gridline
+assets completes in 1,800.830 seconds. The original SHA-256 and the complete
+candidate ZIP-member identity match the selected workbook. All retained image
+references are present. Eight targeted pixel findings remain marked
+`Visual review required`. Completion establishes coverage of the recorded plan.
+The change of host prevents treating the elapsed-time difference as a controlled
+speedup measurement. The immutable recovery receipt is
+`stage80to90-enron-4e0-health-recovery-proof.json`.
+
 ### PFAS shared-font context and spatial feasibility
 
 For `PFAS Universe Supplemental A Data_final_e0b539a99ca4.xlsx`, the retained
