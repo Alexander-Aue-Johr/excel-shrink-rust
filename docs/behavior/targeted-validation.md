@@ -1855,3 +1855,11 @@ Its companion reference-scanner test continues to pass.
 Historical captures and candidate identities remain available. Regenerating
 and visually validating the corrected candidate provides separate evidence
 before replacing the selected producer for this workbook.
+
+The corrected producer at `349e3306` retains the original `Price` column
+metadata. Its independent native v22 comparison completes with twelve selected
+regions per rebuilt partner and zero differing regions. The Original SHA-256,
+candidate ZIP-member map and native identity receipt are verified in
+`stage80to90-autofilter-fixed-native-proof.json`. The corrected inventory and
+observation-supersession receipt preserve the frozen ranking and historical
+three-difference result while identifying the replacement candidate explicitly.
