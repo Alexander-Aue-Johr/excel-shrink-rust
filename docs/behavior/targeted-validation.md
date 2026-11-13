@@ -1834,3 +1834,24 @@ diagnostic artifact is
 `stage80to90-initial-failure-input-provenance-001.json`.
 These comparisons remain opening exceptions with their original evidence.
 Any future repaired-input experiment needs its own input identities and scope.
+
+### AutoFilter controls expose otherwise empty column widths
+
+Enron workbook
+`0daa3fbc5b9d1a729bb3e9d8f23e78ba6995215eaf660e264f3a771618616880.xlsx`,
+worksheet `Price`, retains an AutoFilter over `A4:AT4`. Its original O:AT
+column width is 21.140625. The frozen SheetShrink candidate collapsed that
+empty-column range into the following default-width range, with width
+38.5703125. Native captures show shifted filter buttons. The raw source and
+candidate metadata establish a layout regression in this historical candidate.
+
+The column cleanup now preserves existing column definitions when worksheet
+metadata contains an AutoFilter. Detection scans metadata chunks independently
+of cell payloads. This conservative guard also covers prefixed filter tags and
+keeps the existing whitespace-cell reference policy. The regression test
+exercises both filter spellings through the normal sheet-output entry point.
+Its companion reference-scanner test continues to pass.
+
+Historical captures and candidate identities remain available. Regenerating
+and visually validating the corrected candidate provides separate evidence
+before replacing the selected producer for this workbook.

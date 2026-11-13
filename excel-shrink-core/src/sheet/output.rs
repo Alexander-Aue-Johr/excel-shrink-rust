@@ -98,10 +98,12 @@ pub fn build_clean_sheet_xml_with_progress(
         progress,
     );
 
+    let preserve_filter_column_layout = has_auto_filter_metadata(&preprocessed);
     let columns = clean_columns(
         &preprocessed.in_cols_node_output_chunks,
         bounds,
         params,
+        preserve_filter_column_layout,
         &mut preprocessed.clean_sheet_metrics,
         progress,
     );
@@ -361,17 +363,34 @@ fn maximum_bound(bounds: [Option<u32>; 3]) -> u32 {
     bounds.into_iter().flatten().max().unwrap_or(0)
 }
 
-/// Merge invisible tail definitions while retaining column boundaries exposed by row borders.
+/// Filter buttons remain visible in columns without cell payloads. Keep their
+/// column layout independently of reference protection for whitespace cells.
+fn has_auto_filter_metadata(sheet: &PreprocessedSheetXml) -> bool {
+    [
+        &sheet.until_worksheet_start_output_chunks,
+        &sheet.before_cols_node_output_chunks,
+        &sheet.before_sheet_data_node_output_chunks,
+        &sheet.before_merge_cells_node_output_chunks,
+        &sheet.in_merge_cells_node_output_chunks,
+        &sheet.until_worksheet_end_output_chunks,
+    ]
+    .into_iter()
+    .any(|bytes| memchr::memmem::find(bytes, b"autoFilter").is_some())
+}
+
+/// Merge invisible tail definitions while retaining visible filter and border layout.
 fn clean_columns(
     columns: &[u8],
     bounds: SheetBounds,
     params: &CleanSheetParameters,
+    preserve_filter_column_layout: bool,
     metrics: &mut CleanSheetMetrics,
     progress: &mut impl FnMut(&'static str),
 ) -> Vec<u8> {
     progress("merge_extraneous_columns");
     let cleaned_columns = if params.cleanup.extraneous_column_range_merge
         && !metrics.has_visible_row_border
+        && !preserve_filter_column_layout
     {
         merge_extraneous_columns_with_styles(
             columns,
@@ -1459,6 +1478,31 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
             .unwrap();
 
         zip.finish().unwrap();
+    }
+
+    #[test]
+    fn autofilter_buttons_preserve_column_widths_beyond_populated_cells() {
+        // Enron 0daa3fbc… / Price has data through N, with filter buttons
+        // through AT. Collapsing O:AT into the default tail moves the buttons.
+        let params = default_params();
+        let columns = br#"<col min="1" max="14" width="10" customWidth="1"/><col min="15" max="46" width="21.140625" customWidth="1"/><col min="47" max="16384" width="38.5703125"/>"#;
+        for filter in [
+            r#"<autoFilter ref="A4:AT4"/>"#,
+            "<s:autoFilter ref='A4:AT4'><s:filterColumn colId='45'/></s:autoFilter>",
+        ] {
+            let preprocessed = PreprocessedSheetXml {
+                until_worksheet_start_output_chunks: b"<worksheet>".to_vec(),
+                before_cols_node_output_chunks: b"<cols>".to_vec(),
+                in_cols_node_output_chunks: columns.to_vec(),
+                before_sheet_data_node_output_chunks: b"</cols><sheetData>".to_vec(),
+                sheet_data: br#"<row r="4"><c r="N4"><v>1</v></c></row>"#.to_vec(),
+                until_worksheet_end_output_chunks: format!("</sheetData>{filter}</worksheet>")
+                    .into_bytes(),
+                ..Default::default()
+            };
+            let cleaned = build_clean_sheet_xml(preprocessed, &params, false).unwrap();
+            assert!(crate::xml::find_bytes(&cleaned.xml, columns).is_some());
+        }
     }
 
     #[test]
