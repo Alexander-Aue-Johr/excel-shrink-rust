@@ -716,6 +716,7 @@ async fn report_asset(
             Some("gz") => "application/gzip",
             Some("png") => "image/png",
             Some("jpg" | "jpeg") => "image/jpeg",
+            Some("webp") => "image/webp",
             Some("log" | "txt") => "text/plain; charset=utf-8",
             _ => anyhow::bail!("Unsupported report asset type"),
         };

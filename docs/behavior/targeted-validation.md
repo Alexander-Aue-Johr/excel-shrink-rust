@@ -2385,3 +2385,33 @@ native receipts, exact rebuilt-file hashes and the isolated metadata experiment.
 Microsoft describes customWidth as the flag recording a nondefault or manually
 set width. The explicit width remains the column-width value.
 https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.column?view=openxml-3.0.1
+
+
+### Lossless storage of identical captures
+
+Portable report packaging prefers a smaller lossless WebP representation for
+PNG captures whose references all have a completed, identical pixel comparison.
+It verifies exact decoded RGBA equality before accepting the new bytes. The
+source dimensions are preserved. Captures shared with differing or unverified
+findings retain their original encoded bytes. Explicit source-encoding
+preservation remains supported. PNG optimization is the fallback for oversized
+WebP dimensions, larger WebP output or a decoded-pixel mismatch.
+
+The encoder uses libwebp through the `webp` crate, with lossless mode, method 4,
+effort 75, exact transparent-color preservation and near-lossless level 100.
+The image crate supplies an independent decoder for the equality check.
+Manifest identities address the actual retained encoding. Package copying,
+static report serving, live Atlas images and thumbnail generation accept WebP.
+Existing portable bundles retain their verified content during copying.
+
+The technical sample `equal-capture-webp-study-002` contains eight size-stratified
+identical captures per corpus. Its 24 existing images total 5,625,606 bytes.
+Pillow/libwebp method 4, selecting the original whenever smaller, totals
+1,126,448 bytes after 2.274 seconds of encoding. Every decoded RGBA image is
+identical. This sample characterizes codec behavior across sizes and corpora.
+The retained Rust fixture is separately verified through
+`retained_equal_capture_storage_encoding_preserves_all_pixels`. Its detailed
+Maize dictionary capture decreases from 650,563 to 83,034 bytes. Package tests
+cover transparent RGB values, the WebP dimension limit, protected differing
+references, repeated retention and verified package copying. The portable-report
+suite passes 48 tests plus the separately invoked retained fixture.

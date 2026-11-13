@@ -161,6 +161,7 @@ pub(super) async fn image(
         let mime = match format {
             image::ImageFormat::Png => "image/png",
             image::ImageFormat::Jpeg => "image/jpeg",
+            image::ImageFormat::WebP => "image/webp",
             _ => anyhow::bail!("Unsupported live capture encoding"),
         };
         Ok::<_, anyhow::Error>(

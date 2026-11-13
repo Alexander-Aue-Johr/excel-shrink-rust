@@ -131,7 +131,10 @@ impl ImageStore {
             })
         } else {
             serde_json::json!({
-                "format":"PNG", "compression":"best", "filter":"adaptive",
+                "format": "verified smaller lossless WebP or PNG fallback",
+                "compression": "lossless",
+                "filter": "adaptive for PNG",
+                "webp": {"method":4,"effort":75,"exact":true},
                 "pixel_preservation":"decoded RGBA equality checked before accepting a smaller encoding",
                 "scope":"verified equal images only; shared differing or unverified references preserve original bytes"
             })
@@ -174,8 +177,9 @@ impl ImageStore {
         let extension = match reader.format() {
             Some(image::ImageFormat::Png) => "png",
             Some(image::ImageFormat::Jpeg) => "jpg",
+            Some(image::ImageFormat::WebP) => "webp",
             _ => bail!(
-                "Expected retained PNG or JPEG evidence: {}",
+                "Expected retained PNG, JPEG or WebP evidence: {}",
                 source.display()
             ),
         };
@@ -185,30 +189,9 @@ impl ImageStore {
             if let Some(relative) = self.equal_png_results.get(&original_identity.sha256) {
                 return Ok(relative.clone());
             }
-            let pixels = image::load_from_memory(&original)?.into_rgba8();
-            let mut encoded = Vec::new();
-            image::codecs::png::PngEncoder::new_with_quality(
-                &mut encoded,
-                image::codecs::png::CompressionType::Best,
-                image::codecs::png::FilterType::Adaptive,
-            )
-            .write_image(
-                pixels.as_raw(),
-                pixels.width(),
-                pixels.height(),
-                image::ExtendedColorType::Rgba8,
-            )?;
-            let (retained_bytes, identity) = if encoded.len() < original.len() {
-                ensure!(
-                    image::load_from_memory(&encoded)?.into_rgba8() == pixels,
-                    "Lossless PNG recompression changed capture pixels"
-                );
-                let identity = bytes_identity(&encoded);
-                (encoded, identity)
-            } else {
-                (original, original_identity.clone())
-            };
-            let relative = format!("evidence/{}.png", identity.sha256);
+            let (retained_bytes, extension) = encode_equal_png(original)?;
+            let identity = bytes_identity(&retained_bytes);
+            let relative = format!("evidence/{}.{}", identity.sha256, extension);
             if !self.images.contains_key(&relative) {
                 write_new(&self.destination.join(&relative), &retained_bytes)?;
                 self.images.insert(relative.clone(), identity);
@@ -272,6 +255,51 @@ impl ImageStore {
             different_regions: difference_count(report),
         })
     }
+}
+
+/// Select a smaller presentation encoding only after exact decoded-pixel verification.
+fn encode_equal_png(original: Vec<u8>) -> Result<(Vec<u8>, &'static str)> {
+    let pixels = image::load_from_memory(&original)?.into_rgba8();
+    // WebP dimensions are limited by its container. Larger captures retain PNG.
+    if pixels.width() <= 16_383 && pixels.height() <= 16_383 {
+        let mut config = webp::WebPConfig::new()
+            .map_err(|_| anyhow::anyhow!("Initialize lossless WebP encoder"))?;
+        config.lossless = 1;
+        config.quality = 75.0;
+        config.method = 4;
+        config.exact = 1;
+        config.near_lossless = 100;
+        let webp = webp::Encoder::from_rgba(pixels.as_raw(), pixels.width(), pixels.height())
+            .encode_advanced(&config)
+            .map_err(|error| anyhow::anyhow!("Lossless WebP encoding failed: {error:?}"))?
+            .to_vec();
+        if webp.len() < original.len()
+            && image::load_from_memory(&webp)?.into_rgba8() == pixels
+        {
+            return Ok((webp, "webp"));
+        }
+    }
+    // Use PNG optimization when WebP cannot provide a smaller exact encoding.
+    let mut png = Vec::new();
+    image::codecs::png::PngEncoder::new_with_quality(
+        &mut png,
+        image::codecs::png::CompressionType::Best,
+        image::codecs::png::FilterType::Adaptive,
+    )
+    .write_image(
+        pixels.as_raw(),
+        pixels.width(),
+        pixels.height(),
+        image::ExtendedColorType::Rgba8,
+    )?;
+    if png.len() < original.len() {
+        ensure!(
+            image::load_from_memory(&png)?.into_rgba8() == pixels,
+            "Lossless PNG recompression changed capture pixels"
+        );
+        return Ok((png, "png"));
+    }
+    Ok((original, "png"))
 }
 
 pub(super) fn verify_package(directory: &Path) -> Result<Manifest> {
@@ -421,7 +449,7 @@ fn add_reference(value: &Value, references: &mut BTreeSet<String>) -> Result<()>
 
 fn is_image_path(value: &str) -> bool {
     let value = value.to_ascii_lowercase();
-    [".png", ".jpg", ".jpeg", ".image"]
+    [".png", ".jpg", ".jpeg", ".webp", ".image"]
         .iter()
         .any(|extension| value.ends_with(extension))
 }
@@ -433,7 +461,7 @@ fn is_package_image_path(value: &str) -> bool {
     let Some((hash, extension)) = file.rsplit_once('.') else {
         return false;
     };
-    matches!(extension, "png" | "jpg")
+    matches!(extension, "png" | "jpg" | "webp")
         && hash.len() == 64
         && hash
             .bytes()
@@ -628,18 +656,31 @@ mod compression_tests {
         let original = fs::read(&path)?;
         let mut store = ImageStore::create(&source, &root.join("compressed"))?;
         let retained = store.retain_image(&path, true)?;
-        let encoded = fs::read(store.destination.join(retained))?;
+        let encoded = fs::read(store.destination.join(&retained))?;
         assert!(encoded.len() < original.len());
         assert_eq!(image::load_from_memory(&encoded)?.into_rgba8(), pixels);
         assert_eq!(fs::read(&path)?, original);
         let already_encoded = source.join("already-compressed.png");
         fs::write(&already_encoded, &encoded)?;
-        let retained = store.retain_image(&already_encoded, true)?;
-        assert_eq!(fs::read(store.destination.join(&retained))?, encoded);
+        let retained_again = store.retain_image(&already_encoded, true)?;
+        assert_eq!(retained_again, retained);
+        assert_eq!(fs::read(store.destination.join(&retained_again))?, encoded);
         assert_eq!(
-            store.equal_png_results.get(&bytes_identity(&encoded).sha256),
+            store.equal_png_results.get(&bytes_identity(&original).sha256),
             Some(&retained)
         );
+        store.publish(&serde_json::json!({
+            "portable_report": {"version":FORMAT_VERSION},
+            "findings": [{
+                "left_png": retained,
+                "right_png": retained,
+                "pixels_compared": true,
+                "pixels_differ": false
+            }]
+        }))?;
+        verify_package(&root.join("compressed"))?;
+        copy_verified_package(&root.join("compressed"), &root.join("copied"))?;
+        verify_package(&root.join("copied"))?;
         let mut protected = ImageStore::create(&source, &root.join("protected"))?;
         let retained = protected.retain_image(&path, false)?;
         assert_eq!(fs::read(protected.destination.join(retained))?, original);
@@ -657,5 +698,46 @@ mod compression_tests {
         let mut protected = BTreeSet::new();
         classify_image_references(&report, &mut equal, &mut protected);
         assert!(equal.contains("shared.png") && protected.contains("shared.png"));
+    }
+
+    #[test]
+    fn lossless_capture_encoding_preserves_transparent_pixels_and_large_dimensions() -> Result<()> {
+        for pixels in [
+            image::RgbaImage::from_pixel(512, 64, image::Rgba([91, 70, 2, 0])),
+            image::RgbaImage::from_pixel(16_384, 2, image::Rgba([20, 30, 40, 255])),
+        ] {
+            let mut source = Vec::new();
+            image::codecs::png::PngEncoder::new(&mut source).write_image(
+                pixels.as_raw(),
+                pixels.width(),
+                pixels.height(),
+                image::ExtendedColorType::Rgba8,
+            )?;
+            let (encoded, extension) = encode_equal_png(source)?;
+            assert_eq!(image::load_from_memory(&encoded)?.into_rgba8(), pixels);
+            if pixels.width() > 16_383 {
+                assert_eq!(extension, "png");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Requires EQUAL_CAPTURE_DIAG_IMAGE retained equal capture"]
+    fn retained_equal_capture_storage_encoding_preserves_all_pixels() -> Result<()> {
+        let source = fs::read(std::env::var("EQUAL_CAPTURE_DIAG_IMAGE")?)?;
+        let source_bytes = source.len();
+        let expected = image::load_from_memory(&source)?.into_rgba8();
+        let started = std::time::Instant::now();
+        let (encoded, extension) = encode_equal_png(source)?;
+        assert_eq!(image::load_from_memory(&encoded)?.into_rgba8(), expected);
+        assert!(encoded.len() < source_bytes);
+        assert_eq!(extension, "webp");
+        eprintln!(
+            "Retained equal capture: {source_bytes} -> {} bytes, {} ms",
+            encoded.len(),
+            started.elapsed().as_millis()
+        );
+        Ok(())
     }
 }
