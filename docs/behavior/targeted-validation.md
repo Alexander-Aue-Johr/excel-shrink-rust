@@ -2254,6 +2254,16 @@ checks the actual `Abgang` case and confirms that its 15 rules produce no
 CF capture candidates. A fresh Excel comparison remains required before
 recording final measured coverage and runtime.
 
+The completed old-policy comparison on Computer Susann takes 3,102.119 seconds
+from one native telemetry start/finish interval, with 2,327 regions per rebuilt
+partner and zero recorded differences. Capture selection and transport account
+for 2,981.271 seconds and image comparison for 53.063 seconds. These are measured
+phase values from the retained report. The baseline and full input identities
+are retained in `completed-v24-baseline-proof.json` beside the diagnostic files.
+The first Gotham replacement attempt stops at an Original-opening name-conflict
+dialog. It supplies no pixel verdict. A separate replacement comparison is
+queued at a package boundary on Computer Susann, preserving the old baseline.
+
 ### Horizontal continuation review evidence
 
 `P EMergy 2018_Latest_2606261350a8.xlsx`, sheet `UEVs`, records 63
