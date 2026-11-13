@@ -2076,3 +2076,24 @@ visibility restoration and zero-area evidence remain in effect. The focused
 PowerShell fixture requires activation, returns a value from the activation
 mock and checks successful export, failure propagation and view restoration.
 The pooled worker protocol test also compiles the changed C# source.
+
+### Fill-aligned text extends through explicitly formatted blank cells
+
+For Enron workbook
+`4e0fbc328e344ebfed093e90aa3a41d04a7cfacaf35f2072faf491c313fc9467.xlsx`,
+`EUROPEAN E&P!B25:S25` contains underscore strings with `horizontal="fill"`.
+Removing contiguous, equally aligned blank cells shortens the repeated text.
+The resulting missing line segments reproduce in an Original-versus-candidate
+reference capture. An Original-versus-Original control for `A1:AG40` is identical.
+
+The cleaner now retains source-contiguous fill-alignment spans seeded by an
+actual value, using the existing alignment-span tracker. A gap, row change or
+other alignment still ends the span. The regression test covers an underscore,
+contiguous blanks, a gap and an unseeded row. The 301 core tests pass.
+
+After regenerating this candidate, all eight previously different retained
+regions have byte-identical native reference images. The renderer still reports
+range-height differences for these regions, which remain separately recorded.
+The full corrected-candidate production-policy comparison is pending. The proof
+is `stage80to90-4e0-fill-alignment-proof-002.json`. Historical candidates, native
+reports and frozen selection ranks are preserved.
