@@ -2097,3 +2097,20 @@ range-height differences for these regions, which remain separately recorded.
 The full corrected-candidate production-policy comparison is pending. The proof
 is `stage80to90-4e0-fill-alignment-proof-002.json`. Historical candidates, native
 reports and frozen selection ranks are preserved.
+
+### Legacy notes can keep a uniform background unbounded
+
+For Enron workbook
+`a207d201f2b3eaf748a206bc7c9021f09e93c8bcf8bd3d8d216f77aa1e21daf1.xlsx`,
+`inputs` stores 80 rows and 1,130 cells inside `A1:O80`. Its legacy relationship
+resolves to `xl/drawings/vmlDrawing1.vml`, containing 15 note shapes. The current
+uniform-background proof does not qualify this legacy metadata, so the painted
+column background extends the content envelope to `A1:XFD1048576`. The launcher
+rejects that unresolved whole-grid plan and records an unverified exception.
+
+The saved native snapshots and relationship inventory are retained in
+`stage80to90-a207-legacy-note-fallback-diagnosis-001.json`. A future finite-note
+proof must establish the complete note template, relationships, geometry,
+visibility and cell indicators. Other worksheets in the workbook contain button
+controls, which require separate treatment. This diagnosis changes no capture
+selection or validation verdict.
