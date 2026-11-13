@@ -1,0 +1,77 @@
+{
+  "scope": "Actual geometry loaded with top/height versus independent single-row PNG raster dimensions. Hidden rows have zero visible geometry and no row image. Empirical fixtures on this Excel host, no universal API guarantee.",
+  "fixture_cases": 30,
+  "native_measurements": 60,
+  "geometry_png_mismatches": 0,
+  "horizontal_calibration_mismatches": 0,
+  "fixture_generator": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\probe-row-height-reliability-019.py",
+  "evidence": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-019\\geometry-versus-rendered-pixels.json",
+  "api": "Load top/height geometry on the same live row, compare with its separately exported single-row PNG. format.rowHeight is also recorded as the rounded nominal property.",
+  "examples": [
+    {
+      "case": "Case02",
+      "lane": "O",
+      "actual_height_points": 15,
+      "nominal_row_height_points": 15,
+      "png_height": 21
+    },
+    {
+      "case": "Case27",
+      "lane": "O",
+      "actual_height_points": 13.125,
+      "nominal_row_height_points": 13.25,
+      "png_height": 18
+    },
+    {
+      "case": "Case28",
+      "lane": "O",
+      "actual_height_points": 15.5625,
+      "nominal_row_height_points": 15.5,
+      "png_height": 21
+    },
+    {
+      "case": "Case29",
+      "lane": "O",
+      "actual_height_points": 0,
+      "nominal_row_height_points": 0,
+      "png_height": null
+    },
+    {
+      "case": "Case02",
+      "lane": "SD",
+      "actual_height_points": 46.5,
+      "nominal_row_height_points": 46.5,
+      "png_height": 63
+    },
+    {
+      "case": "Case27",
+      "lane": "SD",
+      "actual_height_points": 13.125,
+      "nominal_row_height_points": 13.25,
+      "png_height": 18
+    },
+    {
+      "case": "Case28",
+      "lane": "SD",
+      "actual_height_points": 15.5625,
+      "nominal_row_height_points": 15.5,
+      "png_height": 21
+    },
+    {
+      "case": "Case29",
+      "lane": "SD",
+      "actual_height_points": 0,
+      "nominal_row_height_points": 0,
+      "png_height": null
+    }
+  ],
+  "height_only_conditional_formatting_control": {
+    "source": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-022\\height-mode-only\\report.json",
+    "cases": 6,
+    "native_height_differences": 0,
+    "captured_regions_before_fix": 6,
+    "pixel_differences": 0,
+    "source_mutation": "Automatic versus fixed row mode at the same native effective height. Font sentinels and all cell contents stay equal."
+  },
+  "limitation": "Empirical evidence on this Excel environment. Descent metadata and all non-height row attributes require independent qualification."
+}

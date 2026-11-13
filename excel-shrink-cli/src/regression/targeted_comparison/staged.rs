@@ -556,35 +556,7 @@ impl Workflow<'_, '_> {
                 a.sheets.keys().eq(b.sheets.keys()),
                 "Sheet set changed; targeted coverage is incomplete"
             );
-            let (changes, _) = a.content_changes(&b)?;
-            self.requested_candidates.extend(cell_candidates(&changes));
-            super::layout_candidates::select(
-                &a, &b, &self.content_bounds, &mut self.requested_candidates,
-            )?;
-            let decisions = super::conditional_formatting::select(
-                &a,
-                &b,
-                &changes,
-                &mut self.requested_candidates,
-            )?;
-            let chart_decisions = super::chart_dependencies::select(
-                &self.states[&left].path, &self.states[&right].path, &a, &b, &decisions,
-                &inventories[&left], &inventories[&right], self.comparison.args.chart_capture_mode,
-            );
-            self.comparison.report.chart_dependencies.push(super::chart_dependencies::Check {
-                left, right, mode: self.comparison.args.chart_capture_mode, decisions: chart_decisions,
-            });
-            self.comparison.report.conditional_formatting.push(
-                super::conditional_formatting::Check {
-                    left: left.key().into(),
-                    right: right.key().into(),
-                    decisions,
-                },
-            );
-            self.comparison
-                .telemetry
-                .update(|state| state.report = self.comparison.report.telemetry_summary())?;
-            self.publish_candidate_count()?;
+            let height_checks_start = self.comparison.report.height_checks.len();
             self.comparison.telemetry.update(|state| {
                 state.step(left, Phase::MeasureHeights, StepStatus::Running);
                 state.step(right, Phase::MeasureHeights, StepStatus::Running);
@@ -602,6 +574,7 @@ impl Workflow<'_, '_> {
                     unchanged_fixed_rows: fixed,
                     differences: Vec::new(),
                     complete: false,
+                    height_only_row_metadata_exclusions: Vec::new(),
                 };
                 let index = self.comparison.report.height_checks.len();
                 self.comparison.report.height_checks.push(check);
@@ -624,6 +597,43 @@ impl Workflow<'_, '_> {
                 state.step(left, Phase::MeasureHeights, StepStatus::Done);
                 state.step(right, Phase::MeasureHeights, StepStatus::Done);
             })?;
+            let mut conditional_after = b.clone();
+            for check in &mut self.comparison.report.height_checks[height_checks_start..] {
+                let name = check.sheet.clone();
+                check.normalize_equal_height_metadata(
+                    &a.sheets[&name],
+                    conditional_after.sheets.get_mut(&name).expect("Partner sheet checked above"),
+                );
+            }
+            let (changes, _) = a.content_changes(&b)?;
+            self.requested_candidates.extend(cell_candidates(&changes));
+            super::layout_candidates::select(
+                &a, &b, &self.content_bounds, &mut self.requested_candidates,
+            )?;
+            let decisions = super::conditional_formatting::select(
+                &a,
+                &conditional_after,
+                &changes,
+                &mut self.requested_candidates,
+            )?;
+            let chart_decisions = super::chart_dependencies::select(
+                &self.states[&left].path, &self.states[&right].path, &a, &b, &decisions,
+                &inventories[&left], &inventories[&right], self.comparison.args.chart_capture_mode,
+            );
+            self.comparison.report.chart_dependencies.push(super::chart_dependencies::Check {
+                left, right, mode: self.comparison.args.chart_capture_mode, decisions: chart_decisions,
+            });
+            self.comparison.report.conditional_formatting.push(
+                super::conditional_formatting::Check {
+                    left: left.key().into(),
+                    right: right.key().into(),
+                    decisions,
+                },
+            );
+            self.comparison
+                .telemetry
+                .update(|state| state.report = self.comparison.report.telemetry_summary())?;
+            self.publish_candidate_count()?;
         }
         Ok(())
     }

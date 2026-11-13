@@ -252,6 +252,59 @@ fn removing_untyped_blank_styles_does_not_change_duplicate_rule_inputs() -> Resu
 }
 
 #[test]
+fn equal_native_height_removes_only_the_height_metadata_capture() -> Result<()> {
+    use super::super::heights::{HeightCheck, HeightRun};
+    let root = crate::regression::artifact_cache::unique_path(
+        &std::env::temp_dir(),
+        "cf-native-equal-height",
+    )?;
+    fs::create_dir_all(&root)?;
+    let a = root.join("a.xlsx");
+    let b = root.join("b.xlsx");
+    let rule = r#"<conditionalFormatting sqref="B1:B1048576"><cfRule type="cellIs" operator="equal" priority="1"><formula>"match"</formula></cfRule></conditionalFormatting>"#;
+    let before = r#"<row r="3" ht="15" customHeight="1"><c r="B3"><v>7</v></c></row>"#;
+    let after = r#"<row r="3"><c r="B3"><v>7</v></c></row>"#;
+    write_book(&a, before, rule, "", "", "")?;
+    write_book(&b, after, rule, "", "", "")?;
+    let before = Snapshot::read(&a)?;
+    let mut after = Snapshot::read(&b)?;
+    let (changes, _) = before.content_changes(&after)?;
+    let mut candidates = BTreeSet::new();
+    let decisions = select(&before, &after, &changes, &mut candidates)?;
+    assert_eq!(decisions[0].layout_rows, 1);
+    assert!(!candidates.is_empty());
+
+    let mut check = HeightCheck {
+        left: "OR".into(),
+        right: "SDR".into(),
+        sheet: "Data".into(),
+        checked_spans: vec![(3, 3)],
+        unchanged_fixed_rows: 0,
+        differences: Vec::new(),
+        complete: false,
+        height_only_row_metadata_exclusions: Vec::new(),
+    };
+    let native = [HeightRun {
+        start_row: 3,
+        end_row: 3,
+        height: 15.0,
+    }];
+    check.compare(&native, &native)?;
+    check.normalize_equal_height_metadata(
+        &before.sheets["Data"],
+        after.sheets.get_mut("Data").unwrap(),
+    );
+    candidates.clear();
+    let decisions = select(&before, &after, &changes, &mut candidates)?;
+    assert_eq!(decisions[0].outcome, "excluded");
+    assert_eq!(decisions[0].layout_rows, 0);
+    assert_eq!(check.height_only_row_metadata_exclusions, vec![3]);
+    assert!(candidates.is_empty());
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
 fn unused_number_format_table_removal_keeps_duplicate_rule_bounded() -> Result<()> {
     let root = crate::regression::artifact_cache::unique_path(
         &std::env::temp_dir(),

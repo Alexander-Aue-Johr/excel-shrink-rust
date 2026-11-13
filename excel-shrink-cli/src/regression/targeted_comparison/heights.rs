@@ -1,5 +1,8 @@
 //! Select height checks from actual changes; unchanged fixed rows need no automatic-height scan.
-use super::{xml_changes::Snapshot, Candidate};
+use super::{
+    xml_changes::{Sheet, Snapshot},
+    Candidate,
+};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -28,6 +31,9 @@ pub(super) struct HeightCheck {
     pub unchanged_fixed_rows: usize,
     pub differences: Vec<HeightDifference>,
     pub complete: bool,
+    /// Selection-only normalization backed by complete equal native heights.
+    /// Raw XML changes and the original workbook snapshots remain retained.
+    pub height_only_row_metadata_exclusions: Vec<u32>,
 }
 
 /// Return relevant automatic-height spans, excluding only retained identical fixed definitions.
@@ -136,6 +142,67 @@ pub(super) fn validate(runs: &[HeightRun], spans: &[(u32, u32)]) -> Result<()> {
 }
 
 impl HeightCheck {
+    /// Height-only row metadata cannot expand a CF capture after equal native
+    /// geometry has been established. Fonts, descent, visibility and inherited
+    /// styles remain independent dependencies and must match byte for byte.
+    pub(super) fn normalize_equal_height_metadata(&mut self, before: &Sheet, after: &mut Sheet) {
+        if !self.complete || !before.value_namespace_supported || !after.value_namespace_supported {
+            return;
+        }
+        let empty = std::collections::BTreeMap::new();
+        let rows: BTreeSet<_> = before
+            .rows
+            .keys()
+            .chain(after.rows.keys())
+            .copied()
+            .collect();
+        let mut proven = Vec::new();
+        for row in rows {
+            let a = before
+                .rows
+                .get(&row)
+                .map(|value| value.as_ref())
+                .unwrap_or(&empty);
+            let b = after
+                .rows
+                .get(&row)
+                .map(|value| value.as_ref())
+                .unwrap_or(&empty);
+            if a == b
+                || !self
+                    .checked_spans
+                    .iter()
+                    .any(|&(start, end)| start <= row && row <= end)
+                || self
+                    .differences
+                    .iter()
+                    .any(|difference| difference.start_row <= row && row <= difference.end_row)
+            {
+                continue;
+            }
+            let other_attributes_equal = a
+                .iter()
+                .filter(|(key, _)| !matches!(key.as_str(), "ht" | "customHeight"))
+                .eq(b
+                    .iter()
+                    .filter(|(key, _)| !matches!(key.as_str(), "ht" | "customHeight")));
+            if other_attributes_equal {
+                proven.push(row);
+            }
+        }
+        if proven.is_empty() {
+            return;
+        }
+        let rows = std::sync::Arc::make_mut(&mut after.rows);
+        for row in proven {
+            if let Some(attributes) = before.rows.get(&row) {
+                rows.insert(row, attributes.clone());
+            } else {
+                rows.remove(&row);
+            }
+            self.height_only_row_metadata_exclusions.push(row);
+        }
+    }
     /// Height changes above the first content row can move it even when their own cells are clipped.
     pub(super) fn changed_before(&self, row: u32) -> bool {
         self.differences.iter().any(|difference| difference.start_row < row)
@@ -186,10 +253,93 @@ impl HeightCheck {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{collections::BTreeMap, sync::Arc};
+
+    #[test]
+    fn equal_native_heights_qualify_only_height_metadata() -> Result<()> {
+        let before = Sheet {
+            value_namespace_supported: true,
+            rows: Arc::new(
+                [(
+                    2,
+                    Arc::new(
+                        [
+                            ("ht".into(), "15".into()),
+                            ("customHeight".into(), "1".into()),
+                        ]
+                        .into(),
+                    ),
+                )]
+                .into(),
+            ),
+            ..Default::default()
+        };
+        let mut after = before.clone();
+        Arc::make_mut(&mut after.rows).remove(&2);
+        let mut check = HeightCheck {
+            left: "OR".into(),
+            right: "SDR".into(),
+            sheet: "Data".into(),
+            checked_spans: vec![(2, 2)],
+            unchanged_fixed_rows: 0,
+            differences: Vec::new(),
+            complete: false,
+            height_only_row_metadata_exclusions: Vec::new(),
+        };
+        let original_after = after.clone();
+        check.normalize_equal_height_metadata(&before, &mut after);
+        assert_eq!(after.rows, original_after.rows);
+        check.compare(
+            &[HeightRun {
+                start_row: 2,
+                end_row: 2,
+                height: 15.0,
+            }],
+            &[HeightRun {
+                start_row: 2,
+                end_row: 2,
+                height: 15.0,
+            }],
+        )?;
+        check.normalize_equal_height_metadata(&before, &mut after);
+        assert_eq!(after.rows, before.rows);
+        assert_eq!(check.height_only_row_metadata_exclusions, vec![2]);
+        assert_ne!(original_after.rows, before.rows);
+
+        for attribute in ["s", "customFormat", "hidden", "x14ac:dyDescent", "thickBot"] {
+            let mut partner = original_after.clone();
+            Arc::make_mut(&mut partner.rows).insert(
+                2,
+                Arc::new(
+                    [(attribute.into(), "1".into())]
+                        .into_iter()
+                        .collect::<BTreeMap<_, _>>(),
+                ),
+            );
+            let untouched = partner.rows.clone();
+            check.normalize_equal_height_metadata(&before, &mut partner);
+            assert_eq!(partner.rows, untouched, "Must retain {attribute}");
+        }
+        let mut changed = original_after.clone();
+        check.differences.push(HeightDifference {
+            start_row: 2,
+            end_row: 2,
+            before: 15.0,
+            after: 16.0,
+        });
+        check.normalize_equal_height_metadata(&before, &mut changed);
+        assert_eq!(changed.rows, original_after.rows);
+        check.differences.clear();
+        check.checked_spans = vec![(3, 3)];
+        check.normalize_equal_height_metadata(&before, &mut changed);
+        assert_eq!(changed.rows, original_after.rows);
+        Ok(())
+    }
     #[test]
     fn changed_heights_above_content_keep_its_position_observable() -> Result<()> {
         let mut check = HeightCheck { left: "OR".into(), right: "SDR".into(), sheet: "Data".into(),
-            checked_spans: vec![(1, 5)], unchanged_fixed_rows: 0, differences: Vec::new(), complete: false };
+            checked_spans: vec![(1, 5)], unchanged_fixed_rows: 0, differences: Vec::new(), complete: false,
+            height_only_row_metadata_exclusions: Vec::new() };
         check.compare(
             &[HeightRun { start_row: 1, end_row: 5, height: 15.0 }],
             &[HeightRun { start_row: 1, end_row: 5, height: 16.0 }],
@@ -304,6 +454,7 @@ mod tests {
             unchanged_fixed_rows: 0,
             differences: Vec::new(),
             complete: false,
+            height_only_row_metadata_exclusions: Vec::new(),
         };
         let a = [
             HeightRun {
