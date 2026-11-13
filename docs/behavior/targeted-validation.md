@@ -2371,8 +2371,16 @@ excluded from validation coverage.
 `retained_maize_fixed_width_flags_avoid_conditional_tail` exercises the original
 retained OR/SDR rebuilds through `XML_DIAG_LEFT` and `XML_DIAG_RIGHT`. Unit tests
 also retain changed widths, auto-fit, missing/invalid widths and unknown flags.
-A fresh source capture with policy v28 is required before replacing the earlier
-observation or reporting a measured capture-time reduction.
+The fresh source comparison under v28 completed in 276.180 seconds with
+263 regions and 73 charts per partner and zero observed differences. The old
+v24 comparison completed in 2,191.556 seconds with 3,460 regions and the same
+73 charts per partner, also with zero differences. Capture selection and
+transport took 1,957.063 seconds before and 111.495 seconds afterward. Image
+comparison took 30.626 seconds before and 0.703 seconds afterward. These are
+sequential Gotham observations with different background load and fresh
+profiles. They establish the retained plans and observed timings, without a
+controlled causal speedup claim. `maize-full-height-diagnosis-001` retains both
+native receipts, exact rebuilt-file hashes and the isolated metadata experiment.
 
 Microsoft describes customWidth as the flag recording a nondefault or manually
 set width. The explicit width remains the column-width value.
