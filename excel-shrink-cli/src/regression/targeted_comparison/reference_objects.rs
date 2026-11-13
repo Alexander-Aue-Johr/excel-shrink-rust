@@ -176,6 +176,39 @@ fn validate_with_lines(
     Ok(())
 }
 
+/// One closed PDF icon must match the complete native inventory exactly.
+pub(super) fn validate_icon_sheet(
+    inventory: &Value,
+    areas: &[Geometry],
+    frames: &[super::ole_metadata::IconFrame],
+) -> Result<()> {
+    let objects: Vec<NativeObject> = serde_json::from_value(
+        inventory.get("objects").context("Native object inventory missing")?.clone(),
+    )?;
+    ensure!(objects.len() == 1 && frames.len() == 1, "Mixed or missing native icon objects");
+    let object = &objects[0];
+    let frame = &frames[0];
+    ensure!(
+        object.kind == "Unsupported" && object.name == frame.name
+            && object.rotation == 0.0 && object.geometry == frame.geometry,
+        "Native icon identity or geometry differs from closed metadata"
+    );
+    let geometry = frame.geometry.validate()?;
+    ensure!(!geometry.empty(), "Empty native icon frame");
+    // The closed VML template permits only its default stroke. Two points
+    // cover that stroke plus rasterization context on every side.
+    let left = (geometry.left - 2.0).max(0.0);
+    let top = (geometry.top - 2.0).max(0.0);
+    let padded = Geometry {
+        left, top,
+        width: geometry.left + geometry.width + 2.0 - left,
+        height: geometry.top + geometry.height + 2.0 - top,
+    }.validate()?;
+    ensure!(areas.iter().any(|area| contains(*area, padded)),
+        "Native icon extends outside the padded capture rectangle");
+    Ok(())
+}
+
 fn contains(area: Geometry, object: Geometry) -> bool {
     object.left >= area.left
         && object.top >= area.top
@@ -186,6 +219,36 @@ fn contains(area: Geometry, object: Geometry) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn qualified_pdf_icon_requires_exact_native_identity_and_padding() -> Result<()> {
+        let frame = super::super::ole_metadata::IconFrame {
+            name: "Object 2".into(),
+            geometry: Geometry { left: 65.25, top: 114.75, width: 114.0, height: 85.5 },
+            anchor_last_row: 15,
+            anchor_last_column: 3,
+        };
+        let inventory = json!({"objects":[{
+            "name":frame.name,"kind":"Unsupported","rotation":0,"geometry":frame.geometry,
+        }]});
+        let area = Geometry { left: 0.0, top: 0.0, width: 600.0, height: 330.0 };
+        let frames = std::slice::from_ref(&frame);
+        validate_icon_sheet(&inventory, &[area], frames)?;
+        assert!(validate_icon_sheet(&inventory, &[frame.geometry], frames).is_err());
+        assert!(validate_icon_sheet(&json!({"objects":[]}), &[area], frames).is_err());
+        for (key, value) in [("name", json!("Other")), ("kind", json!("Image")), ("rotation", json!(1))] {
+            let mut changed = inventory.clone();
+            changed["objects"][0][key] = value;
+            assert!(validate_icon_sheet(&changed, &[area], frames).is_err());
+        }
+        let mut moved = inventory.clone();
+        moved["objects"][0]["geometry"]["left"] = json!(66);
+        assert!(validate_icon_sheet(&moved, &[area], frames).is_err());
+        let mut extra = inventory.clone();
+        extra["objects"].as_array_mut().unwrap().push(inventory["objects"][0].clone());
+        assert!(validate_icon_sheet(&extra, &[area], frames).is_err());
+        Ok(())
+    }
 
     #[test]
     #[ignore = "Requires LINE_DIAG_REFERENCE with the retained Abwasser native inventory"]

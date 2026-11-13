@@ -1887,3 +1887,21 @@ Both rebuilt partners and the pre-save inputs are retained with hashes in
 output is `elterngeld-ole-inspection-001.json`. Its inspection test passes
 under the guarded twelve-GiB job limit. The ongoing comparison retains v22
 coverage while native qualification is investigated.
+
+Capture policy v23 adds a closed PDF-icon family. It requires exactly one
+matched choice/fallback object, a local embedded PDF payload and preview,
+the recognized effect-free VML picture template, and its single hidden
+DrawingML compatibility identity. Unknown object properties, visible DrawingML
+representations and mixed drawing families retain conservative coverage.
+
+Every saved/rebuilt partner must expose exactly one native `Unsupported`
+object whose name, rotation and point geometry match that qualified icon.
+The measured capture rectangle must contain its frame with two points of
+padding. Its worksheet anchor extends the bounded content envelope so later
+clipping retains the icon below the last serialized cell. Qualification,
+geometry, frame and rejection evidence are retained in `native_drawing_bounds`.
+
+The focused tests cover the retained Elterngeld metadata, active OLE properties,
+visible compatibility representations, unsupported VML effects, native identity,
+geometry, extra/missing objects and padding. The targeted-comparison test suite
+also passes. A fresh native comparison provides the subsequent runtime check.

@@ -19,7 +19,7 @@ pub(super) struct Representation {
     namespace_declarations: BTreeMap<String, Vec<String>>,
     pub(super) shapes: Vec<Shape>,
     pub(super) relationships: BTreeMap<String, Relationship>,
-    vml_picture_template: vml_picture::Observation,
+    pub(super) vml_picture_template: vml_picture::Observation,
 }
 
 #[derive(Debug, Serialize)]

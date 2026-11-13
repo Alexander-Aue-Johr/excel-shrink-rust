@@ -54,6 +54,7 @@ pub(super) fn has_differences(report: &Value, skip_performance: bool) -> Result<
                 | "targeted-content-grid-v20"
                 | "targeted-content-grid-v21"
                 | "targeted-content-grid-v22"
+                | "targeted-content-grid-v23"
         )
     ) {
         expected = super::execution_contract::expected_pairs(report, skip_performance)?;

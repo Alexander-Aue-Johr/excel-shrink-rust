@@ -18,7 +18,9 @@ use zip::ZipArchive;
 
 mod correspondence;
 mod drawing_lines;
+mod icon_frame;
 pub(super) use drawing_lines::Frame as LineFrame;
+pub(super) use icon_frame::{read as icon_frames, Frame as IconFrame};
 pub(super) mod namespaces;
 mod representations;
 mod vml_geometry;
