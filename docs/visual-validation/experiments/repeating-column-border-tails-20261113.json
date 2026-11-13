@@ -71,5 +71,33 @@
     "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\border-tail-v30-verification-038",
     "reason": "Fixture XML serialization removed an unused namespace binding referenced by mc:Ignorable, prompting Excel repair. The corrected fixture modifies row attributes as bytes and preserves namespace declarations.",
     "included_in_validation_coverage": false
+  },
+  "horizontal_row_border_extension": {
+    "policy": "targeted-content-grid-v33",
+    "scope": "Post-ICDE local development. Finite samples of repeated inherited row borders, preserving explicit cells and every serialized column transition.",
+    "fixture_proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\horizontal-border-native-controls-075\\horizontal-border-image-proof.json",
+    "fixture_proof_sha256": "4a040368d732f763ad3917178ce5400c9a397257c5c5c17234f35b117f7f698f",
+    "native_probe_images": 80,
+    "native_cases": 8,
+    "positive_cases": [
+      "Thin",
+      "Dashed",
+      "Double",
+      "Dotted",
+      "All edges",
+      "Filled border"
+    ],
+    "positive_result": "Five distant horizontal ranges, including XFA1:XFD4 at the worksheet edge, had identical decoded pixels within each partner and between partners.",
+    "negative_controls": "Changed inherited row-border color differed at all five positions. A changed ALM3 cell border differed only in ALL1:ALO4. Finite explicit overrides remain in the envelope.",
+    "fixture_execution": "Isolated native probes, intentionally stopped after both height responses. Excluded from corpus outcomes.",
+    "qualification": "Existing supported-background checks remain mandatory. Unknown features, styles and non-solid fills retain fallback. Known row and column border repetitions share the finite transition envelope. Capture adds its usual side margin.",
+    "tests": "219 targeted-comparison tests passed; 34 retained-data tests ignored. Includes finite column width/visibility transitions, ALM3 and XFD3 explicit overrides.",
+    "native_v33_replay": "Pending. Baseline actual corpus case required 257 regions and one chart per partner in 172.07 seconds. No observed differences.",
+    "case": {
+      "workbook": "5463a76b332585f6ede44133100ba48450c6467aceda29f788aa5311e8b50175.xlsx",
+      "worksheet": "Current Day",
+      "remaining_baseline_regions": 256
+    },
+    "limitation": "Selected-region coverage with representative repeated tails. No claim of exhaustive whole-grid pixel comparison."
   }
 }
