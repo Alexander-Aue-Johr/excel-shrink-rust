@@ -273,7 +273,7 @@ export function reviewAppearance(book, sheet, evidence) {
   if (reviewed && ['regression', 'rendering', 'volatile', 'empty_clip'].includes(annotation.category)) {
     category = annotation.category;
   } else if (evidence.differences
-    && ['rendering_suspected', 'formula_suspected'].includes(annotation?.category)) {
+    && ['rendering_suspected', 'formula_suspected', 'empty_clip_suspected'].includes(annotation?.category)) {
     category = annotation.category;
   } else if (!evidence.differences && (evidence.deterministicallyExcluded
     || annotation?.category === 'deterministic_exclusion')) {
@@ -286,6 +286,7 @@ export function reviewAppearance(book, sheet, evidence) {
     volatile: { fill: '#e9e4f7', edge: '#756294', text: '#493464', pattern: 'dots', label: 'Explained formula variation' },
     formula_suspected: { fill: '#e9e4f7', edge: '#756294', text: '#493464', pattern: 'dots', label: 'Suspected formula or environment variation' },
     empty_clip: { fill: '#eceeef', edge: '#7c858b', text: '#465058', pattern: 'edge', label: 'Empty extent variation' },
+    empty_clip_suspected: { fill: '#eceeef', edge: '#7c858b', text: '#465058', pattern: 'edge', label: 'Suspected empty extent or line continuation' },
     unchanged: { fill: '#e3f1eb', edge: '#4c8a73', text: '#17644d', pattern: 'none', label: '= Compared captures unchanged' },
     deterministic_exclusion: { fill: '#e1eaf0', edge: '#7a94a6', text: '#334f62', pattern: 'none', marker: 'shield', label: 'Deterministically excluded' },
     review_required: { fill: '#f2e9dd', edge: '#8d7556', text: '#594832', pattern: 'none', label: 'Visual review required' },

@@ -2228,6 +2228,24 @@ visibility and cell indicators. Other worksheets in the workbook contain button
 controls, which require separate treatment. This diagnosis changes no capture
 selection or validation verdict.
 
+### Horizontal continuation review evidence
+
+`P EMergy 2018_Latest_2606261350a8.xlsx`, sheet `UEVs`, records 63
+different-width captures beyond column 256. Both source variants contain 621
+content-bearing cells and their rightmost content column is 19. For every
+recorded differing capture, the decoded interior is horizontally constant on
+each row. The two images have identical row-color profiles and identical
+two-pixel left and right edge bands. Their measured widths and horizontal
+origins differ after column metadata cleanup. These observations are retained
+in `uemergy-horizontal-continuation-proof-002.json` and
+`uemergy-source-geometry-triage-001.json`.
+
+The Atlas supports a grey edge-marked `empty_clip_suspected` annotation with
+the label `Suspected empty extent or line continuation`. It retains
+`Visual review required`, is bound to the exact candidate SHA, and preserves
+the original pixel and geometry verdicts. The evidence does not assign a
+researcher review or change capture selection.
+
 ### Atlas markings for deterministic exclusions
 
 A sheet with no retained pixel comparison receives the blue-grey shield only

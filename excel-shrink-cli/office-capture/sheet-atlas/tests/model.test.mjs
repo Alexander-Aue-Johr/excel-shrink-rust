@@ -25,6 +25,26 @@ test('formula suspicions preserve review requirements and candidate identity', (
   assert.equal(reviewAppearance(book, sheet, evidence).category, 'review_required');
 });
 
+test('line-continuation suspicions retain review status and candidate binding', () => {
+  const book = {
+    reduction: { candidate_sha256: 'current' },
+    review: {
+      candidate_sha256: 'current',
+      sheets: { Data: { category: 'empty_clip_suspected', review_status: 'visual_review_required' } },
+    },
+  };
+  const sheet = { name: 'Data' };
+  const evidence = { differences: 63, captures: 126 };
+  const appearance = reviewAppearance(book, sheet, evidence);
+  assert.equal(appearance.category, 'empty_clip_suspected');
+  assert.equal(appearance.pattern, 'edge');
+  assert.equal(appearance.reviewLabel, 'Visual review required');
+  assert.match(appearance.label, /Suspected/);
+  assert.equal(reviewAppearance(book, sheet, { differences: 0, captures: 2 }).category, 'unchanged');
+  book.review.candidate_sha256 = 'older';
+  assert.equal(reviewAppearance(book, sheet, evidence).category, 'review_required');
+});
+
 test('optional cohorts match original identities while retaining source corpora and missing members', () => {
   const original = 'a'.repeat(64);
   const normalized = 'b'.repeat(64);
