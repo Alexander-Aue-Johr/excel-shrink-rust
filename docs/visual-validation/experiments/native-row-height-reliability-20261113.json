@@ -73,5 +73,68 @@
     "pixel_differences": 0,
     "source_mutation": "Automatic versus fixed row mode at the same native effective height. Font sentinels and all cell contents stay equal."
   },
-  "limitation": "Empirical evidence on this Excel environment. Descent metadata and all non-height row attributes require independent qualification."
+  "limitation": "Empirical evidence on this Excel environment. Descent metadata and all non-height row attributes require independent qualification.",
+  "live_font_mutation_probe": {
+    "fixture_generator": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\probe-row-height-live-reliability-026.py",
+    "evidence": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-026\\live-geometry-versus-pixels.json",
+    "measurements": 300,
+    "geometry_png_mismatches": 0,
+    "font_sizes": [
+      6,
+      11,
+      36,
+      72,
+      11
+    ],
+    "autofit_called": false,
+    "scope": "Font sizes changed live through Office.js on isolated workbooks. Mutating probe comparison verdicts are excluded from corpus results."
+  },
+  "verified_cf_height_only_exclusion": {
+    "before_policy": "targeted-content-grid-v28",
+    "after_policy": "targeted-content-grid-v29",
+    "before_capture_regions": 6,
+    "after_capture_regions": 0,
+    "qualified_rows": {
+      "Case01": [
+        2
+      ],
+      "Case02": [
+        2
+      ],
+      "Case03": [
+        2
+      ],
+      "Case04": [
+        2
+      ],
+      "Case05": [
+        2
+      ],
+      "Case06": [
+        2
+      ]
+    },
+    "report_before": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-022\\height-mode-only\\report.json",
+    "report_after": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\native-height-cf-v29-verification-027\\comparison\\report.json",
+    "report_after_sha256": "eda13e294d6bc6e73921ac819ce1a56f6eca27eff7be789e39c74f328957b038",
+    "binary": "D:/DSV2/runtime-v29-native-height-001/deltasieve.exe",
+    "source_revision": "bee5c5b4dddc228162425960445ffd925d2ac279",
+    "verification": "Exact same original/candidate input files used for both policies. Raw metadata differences retained. No font, visibility, inherited-style or dyDescent change qualifies for this exclusion.",
+    "capture_counts_before": {
+      "OR": 6,
+      "OR:charts": 0,
+      "SDR": 6,
+      "SDR:charts": 0
+    },
+    "capture_counts_after": {
+      "OR:charts": 0,
+      "SDR:charts": 0
+    },
+    "count_meaning": "Candidate-region counts are per comparison partner; each region has two renderer images when captured."
+  },
+  "component_tests": {
+    "passed": 205,
+    "ignored_retained_data": 33,
+    "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\native-height-targeted-suite-025.log"
+  }
 }
