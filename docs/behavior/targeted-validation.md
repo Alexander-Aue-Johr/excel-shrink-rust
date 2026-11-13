@@ -2100,6 +2100,30 @@ recorded differences. The proof is
 `stage80to90-4e0-fill-alignment-proof-003.json`. Historical candidates, native
 reports and frozen selection ranks are preserved.
 
+### Interrupted PFAS captures and guardian status writes
+
+The PFAS attempt under `stage80to90-disk-recovery-001` stopped at its
+three-GiB C-drive reserve. Its retained command/response pairs identify 18,452
+completed regions per partner. Every retained PNG matches its response SHA-256,
+and all 18,452 Original/SheetShrink pairs have identical PNG bytes and native
+geometry. Another 31,912 planned regions remain unobserved in that attempt.
+The audit is `pfas-interrupted-capture-audit-002.json`. These partial results
+do not establish a completed workbook comparison.
+
+The local stage4 guardian subsequently exited on a Windows sharing violation
+while replacing its status JSON. Closing its owned memory job also terminated
+the capture worker. The runtime guardian now retries replacement twenty times
+at 50-ms intervals. A persistent replacement lock produces a separate durable
+degraded-state receipt while resource monitoring continues. Tests inject both
+transient and persistent replacement failures. The recovery receipt is
+`gotham-guardian-write-lock-fix-001.json`.
+
+The interrupted attempts remain immutable. Fresh native runs use separate
+output directories because the current capture workflow cannot import a
+partial capture checkpoint into its completion protocol. This recovery repeats
+some captures. It preserves the distinction between retained partial evidence
+and a terminal native comparison.
+
 ### Legacy notes can keep a uniform background unbounded
 
 For Enron workbook
