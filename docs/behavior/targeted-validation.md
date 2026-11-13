@@ -2135,6 +2135,28 @@ partial capture checkpoint into its completion protocol. This recovery repeats
 some captures. It preserves the distinction between retained partial evidence
 and a terminal native comparison.
 
+### Acrobat registration variants in Arbeitskosten PDF icons
+
+`arbeitskosten-fb-2163202209005.xlsx` and
+`arbeitskosten-nl-2163203209005.xlsx` were rejected with unbounded plans on
+`Qualitätsbericht!A1:XFD1048576`. The Original quality sheets each contain 29
+cells in `A1:H15`, full-column background formatting, and one PDF icon.
+The closed-icon rule rejected its `AcroExch.Document.DC` program identifier.
+The same workbooks use `AcroExch.Document.7` on `VO_1737-2005`.
+
+Policy v25 accepts those two observed PDF registrations through the existing
+closed-icon proof. Matching payload/preview/anchor correspondence, the closed
+VML template, the hidden DrawingML compatibility branch, and the complete
+native object inventory remain required for every saved or rebuilt state.
+The registration identifier alone grants no bounded capture area.
+
+`retained_acrobat_document_icon_requires_closed_metadata` exercises both sheets
+in both retained Originals. It also rejects active-loading/link/update
+properties and content-mode objects. An ordinary unit test keeps unknown OLE
+programs rejected. The four retained cases pass in
+`arbeitskosten-acrobat-document-closed-template-tests-003.json`. Complete native
+comparisons with the new policy remain pending at this point.
+
 ### Legacy notes can keep a uniform background unbounded
 
 For Enron workbook

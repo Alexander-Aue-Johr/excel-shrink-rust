@@ -30,7 +30,10 @@ fn qualify(catalogue: &Catalogue) -> Result<Vec<Frame>> {
             object.attributes.len() == 4
                 && matches!(
                     object.attributes.get("progId").map(String::as_str),
-                    Some("AcroExch.pdfxml.1" | "Acrobat Document")
+                    Some(
+                        "AcroExch.pdfxml.1" | "Acrobat Document"
+                            | "AcroExch.Document.DC" | "AcroExch.Document.7"
+                    )
                 )
                 && object.attributes.get("dvAspect").map(String::as_str) == Some("DVASPECT_ICON"),
             "Active, linked or unsupported OLE object properties"
@@ -112,6 +115,56 @@ fn qualify(catalogue: &Catalogue) -> Result<Vec<Frame>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unknown_ole_program_is_rejected_before_frame_qualification() {
+        let objects = (0..2)
+            .map(|_| super::super::Object {
+                attributes: [
+                    ("progId".into(), "Unknown.Document".into()),
+                    ("dvAspect".into(), "DVASPECT_ICON".into()),
+                    ("shapeId".into(), "42".into()),
+                    ("r:id".into(), "rId1".into()),
+                ].into(),
+                ..Default::default()
+            })
+            .collect();
+        let catalogue = Catalogue {
+            objects,
+            correspondence: vec![Observation::Unresolved {
+                shape_id: Some("42".into()),
+                reason: "Synthetic unsupported program".into(),
+            }],
+            ..Default::default()
+        };
+        let error = qualify(&catalogue).unwrap_err();
+        assert!(error.to_string().contains("unsupported OLE object properties"));
+    }
+
+    #[test]
+    #[ignore = "Requires XML_DIAG_LEFT and OLE_DIAG_SHEET retained Arbeitskosten workbook"]
+    fn retained_acrobat_document_icon_requires_closed_metadata() -> Result<()> {
+        let path = std::env::var("XML_DIAG_LEFT")?;
+        let sheet = std::env::var("OLE_DIAG_SHEET")?;
+        let mut catalogue = super::super::inspect(Path::new(&path), &sheet)?;
+        assert!(catalogue.objects.iter().all(|object| {
+            matches!(
+                object.attributes.get("progId").map(String::as_str),
+                Some("AcroExch.Document.DC" | "AcroExch.Document.7")
+            )
+        }));
+        let frames = qualify(&catalogue)?;
+        assert_eq!(frames.len(), 1);
+        assert!(frames[0].geometry.fits());
+        for attribute in ["autoLoad", "link", "oleUpdate"] {
+            catalogue.objects[0].attributes.insert(attribute.into(), "1".into());
+            assert!(qualify(&catalogue).is_err());
+            catalogue.objects[0].attributes.remove(attribute);
+        }
+        catalogue.objects[0].attributes.insert("dvAspect".into(), "DVASPECT_CONTENT".into());
+        assert!(qualify(&catalogue).is_err());
+        Ok(())
+    }
 
     #[test]
     #[ignore = "Requires XML_DIAG_LEFT and OLE_DIAG_SHEET retained finance workbook"]
