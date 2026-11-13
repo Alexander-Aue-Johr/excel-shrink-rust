@@ -30,7 +30,7 @@ pub(super) struct Sheet {
     pub inactive_list_validation_extensions: bool,
     pub rebuild_blockers: BTreeSet<String>,
     pub cells: Cells,
-    pub rows: Arc<BTreeMap<u32, BTreeMap<String, String>>>,
+    pub rows: Arc<BTreeMap<u32, Arc<BTreeMap<String, String>>>>,
     pub columns: Vec<u8>,
     pub defaults: Vec<u8>,
     pub conditional: Arc<xml::Catalogue>,
@@ -255,13 +255,13 @@ impl Snapshot {
                 let a = left
                     .rows
                     .get(row)
-                    .map(serde_json::to_vec)
+                    .map(|attributes| serde_json::to_vec(attributes.as_ref()))
                     .transpose()
                     .expect("string attributes serialize");
                 let b = right
                     .rows
                     .get(row)
-                    .map(serde_json::to_vec)
+                    .map(|attributes| serde_json::to_vec(attributes.as_ref()))
                     .transpose()
                     .expect("string attributes serialize");
                 self.push_change(
@@ -438,6 +438,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
 ) -> Result<Sheet> {
     let mut visual = super::visual_bounds::VisualBounds::new(styles);
     let mut model = Sheet::default();
+    let mut previous_row_attributes: Option<Arc<BTreeMap<String, String>>> = None;
     model.cf_columns = super::column_layout::ColumnLayout::new();
     model.bottom = bottom;
     model.right = right;
@@ -680,7 +681,14 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                             }
                         }
                         if !attributes.is_empty() {
-                            Arc::make_mut(&mut model.rows).insert(row, attributes);
+                            // Consecutive hidden or formatted rows commonly repeat identical metadata.
+                            // Keep every row coordinate while sharing its immutable attributes.
+                            let shared = match &previous_row_attributes {
+                                Some(previous) if previous.as_ref() == &attributes => previous.clone(),
+                                _ => Arc::new(attributes),
+                            };
+                            previous_row_attributes = Some(shared.clone());
+                            Arc::make_mut(&mut model.rows).insert(row, shared);
                         }
                     }
                     b"col"
@@ -922,6 +930,35 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].location, "cell:F10");
         assert_eq!(before.changes(&after)?.len(), 100_001);
+        Ok(())
+    }
+
+    #[test]
+    fn repeated_row_metadata_shares_storage_without_losing_coordinates() -> Result<()> {
+        use std::io::Write;
+        let path = std::env::temp_dir().join(format!("shared-rows-{}.xlsx", uuid::Uuid::new_v4()));
+        let mut zip = zip::ZipWriter::new(File::create(&path)?);
+        zip.start_file("xl/worksheets/sheet.xml", zip::write::FileOptions::default())?;
+        zip.write_all(br#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="2" ht="15" hidden="1" customHeight="1"/><row r="3" ht="15" hidden="1" customHeight="1"/><row r="4" ht="20" hidden="1" customHeight="1"/><row r="1048576" ht="20" hidden="1" customHeight="1"/></sheetData></worksheet>"#)?;
+        zip.finish()?;
+        let mut archive = ZipArchive::new(File::open(&path)?)?;
+        let sheet = read_sheet::<true>(
+            &mut archive, "xl/worksheets/sheet.xml", 1_048_576, 1, None, &[],
+            &super::super::style_identity::StyleIdentity::default(), &BTreeSet::new(), false,
+        )?;
+        assert_eq!(sheet.rows.keys().copied().collect::<Vec<_>>(), [2, 3, 4, 1_048_576]);
+        assert!(Arc::ptr_eq(&sheet.rows[&2], &sheet.rows[&3]));
+        assert!(!Arc::ptr_eq(&sheet.rows[&3], &sheet.rows[&4]));
+        assert!(Arc::ptr_eq(&sheet.rows[&4], &sheet.rows[&1_048_576]));
+        assert_eq!(sheet.fixed_height(2), Some(("15", true)));
+        assert_eq!(sheet.fixed_height(1_048_576), Some(("20", true)));
+        assert_eq!(sheet.rows[&4]["hidden"], "1");
+        assert_eq!(
+            serde_json::to_vec(sheet.rows[&2].as_ref())?,
+            br#"{"customHeight":"1","hidden":"1","ht":"15"}"#,
+        );
+        drop(archive);
+        std::fs::remove_file(path)?;
         Ok(())
     }
 

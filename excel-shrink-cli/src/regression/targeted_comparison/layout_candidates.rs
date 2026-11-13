@@ -114,7 +114,10 @@ mod tests {
         let before = snapshot();
         let mut after = before.clone();
         Arc::make_mut(&mut after.sheets.get_mut("Data").unwrap().rows)
-            .insert(20, [("s".into(), "different actual format".into())].into());
+            .insert(
+                    20,
+                    Arc::new([("s".into(), "different actual format".into())].into()),
+                );
         let mut bounds = ContentBounds::default();
         bounds.include(&before);
         bounds.include(&after);
@@ -140,7 +143,10 @@ mod tests {
         let changed = [127, 128, 129, 140, 142];
         for row in changed {
             Arc::make_mut(&mut after.sheets.get_mut("Data").unwrap().rows)
-                .insert(row, [("s".into(), "different actual format".into())].into());
+                .insert(
+                    row,
+                    Arc::new([("s".into(), "different actual format".into())].into()),
+                );
         }
         let mut bounds = ContentBounds::default();
         bounds.include(&before);

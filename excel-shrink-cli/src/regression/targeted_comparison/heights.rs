@@ -205,12 +205,15 @@ mod tests {
     #[test]
     fn fixed_height_requires_both_flag_and_retained_definition() {
         let mut sheet = super::super::xml_changes::Sheet::default();
-        std::sync::Arc::make_mut(&mut sheet.rows).insert(8, [("ht".into(), "40".into())].into());
+        std::sync::Arc::make_mut(&mut sheet.rows).insert(
+            8,
+            std::sync::Arc::new([("ht".into(), "40".into())].into()),
+        );
         assert!(sheet.fixed_height(8).is_none());
-        std::sync::Arc::make_mut(&mut sheet.rows)
-            .get_mut(&8)
-            .unwrap()
-            .insert("customHeight".into(), "1".into());
+        std::sync::Arc::make_mut(
+            std::sync::Arc::make_mut(&mut sheet.rows).get_mut(&8).unwrap(),
+        )
+        .insert("customHeight".into(), "1".into());
         assert_eq!(sheet.fixed_height(8), Some(("40", false)));
     }
 
@@ -218,11 +221,12 @@ mod tests {
         let mut sheet = super::super::xml_changes::Sheet::default();
         std::sync::Arc::make_mut(&mut sheet.rows).insert(
             8,
-            [
-                ("ht".into(), "40".into()),
-                ("customHeight".into(), "1".into()),
-            ]
-            .into(),
+            std::sync::Arc::new(
+                [
+                    ("ht".into(), "40".into()),
+                    ("customHeight".into(), "1".into()),
+                ].into(),
+            ),
         );
         Snapshot {
             sheets: [("Rows".into(), sheet)].into(),
@@ -266,8 +270,11 @@ mod tests {
     fn changed_border_height_hint_is_measured_even_with_equal_fixed_height() {
         let before = fixture();
         let mut after = before.clone();
-        std::sync::Arc::make_mut(&mut after.sheets.get_mut("Rows").unwrap().rows)
-            .get_mut(&8).unwrap().insert("thickTop".into(), "1".into());
+        std::sync::Arc::make_mut(
+            std::sync::Arc::make_mut(&mut after.sheets.get_mut("Rows").unwrap().rows)
+                .get_mut(&8).unwrap(),
+        )
+        .insert("thickTop".into(), "1".into());
         assert_eq!(selection(&before, &after, "Rows", 100).unwrap(), (vec![(8, 8)], 0));
         assert_eq!(selection(&after, &after, "Rows", 100).unwrap(), (vec![], 0));
     }
