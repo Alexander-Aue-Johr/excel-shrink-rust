@@ -1717,3 +1717,27 @@ before stopping at `OLCAexport`. That worksheet includes a legacy VML drawing,
 list validations and full-width column formatting. No complete GH comparison is
 claimed. Failed-run working evidence now also retains
 `native-drawing-bounds.json` with the recorded native/XML qualification reasons.
+
+## Measured full-width row-border case
+
+The Enron workbook
+`d10f2dad3ef314f161679e45d76cddc2761dc758e7d9d3b7c549da7b29b2afa1.xlsx`
+completed its v22 native comparison on 2026-11-13. Each rebuilt state retained
+3,828 worksheet regions and one chart. All compared images were equal within
+that retained scope. The measured native duration was 3,800.960 seconds.
+Capture selection and transport took 3,677.476 seconds, and image comparison
+took 79.849 seconds. These are completed measurements.
+
+On `WTI_I-Prior`, content reaches column Z and row 142, while the selected
+envelope reaches `A1:XFD159`. Visible row-style borders extend through all
+16,384 columns. The planner preserves this finite-height painted background,
+and the native image-pixel budget splits its width into many regions. The
+workbook-level region count includes the other worksheets as well.
+
+Retained Original and candidate rebuild snapshots have identical column
+metadata on this sheet and matching border definitions on fifteen bottom-border
+rows. Their row metadata also contains changes. A safe reduction of the distant
+background needs a paired proof covering those row changes, inherited styles,
+geometry and rendering dependencies. The measured comparison preserves the
+full-width envelope. Its snapshots and native timing receipt remain available
+in the local diagnostic artifacts for a subsequent optimization experiment.
