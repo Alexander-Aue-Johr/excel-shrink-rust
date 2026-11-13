@@ -51,5 +51,25 @@
     "ignored_retained_data": 33,
     "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\border-tail-targeted-suite-035.log"
   },
-  "end_to_end_v30_verification": "Pending immutable runtime build and native replay. Not deployed to corpus workers."
+  "end_to_end_v30_verification": {
+    "report": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\border-tail-v30-verification-039\\comparison\\report.json",
+    "sha256": "1b03cbeee1dae350d2c2288f2cbea8f62de970371bead7a73e1626dca4d61082",
+    "binary_sha256": "814a8298d4c561241ba921bdf55dd7ac08e678435b30af83df3f817b438acd9b",
+    "source_revision": "51e39aef35c75ba736735b5fa4ff84755d6d5d78",
+    "elapsed_seconds": 18.019498348236084,
+    "candidate_regions": 9,
+    "capture_counts": {
+      "OR": 9,
+      "OR:charts": 0,
+      "SDR": 9,
+      "SDR:charts": 0
+    },
+    "retained_changes": "All eight A2 value changes, the inherited border change, and the finite B1001 override remain within captured regions.",
+    "fixture_scope": "The exact inputs remove an independent full-width row border from the prior probe fixtures. The earlier full-width row-border and custom-view corpus cases are not declared fixed."
+  },
+  "discarded_setup_attempt": {
+    "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\border-tail-v30-verification-038",
+    "reason": "Fixture XML serialization removed an unused namespace binding referenced by mc:Ignorable, prompting Excel repair. The corrected fixture modifies row attributes as bytes and preserves namespace declarations.",
+    "included_in_validation_coverage": false
+  }
 }
