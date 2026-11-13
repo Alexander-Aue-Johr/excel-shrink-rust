@@ -1863,3 +1863,27 @@ candidate ZIP-member map and native identity receipt are verified in
 `stage80to90-autofilter-fixed-native-proof.json`. The corrected inventory and
 observation-supersession receipt preserve the frozen ranking and historical
 three-difference result while identifying the replacement candidate explicitly.
+
+### Elterngeld PDF-icon fallback investigation
+
+`elterngeld-leistungsbezuege-wohnsitz-kreisebene-j-5229211187005.xlsx`,
+worksheet `Erläuterung`, accounts for 104,833 of 104,836 measured regions in
+its stage-three comparison. Its rebuilt cell dimension is `A3:I6`. An OLE
+PDF icon has a small worksheet anchor, while the unqualified DrawingML/VML
+representations retain full-sheet visual bounds. The initial retained timing
+sample records 4,642 successful captures after 1,233 seconds.
+
+The existing read-only OLE inspection matches worksheet shape ID `2050`,
+DrawingML name `Object 2`, its local preview hash and the VML anchor. The VML
+representation satisfies the closed picture-template recognizer. Its point
+frame is left 65.25, top 114.75, width 114, height 85.5. These observations
+identify a candidate for native object-frame qualification. A rendering
+qualification still needs an independently complete native object inventory,
+matching identity and geometry, and containment of the padded frame in the
+captured area for every compared state.
+
+Both rebuilt partners and the pre-save inputs are retained with hashes in
+`diagnostic-snapshots/elterngeld-2018-erlaeuterung-unbounded`. The diagnostic
+output is `elterngeld-ole-inspection-001.json`. Its inspection test passes
+under the guarded twelve-GiB job limit. The ongoing comparison retains v22
+coverage while native qualification is investigated.
