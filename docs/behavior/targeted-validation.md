@@ -2295,14 +2295,23 @@ The Atlas carries these proofs through `empty_extent_observations`. Complete
 observations with no other recorded difference receive the grey edge-marked
 `Empty extent variation` category. Incomplete or differing observations keep
 their existing review status. This deterministic category assigns no researcher
-review. The legacy study contract recognizes policies v25 through v27 and
-permits a captured-to-zero-area exclusion only for v27.
+review. The legacy study contract recognizes policies v25 through v28 and
+permits a captured-to-zero-area exclusion for v27 and v28.
 
 Focused tests include both comparison directions, transparency, near-white
 pixels, a single visible edge pixel, missing positive-area evidence and the
 actual retained Strafgerichte image. The targeted-comparison suite passes
 201 tests, the study contract eight tests, the Atlas exporter four tests and
-the Atlas model 19 tests. A fresh source comparison remains pending.
+the Atlas model 19 tests. A fresh full-source comparison on Computer Susann
+completed under v27 in 228.540 seconds, with 45 Original and 44 SheetShrink
+captures and zero differing regions. The retained `Inhalt!A129:F246` Original
+image is exactly opaque white at 763 by 35 pixels. The SheetShrink side has a
+measured height of zero. Its `empty_geometry_ignored` decision retains both
+rendering states and the available image, with `pixels_compared` false.
+`strafgerichte-v27-native-white-zero-proof-001.json` records the exact image
+hash and decoded extrema. This is a deterministic empty-surface observation
+and assigns no researcher review. Other hosts can still fail to open this
+source because of a name conflict, which remains a separate recorded failure.
 
 ### Horizontal continuation review evidence
 
