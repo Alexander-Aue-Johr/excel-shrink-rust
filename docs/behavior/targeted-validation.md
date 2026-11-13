@@ -1762,3 +1762,49 @@ and checked its SHA-256 and ZIP-member maps locally. Large report inspection can
 use the same opaque transfer followed by a bounded local reader, keeping remote
 capture capacity available. The incident concerns the diagnostic orchestration
 and has a separate resource receipt from the native comparison timings above.
+
+### Full-width table headers in the PFAS supplemental workbook
+
+The stage-three comparison of
+`PFAS Universe Supplemental A Data_final_e0b539a99ca4.xlsx` plans 50,364 measured
+regions. `Excel Table AS1` accounts for 49,152 regions. Its serialized first row
+contains shared-string headers such as `Column131`, extending through column
+XFC. The table definition spans `A1:XFC1048576` and enables striped rows with
+`TableStyleMedium3`. The populated-content envelope reaches row 14,739 and
+column XFD after the one-cell margin.
+
+These distant cells contain real header text. Clipping the envelope to the
+narrower body would omit visible content and potentially table formatting.
+Unlike the WTI example above, the distant AS1 cells have no row-style border
+explanation. Preserve this distinction when investigating spatial capture
+unions.
+
+The retained rebuilt partners have byte-identical table definitions, shared
+strings and theme. Their style sheets differ in the font and cell-format
+tables. In particular, the fonts-table `x14ac:knownFonts` attribute appears on
+the candidate. The current style identity preserves that table attribute in
+the shared context, so component equality alone cannot release the region.
+Microsoft associates this attribute with typographical descent information.
+Any narrower proof must account for the applicable font and geometry effects.
+[MS-XLSX knownFonts](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/72e7aca2-9e8c-4435-a052-6e5b83cdd72c).
+
+The diagnostic artifacts `pfas-capture-spatial-envelope-diagnosis-001.json`
+and `pfas-style-context-sections-001.json` record the region distribution and
+style-section comparison. Both rebuilt snapshots are retained with SHA-256
+receipts. The comparison remains active, with its existing capture policy.
+
+### Repeated scanlines in line-extension review candidates
+
+Enron workbook
+`60a30e7e0f4d712f46099919555fb693d1618474f12f12e1c844abbf585adf54.xlsx`
+has two changed captures in stage three. The affected ranges are
+`W. VaR & Off-Peak Pos By Trader!A129:AA256` and
+`W. VaR & Peak Pos By Trader!A385:Y512`.
+
+Each image consists entirely of one repeated RGB scanline. The scanline is
+byte-identical between partners, while image height and measured vertical
+origin differ. The images show continuous vertical lines. These are candidates
+for the empty-extent or line-continuation category. The existing origin check
+retains their conservative difference verdict. The diagnostic records the
+exact scanline hashes and keeps both raw captures with `Visual review required`.
+It grants no researcher-review status and changes no native verdict.
