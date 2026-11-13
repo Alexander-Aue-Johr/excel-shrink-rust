@@ -1657,4 +1657,13 @@ column span. Native geometry subsequently accounts for hidden columns.
 Separate bounded snapshot diagnostics took about 3.51 seconds per state,
 including test-process startup. Full-grid capture timing was never measured
 because the prior planner refused that scope. The complete native workbook
-comparison remains a separate verification step.
+comparison subsequently completed with 45 Original regions, 43 candidate regions
+and 54 charts per state. Capture selection and transport took 15.339 seconds;
+image comparison took 2.635 seconds. All chart comparisons were equal. Two
+worksheet observations remain `Visual review required`: white 22-pixel-high
+strips at `KE Single Fuel Charts!A257:X285` and
+`KE Single Fuel Summary Chart!A129:AA149` collapse to zero-area candidate ranges.
+Their disappearance is retained as geometry evidence, without a fabricated pixel
+comparison or an automatic researcher-review label. The related GH workbook
+still fails the bounded-background qualification on `Input Tab`; v20 preserves
+that exception.
