@@ -2168,6 +2168,16 @@ full-capture baseline. The native proof is
 `stage50to80-acrobat-v25-native-proof-002.json`, with original and full candidate
 ZIP-member identities checked in `stage50to80-verified-observations-003.json`.
 
+The subsequently encountered `arbeitskosten-bund-2163201209005.xlsx` also
+completes under this qualification with 120 regions and one chart per rebuilt
+partner, with zero recorded differences. Its Original SHA and complete candidate
+ZIP-member inventory are checked in `stage50to80-verified-observations-006.json`;
+the native proof is `stage50to80-document-v25-native-proof-003.json`.
+The accompanying `kennzahlen-monetaer-2110432207005.xlsx` recheck encounters an
+Original-opening name-conflict dialog before capture selection. Its historical
+unbounded `Anhang 3` plan and this subsequent opening blocker are retained as
+separate observations. This workbook remains unverified.
+
 ### Discarded input and save candidates before paired rebuilds
 
 `Element or Compound_Analysis_ce18bd19e614.xlsx` completed on Gotham in 205.096
