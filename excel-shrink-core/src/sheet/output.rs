@@ -1783,6 +1783,31 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
     }
 
     #[test]
+    fn fill_aligned_text_keeps_its_contiguous_empty_cells() {
+        let styles = crate::styles::parse_xfs(
+            br#"<cellXfs><xf/><xf><alignment horizontal="fill"/></xf></cellXfs>"#,
+        ).unwrap();
+        assert!(styles[1].fills_across_selection);
+        assert!(!styles[1].centers_across_selection);
+        let mut params = params_with_styles(&[(7, styles[1].clone())]);
+        params.cleanup.keep_textless_default_font_representatives = false;
+        params.cleanup.keep_textless_style_representatives = false;
+        params.cleanup.keep_textless_column_style_representatives = false;
+        let preprocessed = preprocessed_with_sheet_data(
+            br#"<row r="2"><c r="D2" s="7" t="inlineStr"><is><t>_</t></is></c><c r="E2" s="7"/><c r="F2" s="7"/><c r="H2" s="7"/></row><row r="3"><c r="F3" s="7"/></row>"#,
+            None,
+        );
+        let cleaned = build_clean_sheet_xml(preprocessed, &params, false).unwrap();
+        let xml = String::from_utf8_lossy(&cleaned.xml);
+        for address in ["D2", "E2", "F2"] {
+            assert!(xml.contains(&format!("r=\"{address}\"")), "lost {address}");
+        }
+        for address in ["H2", "F3"] {
+            assert!(!xml.contains(&format!("r=\"{address}\"")), "kept unanchored {address}");
+        }
+    }
+
+    #[test]
     fn keep_in_data_range_keeps_inactive_protection_cell_inside_visible_data_range_only() {
         let mut params = params_with_styles(&[(7, apply_protection_only_style())]);
         params.cleanup.inactive_protection_cell_policy =

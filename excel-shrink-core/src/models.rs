@@ -18,6 +18,8 @@ pub struct Xf {
     pub apply_fill: bool,
     /// Empty cells extend the centering span of a preceding value.
     pub centers_across_selection: bool,
+    /// Empty cells continue the repeated text of a preceding fill-aligned value.
+    pub fills_across_selection: bool,
 
     pub has_visible_fill: bool,
     pub has_visible_border: bool,

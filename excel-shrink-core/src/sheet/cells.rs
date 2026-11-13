@@ -182,7 +182,9 @@ pub(crate) fn replace_parsed_cell_with_empty_style_policy<'a, 'r>(
     let centered_span = metrics.centered_text_span.observe_cell(
         digits_byte_string_to_integer(cell.row),
         cell.col_num,
-        style.is_some_and(|style| style.centers_across_selection),
+        style.is_some_and(|style| {
+            style.centers_across_selection || style.fills_across_selection
+        }),
         has_cell_content,
     );
     record_visible_cell_bounds(cell, style, metrics, has_cell_content);
@@ -224,7 +226,7 @@ pub(crate) fn replace_parsed_cell_with_empty_style_policy<'a, 'r>(
         return clean_hidden_cell(cell, params, metrics, style, style_policy, has_cell_content);
     }
 
-    // Every formatted blank in this span contributes to the centering extent.
+    // Every formatted blank in this span contributes to centered or repeated text.
     // Keeping only its last cell leaves an unformatted gap and changes Excel's layout.
     if !has_cell_content && centered_span {
         return keep_empty_cell_as_self_closing(cell, params, metrics, style, false);
