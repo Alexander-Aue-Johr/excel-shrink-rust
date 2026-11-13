@@ -29,7 +29,18 @@
     "duration_seconds_per_fixture": 12.02,
     "positive_control": "Independent A20 edit was visually detected with stable criteria.",
     "negative_control": "Changed filter criteria retained capture and detected hidden-row heights changing between zero and positive values.",
-    "retained_corpus_replay": "Pending. Parser qualification is verified; corpus completion is not claimed."
+    "retained_corpus_replay": {
+      "source": "E:\\deltasieve-work\\post-icde2027\\paper-aligned\\active-filter-v32-retained-verification-072",
+      "report_sha256": "b047d9b4d872c25ef01cec0c754a2e7219ec2e635ba9442eb907c7b170c52371",
+      "duration_seconds": 172.07,
+      "regions_per_partner": 257,
+      "charts_per_partner": 1,
+      "observed_region_differences": 0,
+      "prior_day_capture_regions": 1,
+      "current_day_capture_regions": 256,
+      "remaining_cost": "Current Day full-width row-border envelope. Horizontal repetition is not yet independently qualified.",
+      "coverage": "Selected native regions and charts. Raw result retained; portable run-index integration pending."
+    }
   },
   "limitation": "Finite selected-region coverage. Independent full-width row borders can still widen the envelope."
 }
