@@ -247,6 +247,7 @@ pub(super) fn new_report() -> Report {
             "When content coverage marks background_tail_sampling, supported solid-fill and inherited border bands with known sheet-wide gridline settings are represented through their finite transitions and tail samples. Explicit cells and row-height transitions remain within the envelope. Pixels beyond that envelope are not captured; this is not exhaustive whole-grid pixel coverage.".into(),
             "Bounded background sampling may include recognized list-validation extensions with direct in-workbook A1 sources and application areas outside every recorded active cell. Capture preserves those selections. Validation metadata remains in XML layout comparisons and full rebuilds.".into(),
             "When content coverage marks inactive_stored_views, recognized customSheetViews metadata describes stored alternate views. It is excluded from active-view layout selection. Raw XML audit and rebuild blockers are retained. Active sheetView changes and unknown stored-view markup remain capture reasons. The current render does not validate applying alternate views.".into(),
+            "When content coverage marks bounded_active_filter, a finite literal-list AutoFilter contributes its complete application area to the capture envelope. Criteria changes remain layout capture reasons. Hidden-row changes and downstream positions remain subject to native height checks. Unknown filter types, extensions and full-height filter ranges retain the background fallback.".into(),
         ],
     }
 }

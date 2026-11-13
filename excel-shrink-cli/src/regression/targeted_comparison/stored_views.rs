@@ -153,25 +153,7 @@ impl StoredViews {
     pub fn observe(&mut self, event: &Event<'_>) -> Result<bool> {
         let inside = self.observe_scope(event)?;
         if inside {
-            match event {
-                Event::Tag(tag) => {
-                    self.metadata.update([0, tag.kind as u8]);
-                    self.metadata.update((tag.name.len() as u64).to_le_bytes());
-                    self.metadata.update(tag.name);
-                    self.metadata.update((tag.attrs.len() as u64).to_le_bytes());
-                    self.metadata.update(tag.attrs);
-                }
-                Event::Text(bytes) => {
-                    self.metadata.update([1]);
-                    self.metadata.update((bytes.len() as u64).to_le_bytes());
-                    self.metadata.update(bytes);
-                }
-                Event::Cdata(bytes) => {
-                    self.metadata.update([2]);
-                    self.metadata.update((bytes.len() as u64).to_le_bytes());
-                    self.metadata.update(bytes);
-                }
-            }
+            super::xml_changes::hash_metadata_event(&mut self.metadata, event);
         }
         Ok(inside)
     }

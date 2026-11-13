@@ -127,6 +127,7 @@ pub(super) struct Coverage {
     cf_blank_tail_excluded: bool,
     inactive_list_validation_extensions: bool,
     inactive_stored_views: bool,
+    bounded_active_filter: bool,
 }
 
 /// Inputs to grid expansion, available even when expansion has not finished.
@@ -144,6 +145,7 @@ pub(super) struct ContentBounds {
     cf_blank_tail_excluded: BTreeSet<String>,
     inactive_list_validation_extensions: BTreeSet<String>,
     inactive_stored_views: BTreeSet<String>,
+    bounded_active_filters: BTreeSet<String>,
 }
 
 impl ContentBounds {
@@ -202,6 +204,9 @@ impl ContentBounds {
             if sheet.inactive_stored_views {
                 self.inactive_stored_views.insert(name.clone());
             }
+            if sheet.bounded_active_filter {
+                self.bounded_active_filters.insert(name.clone());
+            }
             for bounds in [sheet.cells.content_bounds(), sheet.visual_bounds]
                 .into_iter()
                 .flatten()
@@ -249,6 +254,7 @@ impl ContentBounds {
             cf_blank_tail_excluded: self.cf_blank_tail_excluded.contains(sheet),
             inactive_list_validation_extensions: self.inactive_list_validation_extensions.contains(sheet),
             inactive_stored_views: self.inactive_stored_views.contains(sheet),
+            bounded_active_filter: self.bounded_active_filters.contains(sheet),
         }
     }
 
@@ -313,11 +319,15 @@ impl ContentBounds {
                 }
             }
         }
-        for sheet in &self.inactive_stored_views {
+        for sheet in self.inactive_stored_views.union(&self.bounded_active_filters) {
             coverage.entry(sheet.clone()).or_insert_with(|| {
                 let bounds = self.bounds.get(sheet).copied().map(Rectangle::capture_bounds);
                 let mut entry = self.coverage(sheet, bounds);
-                entry.reason = "stored-alternate-view-metadata";
+                entry.reason = if entry.inactive_stored_views {
+                    "stored-alternate-view-metadata"
+                } else {
+                    "bounded-active-filter"
+                };
                 entry
             });
         }
@@ -379,6 +389,19 @@ mod tests {
         assert_eq!(coverage.len(), 1);
         assert!(coverage[0].inactive_stored_views);
         assert_eq!(coverage[0].reason, "stored-alternate-view-metadata");
+        assert_eq!(coverage[0].selected_capture_regions, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn bounded_filter_decisions_remain_reported_without_capture_candidates() -> Result<()> {
+        let mut content = bounds("A1:C13")?;
+        content.bounded_active_filters.insert("Data".into());
+        let (selected, coverage) = content.select(&BTreeSet::new())?;
+        assert!(selected.is_empty());
+        assert_eq!(coverage.len(), 1);
+        assert!(coverage[0].bounded_active_filter);
+        assert_eq!(coverage[0].reason, "bounded-active-filter");
         assert_eq!(coverage[0].selected_capture_regions, 0);
         Ok(())
     }

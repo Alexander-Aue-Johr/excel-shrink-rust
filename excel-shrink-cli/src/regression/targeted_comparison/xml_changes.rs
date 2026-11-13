@@ -30,6 +30,8 @@ pub(super) struct Sheet {
     pub inactive_list_validation_extensions: bool,
     pub inactive_stored_views: bool,
     pub stored_view_metadata: Vec<u8>,
+    pub bounded_active_filter: bool,
+    pub active_filter_metadata: Vec<u8>,
     pub rebuild_blockers: BTreeSet<String>,
     pub cells: Cells,
     pub rows: Arc<BTreeMap<u32, Arc<BTreeMap<String, String>>>>,
@@ -99,6 +101,28 @@ fn cell_digest(cell: super::cell_stream::Cell) -> String {
 
 fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
+}
+
+pub(super) fn hash_metadata_event(hash: &mut Sha256, event: &Event<'_>) {
+    match event {
+        Event::Tag(tag) => {
+            hash.update([0, tag.kind as u8]);
+            hash.update((tag.name.len() as u64).to_le_bytes());
+            hash.update(tag.name);
+            hash.update((tag.attrs.len() as u64).to_le_bytes());
+            hash.update(tag.attrs);
+        }
+        Event::Text(bytes) => {
+            hash.update([1]);
+            hash.update((bytes.len() as u64).to_le_bytes());
+            hash.update(bytes);
+        }
+        Event::Cdata(bytes) => {
+            hash.update([2]);
+            hash.update((bytes.len() as u64).to_le_bytes());
+            hash.update(bytes);
+        }
+    }
 }
 
 fn hash_layout_tag(
@@ -309,6 +333,14 @@ impl Snapshot {
                 Some(&left.stored_view_metadata),
                 Some(&right.stored_view_metadata),
             );
+            self.push_change(
+                after,
+                &mut changes,
+                name,
+                "active-filter-metadata",
+                Some(&left.active_filter_metadata),
+                Some(&right.active_filter_metadata),
+            );
         }
         Ok(changes)
     }
@@ -486,11 +518,13 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     let mut uniform_background_supported = true;
     let mut validation_extensions = super::validation_extensions::ValidationExtensions::default();
     let mut stored_views = super::stored_views::StoredViews::default();
+    let mut active_filter = super::active_filters::ActiveFilter::default();
     let mut inside_qualified_icon_metadata = false;
     let mut sheet_views = 0;
     let mut sheet_views_supported = true;
     streaming_xml::scan_with_offsets(archive.by_name(part)?, |event| {
         let stored_view_metadata = stored_views.observe(&event)?;
+        let active_filter_metadata = active_filter.observe(&event)?;
         if let Event::Tag(tag) = &event {
             if icons_bounded && tag.depth == 1 && tag.name == b"oleObjects"
                 && tag.kind == Kind::Start
@@ -521,6 +555,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                 // Known drawing anchors already contribute to bottom/right. Their
                 // presence does not give a uniform background a finite sheet edge.
                 if !stored_view_metadata
+                    && !active_filter_metadata
                     && reason != "worksheet formula"
                     && !(reason == "unsupported worksheet extension" && data_depth.is_none())
                     && !(tag.name == b"drawing" && drawings_bounded)
@@ -784,9 +819,16 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     model.conditional = Arc::new(xml::catalogue(archive, part, &spans)?);
     uniform_background_supported &= validation_extensions.background_supported();
     uniform_background_supported &= stored_views.supported();
+    uniform_background_supported &= active_filter.supported();
     model.inactive_list_validation_extensions = validation_extensions.qualified_extensions();
     model.inactive_stored_views = stored_views.qualified();
     model.stored_view_metadata = stored_views.metadata_digest();
+    let filter_area = active_filter.bounds();
+    model.bounded_active_filter = filter_area.is_some();
+    model.active_filter_metadata = active_filter.metadata_digest();
+    if let Some(area) = filter_area {
+        visual.include_rectangle(area.top, area.left, area.bottom, area.right);
+    }
     let cf_blank_tail_inactive = model.value_namespace_supported
         && model.cf_columns.is_resolved()
         && uniform_background_supported
@@ -807,6 +849,10 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         bottom: bottom.max(1),
         right: right.max(1),
     };
+    if let Some(area) = filter_area {
+        finite.bottom = finite.bottom.max(area.bottom.saturating_add(1).min(1_048_576));
+        finite.right = finite.right.max(area.right);
+    }
     if !cf_blank_tail_inactive {
         for block in &model.conditional.blocks {
             if let Some(areas) = super::conditional_formatting::application_areas(&block.sqref) {
@@ -1268,19 +1314,87 @@ mod tests {
 
     /// 5463a76b332585f6ede44133100ba48450c6467aceda29f788aa5311e8b50175.xlsx,
     /// Prior Day. Stored personal-view metadata and inherited borders previously
-    /// produced A1:XFD1048576. Its active filtered range A1:P202 still needs
-    /// independent qualification after recognizing the stored personal view.
+    /// produced A1:XFD1048576. Its literal-list filter A1:P202 and stored
+    /// personal view now retain finite transitions and an explicit tail sample.
     #[test]
     #[ignore = "requires STORED_VIEW_BACKGROUND_FIXTURE with retained rebuilt partners"]
-    fn retained_stored_view_keeps_the_active_filter_fallback() -> Result<()> {
+    fn retained_stored_view_and_literal_filter_have_finite_background_bounds() -> Result<()> {
         let root = std::path::PathBuf::from(std::env::var("STORED_VIEW_BACKGROUND_FIXTURE")?);
         for name in ["OR-rebuilt.xlsx", "SDR-rebuilt.xlsx"] {
             let snapshot = Snapshot::read(&root.join(name))?;
             let sheet = &snapshot.sheets["Prior Day"];
             assert!(sheet.inactive_stored_views);
-            assert!(!sheet.background_tail_sampling);
-            assert_eq!(sheet.visual_bounds.unwrap().bottom, 1_048_576);
+            assert!(sheet.bounded_active_filter);
+            assert!(sheet.background_tail_sampling);
+            assert!(sheet.visual_bounds.unwrap().bottom < 1_048_576);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn active_filter_changes_keep_metadata_and_capture_the_complete_finite_envelope() -> Result<()> {
+        use std::io::Write;
+        let identity = super::super::style_identity::StyleIdentity::read(b"")?;
+        let styles = [
+            Default::default(),
+            excel_shrink_core::models::Xf {
+                has_visible_border: true,
+                ..Default::default()
+            },
+        ];
+        let mut models = Vec::new();
+        for body in [
+            r#"<filters><filter val="x"/></filters>"#,
+            r#"<filters><filter val="y"/></filters>"#,
+            r#"<dynamicFilter type="aboveAverage"/>"#,
+        ] {
+            let path = std::env::temp_dir()
+                .join(format!("active-filter-{}.zip", uuid::Uuid::new_v4()));
+            let mut writer = zip::ZipWriter::new(File::create(&path)?);
+            writer.start_file("sheet.xml", zip::write::FileOptions::default())?;
+            write!(writer, r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                <sheetViews><sheetView workbookViewId="0"/></sheetViews>
+                <cols><col min="2" max="2" style="1"/></cols>
+                <sheetData><row r="2"><c r="A2"><v>7</v></c></row></sheetData>
+                <autoFilter ref="A1:D12"><filterColumn colId="0">{body}</filterColumn></autoFilter>
+            </worksheet>"#)?;
+            writer.finish()?;
+            let mut archive = ZipArchive::new(File::open(&path)?)?;
+            models.push(read_sheet::<true>(
+                &mut archive, "sheet.xml", 2, 1, None,
+                &styles, &identity, &BTreeSet::new(), false, false,
+            )?);
+            drop(archive);
+            std::fs::remove_file(path)?;
+        }
+        let snapshot = |model: &Sheet| Snapshot {
+            sheets: BTreeMap::from([("Data".into(), model.clone())]),
+            context: "same".into(),
+            layout_context: "same".into(),
+            cf_context: "same".into(),
+            sheet_names: None,
+            defined_names: None,
+        };
+        for model in &models[..2] {
+            assert!(model.bounded_active_filter);
+            assert!(model.background_tail_sampling);
+            assert_eq!(model.visual_bounds.unwrap().address(), "A1:D13");
+        }
+        let before = snapshot(&models[0]);
+        let after = snapshot(&models[1]);
+        let changes = before.changes(&after)?;
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].location, "active-filter-metadata");
+        let mut bounds = super::super::content_bounds::ContentBounds::default();
+        bounds.include(&before);
+        bounds.include(&after);
+        let mut candidates = BTreeSet::new();
+        super::super::layout_candidates::select(&before, &after, &bounds, &mut candidates)?;
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates.first().unwrap().cell, "A1:D13");
+        assert!(!models[2].bounded_active_filter);
+        assert!(!models[2].background_tail_sampling);
+        assert_eq!(models[2].visual_bounds.unwrap().bottom, 1_048_576);
         Ok(())
     }
 
@@ -1481,7 +1595,7 @@ mod tests {
             (
                 r#"<sheetViews><sheetView workbookViewId="0"/></sheetViews>"#,
                 r#"<autoFilter ref="A3:O19"><filterColumn colId="1"><filters><filter val="x"/></filters></filterColumn></autoFilter>"#,
-                false,
+                true,
             ),
             (
                 r#"<sheetViews><sheetView workbookViewId="0"/></sheetViews>"#,

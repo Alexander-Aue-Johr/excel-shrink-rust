@@ -1,0 +1,25 @@
+{
+  "scope": "Local post-ICDE development, targeted capture selection.",
+  "policy": "targeted-content-grid-v32",
+  "retained_case": {
+    "workbook": "5463a76b332585f6ede44133100ba48450c6467aceda29f788aa5311e8b50175.xlsx",
+    "worksheet": "Prior Day",
+    "filter_range": "A1:P202",
+    "previous_cause": "Active literal-list filter prevented bounded inherited-background sampling, alongside independently qualified stored views and repeating borders."
+  },
+  "qualification": "Standard-namespace finite literal-list filters, recognized attributes and revision identity namespace. Complete filter rectangle and following row enter the finite envelope. Unknown criteria and extensions retain fallback.",
+  "preserved_evidence": "Criteria remain in layout comparison and have a separate raw metadata digest. Hidden rows and downstream geometry retain native checks. No rebuild blocker is removed.",
+  "verification": {
+    "targeted_tests": 218,
+    "ignored_retained_tests": 34,
+    "focused_tests_including_retained_case": 8,
+    "logs": [
+      "J:/deltasieve-work/post-icde2027/paper-aligned/active-filter-targeted-suite-067.log",
+      "J:/deltasieve-work/post-icde2027/paper-aligned/active-filter-focused-068.log"
+    ]
+  },
+  "native_baseline": "Two diagnostic runs using v31 were intentionally stopped after independent probe images. Stable criteria had equal probes. Changed criteria differed inside the filter. Relative far-image equality alone does not prove absolute downstream geometry.",
+  "native_baseline_proof": "J:/deltasieve-work/post-icde2027/paper-aligned/active-filter-native-controls-proof-064.json",
+  "native_v32_verification": "Pending full native replay of the same fixture inputs and retained case.",
+  "limitation": "Finite selected-region coverage. Independent full-width row borders can still widen the envelope."
+}

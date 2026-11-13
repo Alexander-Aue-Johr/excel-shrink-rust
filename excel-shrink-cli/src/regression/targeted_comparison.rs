@@ -38,6 +38,7 @@ mod column_layout;
 mod visual_bounds;
 mod validation_extensions;
 mod stored_views;
+mod active_filters;
 mod workbooks;
 mod xml_changes;
 
@@ -56,7 +57,7 @@ use std::{
 };
 use telemetry::{LaneId, Phase, StepStatus, Telemetry};
 
-pub(crate) const CAPTURE_POLICY: &str = "targeted-content-grid-v31";
+pub(crate) const CAPTURE_POLICY: &str = "targeted-content-grid-v32";
 pub(crate) const EXECUTION_STRATEGY: &str = "paired-inplace-rebuild-v1";
 pub(super) const CAPTURE_ROWS: u32 = 128;
 pub(super) const CAPTURE_COLUMNS: u32 = 16;

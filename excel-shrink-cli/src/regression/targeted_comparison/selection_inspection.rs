@@ -81,6 +81,10 @@ fn inspect_layout(before: &Snapshot, after: &Snapshot, limit: usize) -> Result<s
                 "content_envelope":bounds.envelope(name),
                 "background_tail_sampling_before":left.background_tail_sampling,
                 "background_tail_sampling_after":right.background_tail_sampling,
+                "inactive_stored_views_before":left.inactive_stored_views,
+                "inactive_stored_views_after":right.inactive_stored_views,
+                "bounded_active_filter_before":left.bounded_active_filter,
+                "bounded_active_filter_after":right.bounded_active_filter,
             })
         })
         .collect();
