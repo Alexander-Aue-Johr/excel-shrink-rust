@@ -551,7 +551,31 @@ function Update-Resources {
 }
 
 function Read-HostHealth {
-    $health = Invoke-RestMethod -Uri ($controlUrl + '/health') -TimeoutSec 5
+    $health = $null
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            $health = Invoke-RestMethod -Uri ($controlUrl + '/health') -TimeoutSec 5
+            break
+        } catch [Net.WebException] {
+            $transient = $_.Exception.Status -in @(
+                [Net.WebExceptionStatus]::Timeout,
+                [Net.WebExceptionStatus]::ConnectFailure,
+                [Net.WebExceptionStatus]::ReceiveFailure,
+                [Net.WebExceptionStatus]::ConnectionClosed,
+                [Net.WebExceptionStatus]::KeepAliveFailure
+            )
+            if (-not $transient -or $attempt -eq 3) { throw }
+            # Resource and owned-process checks remain active between requests.
+            # A transient diagnostic transport failure does not prove Excel died.
+            Update-Resources
+            Add-SessionEvent 'health_transport_retry' '' @{
+                attempt = $attempt
+                status = $_.Exception.Status.ToString()
+                error = $_.Exception.Message
+            }
+            Start-Sleep -Milliseconds 200
+        }
+    }
     Update-ClientActivity $health
     if ($health.errors.Count) { throw ('Resident client error: ' + ($health.errors | ConvertTo-Json -Depth 12 -Compress)) }
     Update-ClientReadySamples $health

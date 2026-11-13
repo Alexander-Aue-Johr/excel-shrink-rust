@@ -2003,3 +2003,29 @@ capture reuse signature, so these updated assets have a distinct recipe.
 Historical findings remain retained. A corrected capture supersedes only its
 exact input pair. It does not assign a researcher-review decision or clear
 unrelated findings in similar workbooks.
+
+### A diagnostic health request must not end a healthy capture session
+
+The Enron workbook
+`4e0fbc328e344ebfed093e90aa3a41d04a7cfacaf35f2072faf491c313fc9467.xlsx`
+selects 4,099 regions per rebuilt partner. On Computer Susann, the attempt
+fails after 3,737.172 seconds and 7,966 of 8,198 planned images. The pending
+sheet is `US INTEGRATEDS`. The retained resident error points to the launcher's
+five-second `/health` HTTP request, while the capture command itself was only
+recently dispatched. This is an incomplete attempt with no successful verdict.
+Its proof is `stage80to90-enron-4e0-health-timeout-proof.json`.
+
+The launcher now retries transient health transport failures up to three
+five-second requests, with a 200 ms pause between attempts. Each retry performs
+the existing RAM, commit, coordinator and owned-process checks. Retry events
+remain recorded. Persistent transport failures, protocol errors and reported
+client errors still fail. Focused Windows PowerShell tests exercise recovery,
+persistent failure, protocol errors, memory-guard propagation and native client
+errors without launching Excel.
+
+The separate capture-planning diagnosis for `LARGE E&P` identifies 22 DrawingML
+rectangles with outer shadows and multiple extension records. These objects
+are outside the closed effect-free line family. The rejected object proof also
+prevents finite sampling of the inherited solid-fill background through XFD.
+A future bounded rectangle/shadow proof must account for the complete native
+inventory and stroke/shadow envelopes. This diagnosis does not remove regions.
