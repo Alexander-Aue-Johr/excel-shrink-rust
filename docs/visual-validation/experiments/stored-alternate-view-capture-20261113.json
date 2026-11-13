@@ -75,7 +75,31 @@
       }
     ],
     "capture_selection_verified": true,
-    "audit_follow_up": "The first native replay exposed absent individual stored-view changes in the existing transition audit. A separate stored-view-metadata token digest and zero-candidate coverage entry have been added. Native replay of that reporting correction is pending."
+    "audit_follow_up": {
+      "status": "verified",
+      "proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-v31-audit-native-proof-061.json",
+      "proof_sha256": "5f021265f6e94c88d3a15b57b928c9d233b3954f621334b8c7b6cbc7499139a5",
+      "runtime_sha256": "0618216abff79d39cd02d713364e4729f5587d11aa32a2ad6d9a19f6f567b4e5",
+      "observations": [
+        {
+          "label": "stored-only",
+          "report": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-v31-stored-only-verification-059\\comparison\\report.json",
+          "report_sha256": "76335a038a23824c12a2b75cfb5d4ee4ff3283232096e8c2cdc86fe7e3f69e4e",
+          "candidate_regions": 0,
+          "coverage_entries": 8,
+          "stored_view_xml_changes": 8
+        },
+        {
+          "label": "active-negative",
+          "report": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-v31-active-negative-verification-060\\comparison\\report.json",
+          "report_sha256": "09a1457383dfd9bda94c61000f444ea251d9f75515fc63185bf2cb6f9446af65",
+          "candidate_regions": 9,
+          "coverage_entries": 8,
+          "stored_view_xml_changes": 8
+        }
+      ],
+      "interpretation": "All eight stored-view changes remain in transition XML evidence. Eight explicit no-capture coverage decisions are reported for the stored-only case. The active-view negative control retains nine candidate regions."
+    }
   },
   "references": [
     "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.customsheetview?view=openxml-3.0.1",
