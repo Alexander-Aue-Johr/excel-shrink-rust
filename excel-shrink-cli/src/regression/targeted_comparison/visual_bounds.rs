@@ -205,10 +205,10 @@ impl<'a> VisualBounds<'a> {
         include(&mut self.bounds, bottom, right);
     }
 
-    /// Flat inherited fills repeat beyond their last finite transition. Preserve
+    /// Inherited fills and borders repeat beyond their last finite transition. Preserve
     /// every explicit cell and transition, plus one tail row/column. Gridline
     /// visibility is sheet-wide, so it adds no transition in the repeating tail.
-    /// Column borders and unsupported worksheet features retain their fallback.
+    /// Unsupported worksheet features retain their fallback.
     /// Finite row borders keep the full worksheet width through the last row band.
     pub fn finish_background_bands(
         &mut self,
@@ -241,7 +241,7 @@ impl<'a> VisualBounds<'a> {
                     .get(*index)
                     .is_some_and(|style| style.has_visible_border)
             });
-        if !supported || column_border {
+        if !supported {
             return false;
         }
         self.columns.finalize();
@@ -268,6 +268,11 @@ impl<'a> VisualBounds<'a> {
             // A row style applies to every column, including distant empty cells.
             // Its border is finite vertically, so it does not require all rows.
             16_384
+        } else if column_border {
+            // Keep every inherited border transition and its following column.
+            // Beyond the last serialized row, the same default-height border
+            // pattern repeats; band_bottom retains a representative tail row.
+            finite.right.max(self.band_right)
         } else if columns_without_fill || uniform_column_fill {
             finite.right.saturating_add(1).min(16_384)
         } else {
@@ -442,7 +447,7 @@ mod tests {
             ("", 68, true),
             (r#"<c r="ZA42" s="3"/>"#, 677, true),
             (r#"<col min="1000" max="1000" style="2"/>"#, 1001, true),
-            (r#"<col min="1000" max="1000" style="3"/>"#, 0, false),
+            (r#"<col min="1000" max="1000" style="3"/>"#, 1001, true),
             (r#"<col min="1000" max="1000" style="99"/>"#, 0, false),
         ] {
             let xml = format!(
@@ -484,7 +489,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        for (tail_style, sampled) in [(0, true), (2, false), (99, false)] {
+        for (tail_style, sampled) in [(0, true), (2, true), (99, false)] {
             let xml = format!(
                 r#"<col min="1" max="256" style="1"/><col min="257" max="16384" style="{tail_style}"/>"#
             );
@@ -616,6 +621,40 @@ mod tests {
             true
         ));
         assert_eq!(bounds.bounds.unwrap().address(), "A1:K21");
+        Ok(())
+    }
+
+    #[test]
+    fn repeating_column_borders_keep_row_transitions_and_explicit_overrides() -> Result<()> {
+        let styles = [
+            Xf::default(),
+            Xf {
+                has_visible_border: true,
+                ..Default::default()
+            },
+        ];
+        for (extra, expected) in [
+            ("", "A1:D22"),
+            (r#"<row r="70" ht="30" customHeight="1"/>"#, "A1:D71"),
+            (r#"<row r="70" hidden="1"/>"#, "A1:D71"),
+            (r#"<c r="Z1000" s="1"/>"#, "A1:Z1000"),
+            (r#"<row r="7" s="1" customFormat="1"/>"#, "A1:XFD22"),
+        ] {
+            let xml = format!(
+                r#"<col min="2" max="3" style="1"/><row r="21"/>{extra}"#
+            );
+            let mut bounds = VisualBounds::new(&styles);
+            let mut reader = Reader::<32>::new(xml.as_bytes())?;
+            while let Some(tag) = reader.next()? {
+                bounds.observe(tag)?;
+            }
+            assert!(bounds.finish_background_bands(
+                &BTreeSet::new(),
+                Rectangle::parse("A1:C20")?,
+                true,
+            ));
+            assert_eq!(bounds.bounds.unwrap().address(), expected);
+        }
         Ok(())
     }
 

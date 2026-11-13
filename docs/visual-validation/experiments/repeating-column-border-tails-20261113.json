@@ -1,0 +1,55 @@
+{
+  "method": "Bound supported inherited borders by finite row/column transitions, explicit cells, and a following default-height tail row.",
+  "policy_under_verification": "targeted-content-grid-v30",
+  "scope": "Repeated-tail sampling. It preserves finite overrides and is not exhaustive whole-grid pixel comparison.",
+  "native_probes": [
+    {
+      "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\border-tail-native-controls-033\\border-repetition-image-proof.json",
+      "sha256": "f734a1fe2f0fd4fca5e6bf7fad08f911f83726388f82effc9f58e1630581277e",
+      "samples": 36
+    },
+    {
+      "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\border-tail-native-controls-034\\border-negative-image-proof.json",
+      "sha256": "4e362c1a4c6496fa57a2768e0bd38cbab49e99f98f13c3cd4d21bb4fb71826a1",
+      "samples": 48
+    }
+  ],
+  "positive_cases": [
+    "thin vertical",
+    "dashed vertical",
+    "double vertical",
+    "dotted vertical",
+    "solid fill with border",
+    "thin borders on all edges"
+  ],
+  "negative_controls": {
+    "changed_column_border": "Different pixels at all three probe locations.",
+    "finite_override_B1001": "Different pixels only in A1000:D1003."
+  },
+  "probe_rows": [
+    100,
+    1000,
+    1048570
+  ],
+  "native_probe_limitation": "The unmodified v29 planner refuses a full-grid region after the diagnostic images have been recorded. These partial fixture runs are excluded from corpus validation coverage.",
+  "preserved_fallbacks": [
+    "Unsupported worksheet markup",
+    "Unknown inherited styles",
+    "Unqualified fill patterns",
+    "Unsupported column markup",
+    "Unresolved conditional-formatting effects"
+  ],
+  "real_case": {
+    "file": "5463a76b332585f6ede44133100ba48450c6467aceda29f788aa5311e8b50175.xlsx",
+    "sheet": "Prior Day",
+    "additional_blocker": "customSheetViews",
+    "status": "Not fixed or revalidated by this border-only change."
+  },
+  "component_verification": {
+    "passed": 206,
+    "failed": 0,
+    "ignored_retained_data": 33,
+    "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\border-tail-targeted-suite-035.log"
+  },
+  "end_to_end_v30_verification": "Pending immutable runtime build and native replay. Not deployed to corpus workers."
+}
