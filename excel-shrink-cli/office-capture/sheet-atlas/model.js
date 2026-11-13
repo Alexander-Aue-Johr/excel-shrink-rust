@@ -135,15 +135,21 @@ export function sheetEvidence(summaries) {
         && plan.skipped_outside_content === plan.requested_candidates
         && plan.selected_capture_regions === 0 && plan.selected_grid_tiles === 0;
     });
-  const outcome = differences ? 'difference' : captures ? 'checked'
+  const emptyExtentVariation = !differences && summaries.length > 0
+    && summaries.every(value => value.observationComplete === true)
+    && summaries.some(value => value.empty_extent_observations > 0);
+  const outcome = differences ? 'difference'
+    : emptyExtentVariation ? 'empty-extent'
+    : captures ? 'checked'
     : deterministicallyExcluded ? 'excluded' : 'unknown';
   const labels = {
     difference: 'Δ Recorded difference · cause unclassified',
     checked: '= No difference in compared captures',
+    'empty-extent': 'Empty extent variation · exact blank or zero-area proof',
     excluded: 'Deterministically excluded · outside recorded content envelope',
     unknown: '? No pixel comparison retained',
   };
-  return { outcome, label: labels[outcome], planned, indirect, conservative, drawingFallback, captures, differences, deterministicallyExcluded };
+  return { outcome, label: labels[outcome], planned, indirect, conservative, drawingFallback, captures, differences, deterministicallyExcluded, emptyExtentVariation };
 }
 
 export function loadDetail(observation) {
@@ -278,6 +284,8 @@ export function reviewAppearance(book, sheet, evidence) {
   } else if (!evidence.differences && (evidence.deterministicallyExcluded
     || annotation?.category === 'deterministic_exclusion')) {
     category = 'deterministic_exclusion';
+  } else if (evidence.emptyExtentVariation) {
+    category = 'empty_clip';
   }
   const appearances = {
     regression: { fill: '#b74913', edge: '#6d2606', text: '#ffffff', pattern: 'cross', label: 'Verified visual regression' },

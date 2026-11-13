@@ -60,6 +60,11 @@ impl ImageComparisons {
         Ok(left.0 == 0 && left.1 == 0 && right.0 == 0 && right.1 == 0)
     }
 
+    pub fn is_blank(&mut self, path: &Path) -> Result<bool> {
+        let (width, height, _) = self.fingerprint(path)?.blank_edge_fingerprint;
+        Ok(width == 0 && height == 0)
+    }
+
     /// Compare only the common rectangle, without scaling either immutable image.
     /// The caller establishes the same measured capture origin.
     pub fn differ_in_overlap(&mut self, left: &Path, right: &Path) -> Result<bool> {

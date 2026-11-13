@@ -2274,6 +2274,36 @@ times are recorded in `stage50to80-extrahaushalte-v26-native-proof-001.json`.
 These sequential runs use the same host with different profiles and background
 work, so their elapsed times are descriptive observations.
 
+### White captured surface versus measured zero area
+
+`strafgerichte-2100230217005.xlsx`, sheet `Inhalt`, records
+`A129:F246` as a 763-by-35-pixel opaque-white image in the rebuilt Original.
+The rebuilt SheetShrink partner measures the same region at zero height and
+produces no image. The old verdict reports a rendering-presence transition.
+Raw evidence and geometry are retained in
+`strafgerichte-white-zero-area-proof-001.json`.
+
+Policy v27 accepts this empty-surface transition only after validating both
+measured geometries and examining every retained pixel. Opaque white and
+fully transparent pixels qualify. A visible pixel, an off-white value or
+partially transparent white retains the conservative difference verdict.
+Missing images for positive-area regions remain errors. The report records
+`empty_geometry_ignored`, preserves the original rendering-state strings,
+image path and measured geometries, and makes no paired-pixel equality claim.
+
+The Atlas carries these proofs through `empty_extent_observations`. Complete
+observations with no other recorded difference receive the grey edge-marked
+`Empty extent variation` category. Incomplete or differing observations keep
+their existing review status. This deterministic category assigns no researcher
+review. The legacy study contract recognizes policies v25 through v27 and
+permits a captured-to-zero-area exclusion only for v27.
+
+Focused tests include both comparison directions, transparency, near-white
+pixels, a single visible edge pixel, missing positive-area evidence and the
+actual retained Strafgerichte image. The targeted-comparison suite passes
+201 tests, the study contract eight tests, the Atlas exporter four tests and
+the Atlas model 19 tests. A fresh source comparison remains pending.
+
 ### Horizontal continuation review evidence
 
 `P EMergy 2018_Latest_2606261350a8.xlsx`, sheet `UEVs`, records 63

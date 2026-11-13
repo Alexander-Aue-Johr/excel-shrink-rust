@@ -1035,7 +1035,8 @@ impl Workflow<'_, '_> {
                     capture_extent_ignored: verdict.capture_extent_ignored,
                     empty_geometry_ignored: verdict.empty_geometry_ignored,
                     pixels_compared: a.path.is_some() && b.path.is_some(),
-                    rendering_differs: a.path.is_some() != b.path.is_some(),
+                    rendering_differs: a.path.is_some() != b.path.is_some()
+                        && !verdict.empty_geometry_ignored,
                     left_rendering: a.rendering(),
                     right_rendering: b.rendering(),
                     left_geometry: a.geometry.clone(),

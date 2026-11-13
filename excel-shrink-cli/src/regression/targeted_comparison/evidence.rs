@@ -69,6 +69,21 @@ impl Evidence {
                 empty_geometry_ignored: geometry_differs,
             });
         }
+        let blank_surface_transition = match (&self.path, &other.path) {
+            (Some(path), None) | (None, Some(path)) => comparisons.is_blank(path)?,
+            _ => false,
+        };
+        if blank_surface_transition {
+            // validate() established that the absent image has measured zero area.
+            // The retained image contains no visible feature, including at its edges.
+            return Ok(ContentVerdict {
+                pixels_differ: false,
+                geometry_differs: false,
+                blank_margin_ignored: false,
+                capture_extent_ignored: false,
+                empty_geometry_ignored: true,
+            });
+        }
         let blank_pair = match (&self.path, &other.path) {
             (Some(left), Some(right)) if geometry_differs => comparisons.both_blank(left, right)?,
             _ => false,
@@ -448,8 +463,14 @@ mod margin_tests {
             assert!(verdict.empty_geometry_ignored);
         }
         let empty = evidence(0.0, 10.0);
+        let directory = crate::regression::artifact_cache::unique_path(
+            &std::env::temp_dir(), "visible-empty-transition",
+        )?;
+        std::fs::create_dir_all(&directory)?;
+        let path = directory.join("visible.png");
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 0, 255])).save(&path)?;
         let visible = Evidence {
-            path: Some("visible.png".into()),
+            path: Some(path),
             geometry: json!({"top":8101.5,"left":9381.75,"width":10.0,"height":10.0}),
         };
         let transition = empty.compare_content(&visible, &mut ImageComparisons::default())?;
@@ -457,6 +478,63 @@ mod margin_tests {
         assert!(!transition.empty_geometry_ignored);
         let missing = evidence(10.0, 10.0);
         assert!(empty.compare_content(&missing, &mut ImageComparisons::default()).is_err());
+        std::fs::remove_dir_all(directory)?;
+        Ok(())
+    }
+
+    #[test]
+    fn white_surface_to_measured_zero_area_requires_exact_blank_pixels() -> Result<()> {
+        let directory = crate::regression::artifact_cache::unique_path(
+            &std::env::temp_dir(), "white-zero-area",
+        )?;
+        std::fs::create_dir_all(&directory)?;
+        let zero = Evidence {
+            path: None,
+            geometry: json!({"top":1831.5,"left":0.0,"width":571.5,"height":0.0}),
+        };
+        for (index, color, expected) in [
+            (0, image::Rgba([255; 4]), true),
+            (1, image::Rgba([0, 0, 0, 0]), true),
+            (2, image::Rgba([254, 255, 255, 255]), false),
+            (3, image::Rgba([255, 255, 255, 254]), false),
+            (4, image::Rgba([255; 4]), false),
+        ] {
+            let path = directory.join(format!("{index}.png"));
+            let mut image = image::RgbaImage::from_pixel(4, 4, color);
+            if index == 4 {
+                image.put_pixel(3, 3, image::Rgba([0, 0, 0, 255]));
+            }
+            image.save(&path)?;
+            let visible = Evidence {
+                path: Some(path.clone()),
+                geometry: json!({"top":1831.5,"left":0.0,"width":571.5,"height":25.5}),
+            };
+            for (left, right) in [(&visible, &zero), (&zero, &visible)] {
+                let verdict = left.compare_content(right, &mut ImageComparisons::default())?;
+                assert_eq!(verdict.empty_geometry_ignored, expected);
+                assert_eq!(verdict.geometry_differs, !expected);
+                assert!(!verdict.blank_margin_ignored && !verdict.capture_extent_ignored);
+            }
+            assert!(path.is_file());
+        }
+        std::fs::remove_dir_all(directory)?;
+        Ok(())
+    }
+
+    /// strafgerichte-2100230217005.xlsx, Inhalt!A129:F246.
+    #[test]
+    #[ignore = "Requires EVIDENCE_DIAG_INPUT with the retained white/zero-area finding"]
+    fn retained_white_surface_to_zero_area_has_no_visible_difference() -> Result<()> {
+        let input = std::fs::read(std::env::var("EVIDENCE_DIAG_INPUT")?)?;
+        let finding: Value = serde_json::from_slice(&input)?;
+        let evidence = |side: &str| Evidence {
+            path: finding[format!("{side}_png")].as_str().map(PathBuf::from),
+            geometry: finding[format!("{side}_geometry")].clone(),
+        };
+        let verdict = evidence("left")
+            .compare_content(&evidence("right"), &mut ImageComparisons::default())?;
+        assert!(verdict.empty_geometry_ignored);
+        assert!(!verdict.pixels_differ && !verdict.geometry_differs);
         Ok(())
     }
 

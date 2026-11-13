@@ -76,6 +76,21 @@ test('cohorts reject ambiguous identifiers and duplicate member declarations', (
 });
 import { difference, nativeZoomRegion } from '../comparison.js';
 import { sheetEvidence } from '../model.js';
+
+test('native empty-extent proofs receive grey markings only for complete observations', () => {
+  const summary = { observationComplete: true, differences: 0, captures: 0, empty_extent_observations: 1 };
+  const evidence = sheetEvidence([summary]);
+  assert.equal(evidence.outcome, 'empty-extent');
+  assert.equal(evidence.emptyExtentVariation, true);
+  const appearance = reviewAppearance({}, { name: 'Empty' }, evidence);
+  assert.equal(appearance.category, 'empty_clip');
+  assert.equal(appearance.pattern, 'edge');
+  assert.equal(appearance.reviewLabel, '');
+  assert.equal(sheetEvidence([{ ...summary, observationComplete: false }]).emptyExtentVariation, false);
+  assert.equal(sheetEvidence([{ ...summary, differences: 1 }]).emptyExtentVariation, false);
+  assert.equal(sheetEvidence([summary, {}]).emptyExtentVariation, false);
+  assert.equal(sheetEvidence([{ observationComplete: true, captures: 1 }]).emptyExtentVariation, false);
+});
 import { atlasColors } from '../card-painter.js';
 
 test('sheet badges preserve unknown causes and limit equality to retained captures', () => {

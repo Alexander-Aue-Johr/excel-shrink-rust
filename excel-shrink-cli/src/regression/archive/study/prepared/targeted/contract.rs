@@ -56,6 +56,9 @@ pub(super) fn has_differences(report: &Value, skip_performance: bool) -> Result<
                 | "targeted-content-grid-v22"
                 | "targeted-content-grid-v23"
                 | "targeted-content-grid-v24"
+                | "targeted-content-grid-v25"
+                | "targeted-content-grid-v26"
+                | "targeted-content-grid-v27"
         )
     ) {
         expected = super::execution_contract::expected_pairs(report, skip_performance)?;
@@ -96,7 +99,10 @@ pub(super) fn has_differences(report: &Value, skip_performance: bool) -> Result<
             ensure!(regions.insert((sheet, range)), "Duplicate region finding");
             changed |= difference_flags(finding, &["pixels_differ", "geometry_differs"])?;
             if adaptive_partition(report) {
-                changed |= validate_rendering(finding)?;
+                changed |= validate_rendering(
+                    finding,
+                    report["capture_policy"] == "targeted-content-grid-v27",
+                )?;
             } else {
                 for field in ["left_png", "right_png"] {
                     ensure!(
@@ -179,7 +185,7 @@ fn validate_chart_exclusion(report: &Value, left: &str, right: &str, chart: &Val
 }
 
 /// An absent PNG is valid only with explicit zero-area geometry, never missing evidence.
-fn validate_rendering(finding: &Value) -> Result<bool> {
+fn validate_rendering(finding: &Value, allows_blank_surface_transition: bool) -> Result<bool> {
     let mut captured = Vec::new();
     for side in ["left", "right"] {
         let geometry = &finding[format!("{side}_geometry")];
@@ -217,7 +223,18 @@ fn validate_rendering(finding: &Value) -> Result<bool> {
         );
         captured.push(!empty);
     }
-    let rendering_differs = captured[0] != captured[1];
+    let ignored_empty = finding["empty_geometry_ignored"] == true;
+    if ignored_empty {
+        ensure!(
+            (!captured[0] && !captured[1] || allows_blank_surface_transition)
+                && !(captured[0] && captured[1])
+                && finding["pixels_differ"] == false
+                && finding["blank_margin_ignored"] != true
+                && finding["capture_extent_ignored"] != true,
+            "Empty-surface exclusion contradicts rendering evidence or policy"
+        );
+    }
+    let rendering_differs = captured[0] != captured[1] && !ignored_empty;
     ensure!(
         finding["pixels_compared"].as_bool() == Some(captured[0] && captured[1]),
         "Invalid pixel comparison state"
@@ -248,7 +265,8 @@ fn validate_rendering(finding: &Value) -> Result<bool> {
         );
     }
     ensure!(
-        finding["geometry_differs"].as_bool() == Some(raw_geometry_differs && !ignored_margin),
+        finding["geometry_differs"].as_bool()
+            == Some(raw_geometry_differs && !ignored_margin && !ignored_empty),
         "Geometry verdict contradicts measured evidence"
     );
     Ok(rendering_differs)
@@ -446,6 +464,51 @@ mod tests {
         f["geometry_differs"] = json!(true);
         f["rendering_differs"] = json!(true);
         assert!(has_differences(&report, true)?);
+        Ok(())
+    }
+
+    #[test]
+    fn recent_policies_require_the_complete_paired_rebuild_contract() -> Result<()> {
+        let mut report = report();
+        let pair = report["comparisons"][4].clone();
+        report["comparisons"] = json!([pair]);
+        report["execution_strategy"] = json!("paired-inplace-rebuild-v1");
+        report["state_decisions"] = json!({
+            "O":{"status":"observed","method":"open-save"},
+            "OR":{"status":"observed","method":"inplace-rebuild"},
+            "SD":{"status":"observed","method":"open-save"},
+            "SDR":{"status":"observed","method":"inplace-rebuild"},
+            "CP":{"status":"disabled"},"CPR":{"status":"disabled"}
+        });
+        report["excel_pids"] = json!({"O":10,"OR":10,"SD":20,"SDR":20});
+        for policy in ["targeted-content-grid-v25", "targeted-content-grid-v26", "targeted-content-grid-v27"] {
+            report["capture_policy"] = json!(policy);
+            assert!(!has_differences(&report, true)?);
+            let mut incomplete = report.clone();
+            incomplete["excel_pids"]["OR"] = json!(11);
+            assert!(has_differences(&incomplete, true).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn blank_surface_exclusions_require_v27_and_measured_zero_area() -> Result<()> {
+        let mut finding = json!({
+            "pixels_compared":false,"pixels_differ":false,
+            "geometry_differs":false,"rendering_differs":false,
+            "empty_geometry_ignored":true,
+            "left_png":"white.png","left_rendering":"captured",
+            "left_geometry":{"top":0,"left":0,"width":10,"height":10},
+            "right_png":null,"right_rendering":"zero-area-range",
+            "right_geometry":{"top":0,"left":0,"width":10,"height":0}
+        });
+        assert!(!validate_rendering(&finding, true)?);
+        assert!(validate_rendering(&finding, false).is_err());
+        finding["right_geometry"]["height"] = json!(10);
+        assert!(validate_rendering(&finding, true).is_err());
+        finding["right_geometry"]["height"] = json!(0);
+        finding["left_png"] = Value::Null;
+        assert!(validate_rendering(&finding, true).is_err());
         Ok(())
     }
 

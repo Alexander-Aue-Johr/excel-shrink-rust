@@ -385,6 +385,11 @@ fn append_observation(
                     .or_insert_with(|| json!({"differences":0,"captures":0}));
                 if super::is_difference(finding) {
                     sheet["differences"] = json!(sheet["differences"].as_u64().unwrap_or(0) + 1);
+                } else if finding["empty_geometry_ignored"] == true
+                    || finding["blank_margin_ignored"] == true
+                {
+                    sheet["empty_extent_observations"] =
+                        json!(sheet["empty_extent_observations"].as_u64().unwrap_or(0) + 1);
                 }
                 if finding["pixels_compared"] == true {
                     sheet["captures"] = json!(sheet["captures"].as_u64().unwrap_or(0) + 1);
@@ -567,7 +572,8 @@ mod tests {
             "conditional_formatting":[{"left":"OR","right":"SDR","decisions":[
                 {"sheet":"Data","outcome":"capture","reason":"unsupported-rule-semantics"}]}],
             "comparisons":[{"left":"OR","right":"SDR","findings":[
-                {"sheet":"Data","cell":"A1","presence_differs":true}]},
+                {"sheet":"Data","cell":"A1","presence_differs":true},
+                {"sheet":"Data","cell":"A2","empty_geometry_ignored":true}]},
                 {"left":"O","right":"OR","findings":[
                     {"sheet":"Empty","cell":"A1","pixels_differ":true}]}]});
         fs::write(root.join("raw/report.json"), serde_json::to_vec(&raw)?)?;
@@ -615,6 +621,7 @@ mod tests {
         assert_eq!(book["observations"].as_array().unwrap().len(), 2);
         for observation in book["observations"].as_array().unwrap() {
             assert_eq!(observation["sheets"]["Data"]["differences"], 1);
+            assert_eq!(observation["sheets"]["Data"]["empty_extent_observations"], 1);
             assert!(observation["sheets"]["Empty"].is_null());
             assert!(root.join(observation["detail"].as_str().unwrap()).is_file());
         }
