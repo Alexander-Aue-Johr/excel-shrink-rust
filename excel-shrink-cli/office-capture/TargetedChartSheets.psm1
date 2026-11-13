@@ -186,6 +186,8 @@ function Export-TargetedEmbeddedChart {
             }
             if ($visibility -ne -1) { $sheet.Visible = -1 }
             $sheet.Activate()
+            # Activation materializes charts whose export stays empty after refresh alone.
+            [void]$object.Activate()
             $chart = $object.Chart
             $chart.Refresh()
             for ($attempt = 0; $attempt -lt 10; $attempt++) {

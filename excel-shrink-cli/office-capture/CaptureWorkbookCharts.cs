@@ -113,6 +113,11 @@ public sealed partial class CaptureWorkbookSession
                 geometry["visibility"] = visibility;
                 geometry["page_chart_size"] = chartSize;
             }
+            if (!chartSheet)
+            {
+                phase = "embedded chart activation";
+                Invoke(chartObject, "Activate", new object[0]);
+            }
             phase = "image export";
             ExportChartImage(chart, destination);
             if (chartSheet)

@@ -7,16 +7,21 @@ $module = Import-Module (Join-Path $PSScriptRoot '../TargetedChartSheets.psm1') 
     }
     $active = [pscustomobject]@{activations=0}
     $active | Add-Member ScriptMethod Activate { $this.activations++ }
-    $chart = [pscustomobject]@{fail=$false; exports=0}
+    $chart = [pscustomobject]@{fail=$false; exports=0; activated=$false}
     $chart | Add-Member ScriptMethod Refresh { }
     $chart | Add-Member ScriptMethod Export {
         param($Path, $Format, $Interactive)
+        if (-not $this.activated) { throw 'Embedded chart was not activated before export' }
         $this.exports++
         if ($this.fail) { throw 'Export failed' }
         [IO.File]::WriteAllBytes($Path, [byte[]](1,2,3))
         return $true
     }
     $object = [pscustomobject]@{Name='Chart 3'; Top=12; Left=24; Width=100; Height=80; Chart=$chart}
+    $object | Add-Member ScriptMethod Activate {
+        $this.Chart.activated = $true
+        return $true # COM return values must not contaminate the response pipeline.
+    }
     $objects = [pscustomobject]@{value=$object; Count=1; last=$null}
     $objects | Add-Member ScriptMethod Item { param($Name) $this.last=$Name; $this.value }
     $sheet = [pscustomobject]@{Visible=0; objects=$objects}

@@ -2059,3 +2059,20 @@ including body values near column E. A sparse value-cell rectangle therefore
 needs an explicit text-overflow bound as well as an immutable-background proof.
 The pass is retained in `pfas-rightmost-text-overflow-feasibility-001.json`.
 These observations do not establish that the distant background can be omitted.
+
+### Embedded charts that require activation before export
+
+`MonoterpeneHydrolysisBarriers_2_2021-03-01_DataInPaperAndSI_4d4315847373.xlsx`
+fails twice on the Desktop because refresh followed by PNG export produces an
+empty image. Activating the exact enumerated ChartObject before refreshing
+allows the fresh native comparison to complete in 39.429 seconds with zero
+targeted differences. The source original and complete candidate ZIP-member
+identities are verified in `stage80to90-verified-observations-015.json`.
+
+Both the direct PowerShell renderer and the pooled native worker now activate
+the selected embedded chart. The PowerShell call discards its COM return value,
+which otherwise contaminates the structured response. Existing worksheet
+visibility restoration and zero-area evidence remain in effect. The focused
+PowerShell fixture requires activation, returns a value from the activation
+mock and checks successful export, failure propagation and view restoration.
+The pooled worker protocol test also compiles the changed C# source.
