@@ -2251,8 +2251,7 @@ Two focused tests cover table disappearance, actual applied-format changes,
 built-in overrides, unknown metadata and unresolved differential links. All
 200 targeted-comparison tests pass. The retained-rebuild regression test
 checks the actual `Abgang` case and confirms that its 15 rules produce no
-CF capture candidates. A fresh Excel comparison remains required before
-recording final measured coverage and runtime.
+CF capture candidates.
 
 The completed old-policy comparison on Computer Susann takes 3,102.119 seconds
 from one native telemetry start/finish interval, with 2,327 regions per rebuilt
@@ -2261,8 +2260,19 @@ for 2,981.271 seconds and image comparison for 53.063 seconds. These are measure
 phase values from the retained report. The baseline and full input identities
 are retained in `completed-v24-baseline-proof.json` beside the diagnostic files.
 The first Gotham replacement attempt stops at an Original-opening name-conflict
-dialog. It supplies no pixel verdict. A separate replacement comparison is
-queued at a package boundary on Computer Susann, preserving the old baseline.
+dialog. It supplies no pixel verdict.
+
+The fresh source comparison on Computer Susann completes in 60.469 seconds,
+with three regions per rebuilt partner and zero recorded differences. All 15
+`Abgang` rules retain explicit unchanged-input exclusion receipts. The remaining
+captures are `Erläuterung!A1:M29`, `Liste_der_Extrahaushalte !A7553:F7614`
+and `Titelseite!A1:I61`. Capture selection and transport take 6.591 seconds;
+image comparison takes 0.302 seconds. Original SHA and the complete candidate
+ZIP-member inventory match the old comparison. Both complete observations and
+their raw evidence remain retained. The producer, identities and measured
+times are recorded in `stage50to80-extrahaushalte-v26-native-proof-001.json`.
+These sequential runs use the same host with different profiles and background
+work, so their elapsed times are descriptive observations.
 
 ### Horizontal continuation review evidence
 
