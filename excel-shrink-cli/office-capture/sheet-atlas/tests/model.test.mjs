@@ -176,3 +176,30 @@ test('review markings require an explicit researcher decision for the current ca
   assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).category, 'review_required');
   assert.equal(reviewAppearance({}, { name: 'Data' }, { captures: 0, differences: 0 }).category, 'unavailable');
 });
+
+
+test('deterministic exclusions require a complete observation and an exhaustive exclusion receipt', () => {
+  const observation = {
+    status: 'completed_with_limitations', errors: [], detail: 'retained-report.json.gz',
+    sheets: { Data: { captures: 0, differences: 0, planning: {
+      reason: 'outside-content-envelope', requested_candidates: 3,
+      skipped_outside_content: 3, selected_capture_regions: 0, selected_grid_tiles: 0,
+    } } },
+  };
+  const summary = () => sheetSummary(observation, 'Data');
+  const evidence = sheetEvidence([summary()]);
+  assert.equal(evidence.outcome, 'excluded');
+  assert.equal(reviewAppearance({}, { name: 'Data' }, evidence).marker, 'shield');
+  observation.status = 'failed';
+  assert.equal(sheetEvidence([summary()]).outcome, 'unknown');
+  observation.status = 'completed_with_limitations';
+  observation.sheets.Data.planning.skipped_outside_content = 2;
+  assert.equal(sheetEvidence([summary()]).outcome, 'unknown');
+  observation.sheets.Data.planning.skipped_outside_content = 3;
+  observation.sheets.Data.planning.selected_grid_tiles = 1;
+  assert.equal(sheetEvidence([summary()]).outcome, 'unknown');
+  observation.sheets.Data.planning.selected_grid_tiles = 0;
+  assert.equal(sheetEvidence([summary(), {}]).outcome, 'unknown');
+  observation.errors = ['capture failed'];
+  assert.equal(sheetEvidence([summary()]).outcome, 'unknown');
+});

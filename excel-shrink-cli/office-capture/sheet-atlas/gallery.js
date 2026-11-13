@@ -204,6 +204,21 @@ export class AtlasGallery {
       }
       ctx.restore();
     }
+    if (review?.marker === 'shield') {
+      ctx.save();
+      ctx.strokeStyle = review.edge;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(388, 48);
+      ctx.lineTo(402, 54);
+      ctx.lineTo(400, 70);
+      ctx.quadraticCurveTo(398, 79, 388, 85);
+      ctx.quadraticCurveTo(378, 79, 376, 70);
+      ctx.lineTo(374, 54);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = review?.text || (count ? colors.observedText : colors.muted);
     ctx.font = '18px Segoe UI'; ctx.fillText(String(entry.sheet.order + 1).padStart(2, '0'), 15, 27);
     ctx.font = '20px Segoe UI'; ctx.fillText(entry.sheet.name.slice(0, 32), 15, 150);

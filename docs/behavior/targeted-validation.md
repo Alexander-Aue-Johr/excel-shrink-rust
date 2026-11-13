@@ -2114,3 +2114,19 @@ proof must establish the complete note template, relationships, geometry,
 visibility and cell indicators. Other worksheets in the workbook contain button
 controls, which require separate treatment. This diagnosis changes no capture
 selection or validation verdict.
+
+### Atlas markings for deterministic exclusions
+
+A sheet with no retained pixel comparison receives the blue-grey shield only
+when every selected observation is complete, has no recorded error and retains
+its detailed report. Each content-coverage receipt must explicitly classify all
+requested candidates as outside the recorded content envelope, with zero
+selected regions and grid tiles. Unknown, failed or partially accounted-for
+observations keep their unavailable/review state. The label describes that
+recorded exclusion decision and makes no pixel-equality claim.
+
+For example, `Figure_8_data_4af3f2ff1f7d.xlsx`, sheet `README`, records one
+requested candidate and one exclusion outside its `A1:B12` capture envelope.
+The Atlas derives its shield from this receipt. Focused model tests cover a
+complete receipt, failed observation, recorded errors, incomplete exclusion
+counts, a remaining grid tile and mixed unknown evidence.

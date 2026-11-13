@@ -106,7 +106,13 @@ export function candidatePair(pair) {
 }
 
 export function sheetSummary(observation, name) {
-  return observation.sheets && Object.hasOwn(observation.sheets, name) ? observation.sheets[name] : undefined;
+  const summary = observation.sheets && Object.hasOwn(observation.sheets, name)
+    ? observation.sheets[name] : undefined;
+  if (!summary) return undefined;
+  const observationComplete = ['completed', 'completed_with_limitations'].includes(observation.status)
+    && Array.isArray(observation.errors) && observation.errors.length === 0
+    && !observation.error && typeof observation.detail === 'string';
+  return { ...summary, observationComplete };
 }
 
 export function sheetEvidence(summaries) {
@@ -120,13 +126,24 @@ export function sheetEvidence(summaries) {
     && rule.reason === 'unsupported-rule-semantics');
   const drawingFallback = summaries.some(value =>
     value.native_drawing_bounds?.some(decision => decision.qualified === false));
-  const outcome = differences ? 'difference' : captures ? 'checked' : 'unknown';
+  const deterministicallyExcluded = !differences && !captures && !drawingFallback
+    && summaries.length > 0 && summaries.every(value => {
+      const plan = value.planning;
+      return value.observationComplete === true
+        && plan?.reason === 'outside-content-envelope'
+        && Number.isInteger(plan.requested_candidates) && plan.requested_candidates > 0
+        && plan.skipped_outside_content === plan.requested_candidates
+        && plan.selected_capture_regions === 0 && plan.selected_grid_tiles === 0;
+    });
+  const outcome = differences ? 'difference' : captures ? 'checked'
+    : deterministicallyExcluded ? 'excluded' : 'unknown';
   const labels = {
     difference: 'Δ Recorded difference · cause unclassified',
     checked: '= No difference in compared captures',
+    excluded: 'Deterministically excluded · outside recorded content envelope',
     unknown: '? No pixel comparison retained',
   };
-  return { outcome, label: labels[outcome], planned, indirect, conservative, drawingFallback, captures, differences };
+  return { outcome, label: labels[outcome], planned, indirect, conservative, drawingFallback, captures, differences, deterministicallyExcluded };
 }
 
 export function loadDetail(observation) {
@@ -257,7 +274,8 @@ export function reviewAppearance(book, sheet, evidence) {
     category = annotation.category;
   } else if (evidence.differences && annotation?.category === 'rendering_suspected') {
     category = 'rendering_suspected';
-  } else if (!evidence.differences && annotation?.category === 'deterministic_exclusion') {
+  } else if (!evidence.differences && (evidence.deterministicallyExcluded
+    || annotation?.category === 'deterministic_exclusion')) {
     category = 'deterministic_exclusion';
   }
   const appearances = {
@@ -267,7 +285,7 @@ export function reviewAppearance(book, sheet, evidence) {
     volatile: { fill: '#e9e4f7', edge: '#756294', text: '#493464', pattern: 'dots', label: 'Explained formula variation' },
     empty_clip: { fill: '#eceeef', edge: '#7c858b', text: '#465058', pattern: 'edge', label: 'Empty extent variation' },
     unchanged: { fill: '#e3f1eb', edge: '#4c8a73', text: '#17644d', pattern: 'none', label: '= Compared captures unchanged' },
-    deterministic_exclusion: { fill: '#e1eaf0', edge: '#7a94a6', text: '#334f62', pattern: 'none', label: 'Deterministically excluded' },
+    deterministic_exclusion: { fill: '#e1eaf0', edge: '#7a94a6', text: '#334f62', pattern: 'none', marker: 'shield', label: 'Deterministically excluded' },
     review_required: { fill: '#f2e9dd', edge: '#8d7556', text: '#594832', pattern: 'none', label: 'Visual review required' },
     unavailable: { fill: '#edf2f5', edge: '#819aa8', text: '#506773', pattern: 'none', label: 'No capture available' },
   };
