@@ -134,6 +134,29 @@ WebP qualities 80, 60 and 40. The sample emphasizes large assets and includes
 three size quantiles. It does not estimate a corpus-wide compression ratio.
 No lossy preview mode was enabled, and all source captures remain intact.
 
+### Reencode existing private evidence
+
+Use a fresh destination when upgrading a completed private report or merged
+Atlas to the current equal-image storage format.
+
+```powershell
+& 'deltasieve.exe' export 'private-atlas' 'private-atlas-webp' --reencode-equal-images
+```
+
+The exporter verifies the source bundle and its image hashes before converting
+eligible, positively compared equal PNG captures. It accepts a smaller lossless
+WebP only after independently decoding it and checking exact RGBA equality.
+Resolution and existing colors are preserved. PNG remains available as a
+fallback, including images beyond WebP's dimension limit. References shared
+with differing or unverified contexts retain their original encoding.
+
+Each changed package records its prior report and bundle hashes and an image
+identity mapping in `evidence_reencoding`. Source snapshots, workbook
+identities and findings remain traceable. Repeating the export preserves the
+already converted package. The original source directory stays intact during
+export. Verify the completed replacement before retiring its old PNG backup.
+Incomplete raw capture caches remain available for diagnosis and recovery.
+
 ### Shared images across static project sites
 
 `tools/partition-public-atlas.py CONFIGURATION.json` prepares two new output
