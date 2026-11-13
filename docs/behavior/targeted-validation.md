@@ -2094,8 +2094,10 @@ contiguous blanks, a gap and an unseeded row. The 301 core tests pass.
 After regenerating this candidate, all eight previously different retained
 regions have byte-identical native reference images. The renderer still reports
 range-height differences for these regions, which remain separately recorded.
-The full corrected-candidate production-policy comparison is pending. The proof
-is `stage80to90-4e0-fill-alignment-proof-002.json`. Historical candidates, native
+The complete corrected-candidate production-policy comparison subsequently
+finishes in 1,812.989 seconds, with 4,099 captured regions per partner and zero
+recorded differences. The proof is
+`stage80to90-4e0-fill-alignment-proof-003.json`. Historical candidates, native
 reports and frozen selection ranks are preserved.
 
 ### Legacy notes can keep a uniform background unbounded
