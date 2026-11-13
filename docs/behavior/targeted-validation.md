@@ -2187,8 +2187,19 @@ own candidate discovery remains available to its existing callers.
 The focused identity test verifies that different ZIP containers with identical
 XML cause zero snapshot reads and allocate no preliminary capture candidates.
 The independent per-workbook save-drift test remains covered. All 198 focused
-targeted-comparison tests pass. A fresh native comparison is required before
-claiming a measured runtime improvement or unchanged observed coverage.
+targeted-comparison tests pass.
+
+The fresh native recheck completed in 176.672 seconds with the same 70 exact
+worksheet/cell regions per rebuilt partner and zero recorded differences.
+All five XML-control change counts match the previous run, including 7,369,132
+Original-save changes, 3,822,235 raw-input changes, 3,546,898 Default-save changes
+and zero changes in either rebuild transition. Snapshot reads decreased from
+20 to 14 while both runs parsed six distinct versions. These sequential runs
+include different background work and fresh profile startup, so their elapsed
+times provide descriptive observations. A controlled speedup measurement remains
+outstanding. The report hashes, exact region comparison and producer identity
+are retained in `element-input-controls-native-proof-001.json`; the new run also
+retains its working XLSX copies and compressed XML-control traces.
 
 ### Legacy notes can keep a uniform background unbounded
 
