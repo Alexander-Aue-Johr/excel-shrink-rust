@@ -5,6 +5,26 @@ import { readGzip, contextKey, assetUrl, candidatePair, sheetSummary, recordedOu
 import { bookLayout } from '../gallery.js';
 import { catalogCollections, reductionMatches, reviewAppearance } from '../model.js';
 
+test('formula suspicions preserve review requirements and candidate identity', () => {
+  const book = {
+    reduction: { candidate_sha256: 'current' },
+    review: {
+      candidate_sha256: 'current',
+      sheets: { Data: { category: 'formula_suspected', review_status: 'visual_review_required' } },
+    },
+  };
+  const sheet = { name: 'Data' };
+  const evidence = { differences: 1, captures: 2 };
+  const appearance = reviewAppearance(book, sheet, evidence);
+  assert.equal(appearance.category, 'formula_suspected');
+  assert.equal(appearance.pattern, 'dots');
+  assert.equal(appearance.reviewLabel, 'Visual review required');
+  assert.match(appearance.label, /Suspected/);
+  assert.equal(reviewAppearance(book, sheet, { differences: 0, captures: 2 }).category, 'unchanged');
+  book.review.candidate_sha256 = 'older';
+  assert.equal(reviewAppearance(book, sheet, evidence).category, 'review_required');
+});
+
 test('optional cohorts match original identities while retaining source corpora and missing members', () => {
   const original = 'a'.repeat(64);
   const normalized = 'b'.repeat(64);

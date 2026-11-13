@@ -2100,6 +2100,17 @@ recorded differences. The proof is
 `stage80to90-4e0-fill-alignment-proof-003.json`. Historical candidates, native
 reports and frozen selection ranks are preserved.
 
+### Suspected formula variations remain reviewable
+
+Atlas annotations can mark a suspected formula or environment variation with
+blue-violet dots while retaining `Visual review required`. The suspicion is
+bound to the current candidate SHA-256. It does not promote the finding to
+an explained variation or assign researcher review. For example, the stage4
+Enron workbook `56247f4d724545738abe12d848d7c1d7af48d94d53b134186e9f91a317b92a8b.xlsx`
+has 57 changed values in `MonteCarlo!A1:AV238`, each with a recorded dependency
+path to `NORMSINV(RAND())`. Its diagnostic explicitly leaves exclusive causal
+attribution unproven, so the visual difference remains in the review queue.
+
 ### Interrupted PFAS captures and guardian status writes
 
 The PFAS attempt under `stage80to90-disk-recovery-001` stopped at its
