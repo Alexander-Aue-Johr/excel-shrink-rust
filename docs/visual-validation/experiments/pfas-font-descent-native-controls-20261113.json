@@ -1,0 +1,173 @@
+{
+  "created": 1794597582.3485508,
+  "case": "PFAS descent metadata and equal-height counterexample",
+  "scope": "Post-ICDE local development. Synthetic controls are not SheetShrink defects. No capture suppression introduced.",
+  "pfas": {
+    "file": "PFAS Universe Supplemental A Data_final_e0b539a99ca4.xlsx",
+    "original_sha256": "e0b539a99ca4cf11130f8ff62cf91016aad62fa962ea28d3236a74f543df5cac",
+    "inventory": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-format-metadata-exhaustive-005.json",
+    "worksheets": 14,
+    "serialized_cells_before": 7617819,
+    "serialized_cells_after": 7607836,
+    "source_fonts_before": 38,
+    "source_fonts_after_sheetshrink": 38,
+    "saved_fonts_before": 38,
+    "saved_fonts_after": 36,
+    "new_metadata_writer": "Excel during save, absent in both source archives",
+    "removed_unknown_font_anchor": {
+      "part": "xl/worksheets/sheet8.xml",
+      "cell": "B7",
+      "style_index": 82,
+      "font": "BlinkMacSystemFont",
+      "row_contains_serialized_values": false
+    },
+    "completed_selected_regions_per_partner": 50364,
+    "observed_pixel_differences": 0,
+    "capture_transport_milliseconds": 16983345,
+    "row_font_invariant": {
+      "diagnostic": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-row-font-invariant-013.json",
+      "content_rows_with_equal_explicit_and_base_font_sets": 124815,
+      "content_rows_with_changed_explicit_or_base_font_sets": 0,
+      "limitation": "Necessary explicit/base row-font invariant only. Column inheritance, CF output fonts and native baseline equivalence still require qualification. No exclusions."
+    }
+  },
+  "native_controls": [
+    {
+      "sheet": "Auto blank",
+      "range": "A1:B3",
+      "pixels_differ": true,
+      "office_js": {
+        "O": {
+          "row2_height_points": 46.5,
+          "response": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\resident-O\\session\\responses\\one\\targeted-10.json",
+          "response_sha256": "1891fa687b00454b306fc010bbfbb30e9ce531b35e4c082707676d113a78bd66"
+        },
+        "SD": {
+          "row2_height_points": 15,
+          "response": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\resident-SD\\session\\responses\\one\\targeted-10.json",
+          "response_sha256": "48a6c37460ac0eb4002af735090ec82288dcb8ac2338541f250ac8ae34e8c755"
+        }
+      },
+      "images": {
+        "left_png": {
+          "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\evidence-OR/5bc2a274fb01c377303018aebb22e117646e7ff5505f7338d828139a10b5ffaa.png",
+          "sha256": "c4eb00e36579673402654b8cb61b9d5418c3460181c89ebebd62a3376da667c8"
+        },
+        "right_png": {
+          "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\evidence-SDR/5bc2a274fb01c377303018aebb22e117646e7ff5505f7338d828139a10b5ffaa.png",
+          "sha256": "b50b9d0aa60895f741cd1d0123362d0663f1653f401f741911a26e4585eb63c8"
+        }
+      }
+    },
+    {
+      "sheet": "Auto text",
+      "range": "A1:B3",
+      "pixels_differ": true,
+      "office_js": {
+        "O": {
+          "row2_height_points": 46.5,
+          "response": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\resident-O\\session\\responses\\one\\targeted-11.json",
+          "response_sha256": "9fdcbc758c2156385046902900f748627a61733e7fb24cb41c6d52298af9b467"
+        },
+        "SD": {
+          "row2_height_points": 15,
+          "response": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\resident-SD\\session\\responses\\one\\targeted-11.json",
+          "response_sha256": "4d1b6a6dd5e948fe034e154ef12b5cf8dde0535c0c0e44e057d122372d9793aa"
+        }
+      },
+      "images": {
+        "left_png": {
+          "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\evidence-OR/fa3c222d6f06389dcd3f91905c6ba5ab4c97c1dfff78f9797739cd645073362c.png",
+          "sha256": "6909c029afcf38dbc2a6239dcd30a6c27a6b716ebc7d80be6ad1fbc7b3e7f2da"
+        },
+        "right_png": {
+          "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\evidence-SDR/fa3c222d6f06389dcd3f91905c6ba5ab4c97c1dfff78f9797739cd645073362c.png",
+          "sha256": "2b980347f8541e5797fa77c3eb379c6f8bf526f5a72cdf339763e4e94184733e"
+        }
+      }
+    },
+    {
+      "sheet": "Fixed blank",
+      "range": "A1:B3",
+      "pixels_differ": true,
+      "office_js": {
+        "O": {
+          "row2_height_points": 18,
+          "response": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\resident-O\\session\\responses\\one\\targeted-12.json",
+          "response_sha256": "c18225314a46af4f9e613c64a25429001b7bb7a3e0d82eafc3a542d03e7603d4"
+        },
+        "SD": {
+          "row2_height_points": 18,
+          "response": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\resident-SD\\session\\responses\\one\\targeted-12.json",
+          "response_sha256": "0a4d126cea3f04a64737d00be6019f4b101997bc837e6d2c31e487085bac34a3"
+        }
+      },
+      "images": {
+        "left_png": {
+          "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\evidence-OR/be060b9c090566224418a210a05a61059491944bd477a51fdccee79c64cf638b.png",
+          "sha256": "214fb98a4274f5207bab49dc8e0e3ccf2952afbdbd3f38e8aee5f2a1cdaf0b50"
+        },
+        "right_png": {
+          "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\evidence-SDR/be060b9c090566224418a210a05a61059491944bd477a51fdccee79c64cf638b.png",
+          "sha256": "a855699c33667a7fa7bb1107dedfe82702406288f20397e2ea78e4fe520bf1ad"
+        }
+      }
+    },
+    {
+      "sheet": "Fixed text",
+      "range": "A1:B3",
+      "pixels_differ": true,
+      "office_js": {
+        "O": {
+          "row2_height_points": 18,
+          "response": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\resident-O\\session\\responses\\one\\targeted-13.json",
+          "response_sha256": "db85372037d790f6e521495f824bed46be03dad02e01358084746b58d4e136e8"
+        },
+        "SD": {
+          "row2_height_points": 18,
+          "response": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\resident-SD\\session\\responses\\one\\targeted-13.json",
+          "response_sha256": "49c92c944ad99a1d1b13cd32a57be5e7e661f931c06031fa1abbc31bb313a9a5"
+        }
+      },
+      "images": {
+        "left_png": {
+          "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\evidence-OR/cfb1cb1b199dd9152d0e416d289adeac5f2ebd20ba2bfaf508ce48e6dca5df12.png",
+          "sha256": "c52c11796773eeac313a0d5d1df3539b9f17c3d9a07059ab0fbd0e470a2f6a36"
+        },
+        "right_png": {
+          "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-native-controls-012\\font-size-and-row-height\\evidence-SDR/cfb1cb1b199dd9152d0e416d289adeac5f2ebd20ba2bfaf508ce48e6dca5df12.png",
+          "sha256": "66371470ec6650823b7c22906a341492706f3faba26f840eeb3bc0846404b2e9"
+        }
+      }
+    }
+  ],
+  "fixture_generator": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\probe-pfas-descent-native-012.py",
+  "fixture_assets": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-height-fixture-011-assets.json",
+  "interpretation": [
+    "Office.js reports native automatic height changes, including changes caused by blank-cell fonts.",
+    "Office.js can report equal fixed heights while an unchanged text value moves when the font of a blank neighbouring cell changes.",
+    "Equal heights alone are insufficient to waive glyph comparison. Blank-row exclusions additionally need bounded overflow, object, background and formatting proofs.",
+    "The three earlier descent-value controls were normalized by Excel before comparison and selected zero regions. They are normalization controls, not pixel-equivalence experiments."
+  ],
+  "references": [
+    "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/72e7aca2-9e8c-4435-a052-6e5b83cdd72c",
+    "https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/f11dfda4-46de-4035-8418-d76b0d3898f1"
+  ],
+  "verification": {
+    "style_identity_tests": {
+      "passed": 14,
+      "ignored_retained_fixture": 1,
+      "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-regression-tests-006.log"
+    },
+    "row_descent_capture_test": {
+      "passed": 1,
+      "descent_values": [
+        "0.25",
+        "0.3",
+        "1.5"
+      ],
+      "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\pfas-descent-capture-tests-007.log"
+    },
+    "native_fixture_attempt_011": "Setup failed before workbook opening because copied runtime lacked archive cleanup helpers. Attempt 012 includes those helpers and completed."
+  }
+}

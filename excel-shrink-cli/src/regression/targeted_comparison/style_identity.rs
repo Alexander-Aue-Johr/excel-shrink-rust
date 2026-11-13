@@ -498,6 +498,40 @@ mod tests {
         Ok(())
     }
 
+    /// knownFonts describes stored typographical descent. It is not a count hint.
+    /// Equal font records alone cannot prove equal text placement or clipping.
+    #[test]
+    fn font_descent_metadata_remains_a_visual_dependency() -> Result<()> {
+        let before = br#"<styleSheet xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac" xmlns:other="urn:unrelated-metadata"><fonts count="1"><font><sz val="11"/></font></fonts><cellXfs count="1"><xf fontId="0"/></cellXfs></styleSheet>"#;
+        let original = StyleIdentity::read(before)?;
+        for value in ["0", "1", "false", "true", "unknown"] {
+            let changed = std::str::from_utf8(before)?.replace(
+                "<fonts count=\"1\">",
+                &format!("<fonts count=\"1\" x14ac:knownFonts=\"{value}\">"),
+            );
+            let after = StyleIdentity::read(changed.as_bytes())?;
+            assert_ne!(original.context, after.context, "knownFonts={value}");
+            assert_ne!(original.conditional_context, after.conditional_context);
+            assert_ne!(original.index_text(b"0")?, after.index_text(b"0")?);
+        }
+        // Neither an unrelated namespace nor an unknown spelling qualifies for removal.
+        for attribute in [
+            "other:knownFonts=\"1\"",
+            "knownFonts=\"1\"",
+            "x14ac:descent=\"1\"",
+        ] {
+            let changed = std::str::from_utf8(before)?.replace(
+                "<fonts count=\"1\">",
+                &format!("<fonts count=\"1\" {attribute}>"),
+            );
+            assert_ne!(
+                original.context,
+                StyleIdentity::read(changed.as_bytes())?.context
+            );
+        }
+        Ok(())
+    }
+
     /// PFAS Universe Supplemental A Data_final_e0b539a99ca4.xlsx, Excel Table AS1.
     /// Diagnose the shared-context fallback without excluding any capture region.
     #[test]

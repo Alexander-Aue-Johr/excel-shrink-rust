@@ -216,6 +216,22 @@ fn removing_untyped_blank_styles_does_not_change_duplicate_rule_inputs() -> Resu
     assert_eq!(decisions[0].layout_rows, 1);
     assert!(candidates.iter().all(|candidate| candidate.cell == "B3:B3"));
 
+    // PFAS acquires descent metadata during Excel's save. The specification also
+    // gives dyDescent a custom-height side effect, even with customHeight=false.
+    // Equal CF inputs cannot suppress the affected row's layout comparison.
+    for descent in ["0.25", "0.3", "1.5"] {
+        let layout = before.replace(
+            "<row r=\"3\">",
+            &format!("<row r=\"3\" customHeight=\"false\" x14ac:dyDescent=\"{descent}\">"),
+        );
+        write_book(&a, &layout, rule, "", "", "")?;
+        let (decisions, candidates) = check(&a, &b)?;
+        assert_eq!(decisions[0].changed_inputs, 0);
+        assert_eq!(decisions[0].layout_rows, 1);
+        assert!(!candidates.is_empty());
+        assert!(candidates.iter().all(|candidate| candidate.cell == "B3:B3"));
+    }
+
     // Explicit types, strings and real deleted values remain uncertain inputs.
     let short_rule = rule.replace("1048576", "10");
     for cell in [
