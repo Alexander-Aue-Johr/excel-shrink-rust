@@ -187,6 +187,19 @@ function render() {
 
 function renderSidebar() {
   const list = $('explorer-list'); list.replaceChildren();
+  const producer = state.book?.reduction?.producer;
+  if (producer) {
+    const provenance = element('details', 'atlas-planning');
+    provenance.append(element('summary', '', 'Reduction measurement producer'));
+    provenance.append(element('p', '', [producer.name, producer.revision].filter(Boolean).join(' · ')));
+    if (state.book.reduction.candidate_sha256) {
+      provenance.append(element('p', '', 'Candidate SHA-256'));
+      const identity = element('code', '', state.book.reduction.candidate_sha256);
+      identity.style.overflowWrap = 'anywhere';
+      provenance.append(identity);
+    }
+    list.append(provenance);
+  }
   const exception = state.book?.cohort_entry?.validation_exception;
   if (state.book?.reduction?.candidate_sha256
       && exception?.candidate_sha256 === state.book.reduction.candidate_sha256) {
