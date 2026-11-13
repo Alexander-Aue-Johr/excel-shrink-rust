@@ -95,7 +95,8 @@ impl ValidationExtensions {
             if tag.local() == b"selection" && tag.depth == 3 {
                 let selection = tag
                     .attr(b"activeCell")?
-                    .and_then(|value| std::str::from_utf8(value).ok())
+                    // MS-OE376 2.1.677 specifies Excel's A1 default.
+                    .map_or(Some("A1"), |value| std::str::from_utf8(value).ok())
                     .and_then(conditional_formatting::application_areas);
                 if self.namespaces.element(tag.name)?.as_deref() != Some(MAIN)
                     || !selection.as_ref().is_some_and(|areas| {
@@ -334,10 +335,19 @@ mod tests {
     }
 
     #[test]
+    fn missing_active_cell_uses_excels_documented_a1_default() -> Result<()> {
+        let xml = SHEET.replace("activeCell=\"D42\"", "");
+        assert!(inspect(&xml)?.qualified_extensions());
+        let active_target = xml.replace("B26:C27", "A1:B2");
+        assert!(!inspect(&active_target)?.qualified_extensions());
+        Ok(())
+    }
+
+    #[test]
     fn inactive_list_validation_rejects_active_or_unknown_features() -> Result<()> {
         for (from, to) in [
             ("activeCell=\"D42\"", "activeCell=\"B26\""),
-            ("activeCell=\"D42\"", ""),
+            ("activeCell=\"D42\"", "activeCell=\"\""),
             ("type=\"list\"", "type=\"custom\""),
             (
                 "allowBlank=\"1\"",

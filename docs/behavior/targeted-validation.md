@@ -1695,3 +1695,11 @@ Zero-length geometry therefore retains a positive capture envelope. Unknown
 markup, effects, arrows, mismatched objects and incomplete native inventories
 retain their fallback. The retained drawing test names this workbook and sheet;
 the actual native retry remains required before claiming successful coverage.
+
+Capture policy v22 applies Excel's documented `A1` default when a recorded
+selection omits `activeCell`. Empty or invalid explicit values remain unsupported;
+a list validation targeting `A1` remains active and keeps its fallback. This
+addresses the missing active-cell metadata in the GH Cookstove workbook's
+`Input Tab`, whose validation targets begin at row 28. The rule follows
+[MS-OE376 section 2.1.677](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oe376/aa7da0da-b17f-4005-bd03-1c6584e699e0).
+Native completion is verified separately.
