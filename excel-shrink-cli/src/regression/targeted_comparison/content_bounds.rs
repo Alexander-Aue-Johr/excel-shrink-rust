@@ -126,6 +126,7 @@ pub(super) struct Coverage {
     background_tail_sampling: bool,
     cf_blank_tail_excluded: bool,
     inactive_list_validation_extensions: bool,
+    inactive_stored_views: bool,
 }
 
 /// Inputs to grid expansion, available even when expansion has not finished.
@@ -142,6 +143,7 @@ pub(super) struct ContentBounds {
     background_tail_sampling: BTreeSet<String>,
     cf_blank_tail_excluded: BTreeSet<String>,
     inactive_list_validation_extensions: BTreeSet<String>,
+    inactive_stored_views: BTreeSet<String>,
 }
 
 impl ContentBounds {
@@ -196,6 +198,9 @@ impl ContentBounds {
             }
             if sheet.inactive_list_validation_extensions {
                 self.inactive_list_validation_extensions.insert(name.clone());
+            }
+            if sheet.inactive_stored_views {
+                self.inactive_stored_views.insert(name.clone());
             }
             for bounds in [sheet.cells.content_bounds(), sheet.visual_bounds]
                 .into_iter()
@@ -267,6 +272,7 @@ impl ContentBounds {
                     cf_blank_tail_excluded: self.cf_blank_tail_excluded.contains(&candidate.sheet),
                     inactive_list_validation_extensions: self.inactive_list_validation_extensions
                         .contains(&candidate.sheet),
+                    inactive_stored_views: self.inactive_stored_views.contains(&candidate.sheet),
                 });
             entry.requested_candidates += 1;
             let region = Rectangle::parse(&padded_range(&candidate.cell)?)?;

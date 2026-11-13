@@ -28,6 +28,7 @@ pub(super) struct Sheet {
     pub background_tail_sampling: bool,
     pub cf_blank_tail_excluded: bool,
     pub inactive_list_validation_extensions: bool,
+    pub inactive_stored_views: bool,
     pub rebuild_blockers: BTreeSet<String>,
     pub cells: Cells,
     pub rows: Arc<BTreeMap<u32, Arc<BTreeMap<String, String>>>>,
@@ -475,10 +476,12 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     let mut merge_order = super::merge_order::MergeOrder::default();
     let mut uniform_background_supported = true;
     let mut validation_extensions = super::validation_extensions::ValidationExtensions::default();
+    let mut stored_views = super::stored_views::StoredViews::default();
     let mut inside_qualified_icon_metadata = false;
     let mut sheet_views = 0;
     let mut sheet_views_supported = true;
     streaming_xml::scan_with_offsets(archive.by_name(part)?, |event| {
+        let stored_view_metadata = stored_views.observe(&event)?;
         if let Event::Tag(tag) = &event {
             if icons_bounded && tag.depth == 1 && tag.name == b"oleObjects"
                 && tag.kind == Kind::Start
@@ -488,7 +491,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         }
         // The qualified icon's choice/fallback subtree has its own closed
         // metadata proof. Unrelated validation extensions retain their checks.
-        if data_depth.is_none() && !inside_qualified_icon_metadata {
+        if data_depth.is_none() && !inside_qualified_icon_metadata && !stored_view_metadata {
             validation_extensions.observe(&event)?;
         }
         if let Event::Tag(tag) = &event {
@@ -508,7 +511,8 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
             if let Some(reason) = super::execution_plan::worksheet_blocker(*tag) {
                 // Known drawing anchors already contribute to bottom/right. Their
                 // presence does not give a uniform background a finite sheet edge.
-                if reason != "worksheet formula"
+                if !stored_view_metadata
+                    && reason != "worksheet formula"
                     && !(reason == "unsupported worksheet extension" && data_depth.is_none())
                     && !(tag.name == b"drawing" && drawings_bounded)
                     && !(icons_bounded && matches!(tag.name, b"legacyDrawing" | b"oleObjects"))
@@ -614,7 +618,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                 }
             } else if data_depth.is_none() && tag.local() != b"dimension" && !worksheet_column {
                 hash_layout_tag(&mut layout, *tag, style_identity)?;
-                if !merge_member {
+                if !merge_member && !stored_view_metadata {
                     hash_layout_tag(&mut canonical_layout, *tag, style_identity)?;
                 }
             }
@@ -760,7 +764,9 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     if let Some(cells) = cells {
         model.cells = cells.finish()?;
     }
-    model.cf_layout = if let Some(merges) = merge_order.finish() {
+    model.cf_layout = if !stored_views.supported() {
+        format!("{:x}", layout.finalize())
+    } else if let Some(merges) = merge_order.finish() {
         canonical_layout.update(merges);
         format!("{:x}", canonical_layout.finalize())
     } else {
@@ -768,7 +774,9 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     };
     model.conditional = Arc::new(xml::catalogue(archive, part, &spans)?);
     uniform_background_supported &= validation_extensions.background_supported();
+    uniform_background_supported &= stored_views.supported();
     model.inactive_list_validation_extensions = validation_extensions.qualified_extensions();
+    model.inactive_stored_views = stored_views.qualified();
     let cf_blank_tail_inactive = model.value_namespace_supported
         && model.cf_columns.is_resolved()
         && uniform_background_supported
@@ -1172,6 +1180,84 @@ mod tests {
         assert_eq!(models[1].rows[&1]["thickTop"], "1");
         assert_eq!(models[2].rows[&1]["thickBot"], "true");
         std::fs::remove_file(path)?;
+        Ok(())
+    }
+
+    #[test]
+    fn stored_views_do_not_replace_active_layout_or_unknown_metadata() -> Result<()> {
+        use std::io::Write;
+
+        let identity = super::super::style_identity::StyleIdentity::read(b"")?;
+        let styles = [
+            Default::default(),
+            excel_shrink_core::models::Xf {
+                has_visible_border: true,
+                ..Default::default()
+            },
+        ];
+        let mut models = Vec::new();
+        for (active, stored, extra) in [
+            ("0", "0", ""),
+            ("0", "1", ""),
+            ("1", "0", ""),
+            ("0", "0", "future=\"1\""),
+        ] {
+            let path = std::env::temp_dir()
+                .join(format!("stored-view-{}.zip", uuid::Uuid::new_v4()));
+            let mut writer = zip::ZipWriter::new(File::create(&path)?);
+            writer.start_file("sheet.xml", zip::write::FileOptions::default())?;
+            write!(
+                writer,
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                    <sheetViews><sheetView workbookViewId="0" showFormulas="{active}"/></sheetViews>
+                    <cols><col min="2" max="2" style="1"/></cols>
+                    <sheetData><row r="2"><c r="A2"><v>7</v></c></row></sheetData>
+                    <customSheetViews>
+                        <customSheetView guid="fixture" showFormulas="{stored}" {extra}>
+                            <selection activeCell="A1"/>
+                        </customSheetView>
+                    </customSheetViews>
+                </worksheet>"#,
+            )?;
+            writer.finish()?;
+            let mut archive = ZipArchive::new(File::open(&path)?)?;
+            models.push(read_sheet::<true>(
+                &mut archive, "sheet.xml", 2, 1, None,
+                &styles, &identity, &BTreeSet::new(), false, false,
+            )?);
+            drop(archive);
+            std::fs::remove_file(path)?;
+        }
+        assert_eq!(models[0].cf_layout, models[1].cf_layout);
+        assert_ne!(models[0].cf_layout, models[2].cf_layout);
+        assert_ne!(models[0].cf_layout, models[3].cf_layout);
+        for model in &models[..3] {
+            assert!(model.inactive_stored_views);
+            assert!(model.background_tail_sampling);
+            assert_eq!(model.visual_bounds.unwrap().address(), "A1:C3");
+            assert!(!model.rebuild_blockers.is_empty());
+        }
+        assert!(!models[3].inactive_stored_views);
+        assert!(!models[3].background_tail_sampling);
+        assert_eq!(models[3].visual_bounds.unwrap().bottom, 1_048_576);
+        Ok(())
+    }
+
+    /// 5463a76b332585f6ede44133100ba48450c6467aceda29f788aa5311e8b50175.xlsx,
+    /// Prior Day. Stored personal-view metadata and inherited borders previously
+    /// produced A1:XFD1048576. Its active filtered range A1:P202 still needs
+    /// independent qualification after recognizing the stored personal view.
+    #[test]
+    #[ignore = "requires STORED_VIEW_BACKGROUND_FIXTURE with retained rebuilt partners"]
+    fn retained_stored_view_keeps_the_active_filter_fallback() -> Result<()> {
+        let root = std::path::PathBuf::from(std::env::var("STORED_VIEW_BACKGROUND_FIXTURE")?);
+        for name in ["OR-rebuilt.xlsx", "SDR-rebuilt.xlsx"] {
+            let snapshot = Snapshot::read(&root.join(name))?;
+            let sheet = &snapshot.sheets["Prior Day"];
+            assert!(sheet.inactive_stored_views);
+            assert!(!sheet.background_tail_sampling);
+            assert_eq!(sheet.visual_bounds.unwrap().bottom, 1_048_576);
+        }
         Ok(())
     }
 

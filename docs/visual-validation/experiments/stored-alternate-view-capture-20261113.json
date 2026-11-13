@@ -1,0 +1,55 @@
+{
+  "policy_under_verification": "targeted-content-grid-v31",
+  "method": "Qualify a restricted customSheetViews subtree as stored alternate-view metadata. Keep active sheetView tags in selection and preserve unknown-subtree fallback.",
+  "scope": "Only the currently rendered sheet view. Applying stored alternate views and shared-workbook synchronization remain outside this qualification.",
+  "proofs": [
+    {
+      "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\custom-view-native-verification-044\\custom-view-native-image-proof.json",
+      "sha256": "e47f7df101e6f229f5de8a53c69854d2ca5066f1b5c7532140dec4eeb0505f91"
+    },
+    {
+      "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\custom-view-native-verification-045\\active-view-negative-image-proof.json",
+      "sha256": "82678071e20475d81679de1e098df3ea693ec27ced0e0dc930ccca356c24b0d4"
+    },
+    {
+      "path": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\custom-view-native-verification-046\\stored-view-extension-image-proof.json",
+      "sha256": "54066823e720b5b41451c6dc33121d9f39af05989cedace8b99f1e93af588ae0"
+    }
+  ],
+  "native_evidence": {
+    "unchanged_stored_views": 8,
+    "changed_active_view": 8,
+    "unchanged_stored_icon_extension": 8,
+    "measurement_unit": "Recorded native diagnostic images, four per partner. Partial fixture runs do not add corpus validation coverage."
+  },
+  "namespace_guards": [
+    "Known icon-extension URI and namespace",
+    "Extension-local namespace lifetime",
+    "Reject nested rebinding",
+    "Reject unknown attributes, children and extension payloads"
+  ],
+  "preserved_evidence": [
+    "Raw XML audit",
+    "Original and candidate inputs",
+    "Rebuild blockers",
+    "Capture coverage flag inactive_stored_views"
+  ],
+  "tests": {
+    "targeted_passed": 210,
+    "ignored_retained_data": 34,
+    "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-targeted-suite-052.log",
+    "focused_with_retained_case_passed": 5,
+    "focused_log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-focused-051.log"
+  },
+  "retained_case": {
+    "file": "5463a76b332585f6ede44133100ba48450c6467aceda29f788aa5311e8b50175.xlsx",
+    "sheet": "Prior Day",
+    "remaining_blocker": "Active filtered range A1:P202",
+    "status": "Stored view qualified. Full background fallback remains until the active filter is independently qualified."
+  },
+  "native_v31_end_to_end": "Pending immutable build and replay",
+  "references": [
+    "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.customsheetview?view=openxml-3.0.1",
+    "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.customworkbookview?view=openxml-2.20.0"
+  ]
+}
