@@ -86,7 +86,7 @@ try {
     $documentDirectory = Join-Path $stage 'document'
     foreach ($path in @($webStage, $hostOutput, $documentDirectory)) { New-Item -ItemType Directory -Path $path -Force | Out-Null }
     Copy-Item -Path (Join-Path $webSource '*') -Destination $webStage -Recurse -Force
-    foreach ($asset in @('manifest.xml', 'taskpane.html', 'commands.html', 'app.js', 'capture-geometry.js', 'capture-overflow.js', 'taskpane.css', 'icon-32.png')) {
+    foreach ($asset in @('manifest.xml', 'taskpane.html', 'commands.html', 'app.js', 'capture-gridlines.js', 'capture-geometry.js', 'capture-overflow.js', 'taskpane.css', 'icon-32.png')) {
         if (-not (Test-Path -LiteralPath (Join-Path $webStage $asset) -PathType Leaf)) {
             throw "Office add-in asset is missing: $asset"
         }

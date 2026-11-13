@@ -1970,3 +1970,36 @@ frame. Both failures remain retained.
 The capture-cache source fingerprint now includes the OLE metadata parsers and
 native object qualification, so changes to these proofs invalidate prior
 cached capture decisions.
+
+### Multiple native windows and capture gridlines
+
+Enron workbook
+`19bbac23e3effc18f0b184750d2cc5fc66d6bfb88fbf43ebd4e1e3e0b3b2dd25.xlsx`
+contains two workbook views. The historical comparison reports 34 differing
+regions, including `Agave!A2:N128`. One partner's capture contains gridlines
+while the other does not. The input worksheet view declarations, column styles
+and fill catalogue agree. An independent Original-to-Original reference also
+renders visible gridlines despite the worksheet-level hide request. Activating
+the worksheet alone leaves those reference images unchanged.
+
+On hosts supporting ExcelApiDesktop 1.1, the capture helper activates the target
+worksheet, enumerates all native windows, clears their gridline flags and reads
+those flags back before rendering. Missing windows or a rejected update fail
+the capture. The shared helper is used by targeted and ordinary capture paths.
+Older hosts retain the previous worksheet-level normalization and explicitly
+return that narrower scope. Window-level guarantees do not extend to that path.
+The distinction follows Microsoft's worksheet and native-window display APIs.
+[Microsoft Window API](https://learn.microsoft.com/en-us/javascript/api/excel/excel.window)
+
+The assembled source asset bundle passes a fresh native Original-to-SheetShrink
+comparison with the same input identity receipt as the historical run. It
+records 34 captures per partner and zero differing regions. The images visibly
+omit gridlines. The measured guard lifetime is 34.017 seconds. The proof is
+`stage80to90-agave-gridline-normalization-proof.json`. Eighteen focused JavaScript
+tests cover the helper, missing/rejected window updates, older-host behavior
+and the existing targeted operations. Runtime asset hashes participate in the
+capture reuse signature, so these updated assets have a distinct recipe.
+
+Historical findings remain retained. A corrected capture supersedes only its
+exact input pair. It does not assign a researcher-review decision or clear
+unrelated findings in similar workbooks.

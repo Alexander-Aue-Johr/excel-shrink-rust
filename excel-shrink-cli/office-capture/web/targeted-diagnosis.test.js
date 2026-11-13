@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
+require('./capture-gridlines.js');
 require('./targeted-diagnosis.js');
 
 test('reference object inventory reads pictures and charts together without rendering', async () => {

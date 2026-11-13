@@ -1,4 +1,4 @@
-/* global Office, Excel, CaptureGeometry, CaptureOverflow */
+/* global Office, Excel, CaptureGeometry, CaptureOverflow, CaptureGridlines */
 (function () {
   'use strict';
   if (window.__captureStartup) {
@@ -151,7 +151,7 @@
   async function hideGridlines(sheet) {
     await office(async context => {
       const worksheet = context.workbook.worksheets.getItem(sheet.name);
-      worksheet.showGridlines = false;
+      await CaptureGridlines.hide(context, worksheet);
       await context.sync();
       worksheet.load('showGridlines');
       await context.sync();

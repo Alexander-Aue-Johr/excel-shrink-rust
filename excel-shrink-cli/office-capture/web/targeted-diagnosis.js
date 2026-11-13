@@ -27,7 +27,7 @@
       throw new Error('Capture batch requires 1..64 ranges');
     }
     const worksheet = context.workbook.worksheets.getItem(command.sheet);
-    worksheet.showGridlines = false;
+    const gridlines = await CaptureGridlines.hide(context, worksheet);
     const loaded = requests.map(request => {
       const range = worksheet.getRange(request.range);
       range.load('top,left,width,height');
@@ -58,7 +58,7 @@
     const result = captures.map((item, index) => item.empty
       ? {range: item.request.range, non_rendering: true, reason: 'zero-area-range', geometry: item.geometry}
       : {range: item.request.range, image_base64: images[index].value, geometry: item.geometry});
-    return {images: result, timings_ms: {
+    return {images: result, gridlines, timings_ms: {
       geometry_ms: geometryMs, render_ms: performance.now() - renderStarted,
     }};
   }
@@ -179,7 +179,7 @@
       if (command.kind === 'capture' || command.kind === 'capture_many') {
         const result = await captureRanges(context, command);
         return command.kind === 'capture'
-          ? {...result.images[0], timings_ms: result.timings_ms}
+          ? {...result.images[0], gridlines: result.gridlines, timings_ms: result.timings_ms}
           : result;
       }
       const range = context.workbook.worksheets.getItem(command.sheet).getRange(command.range);
