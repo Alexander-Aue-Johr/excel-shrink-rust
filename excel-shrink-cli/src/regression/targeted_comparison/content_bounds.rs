@@ -235,6 +235,23 @@ impl ContentBounds {
         self.bounds.get(sheet).map_or(0, |bounds| bounds.bottom)
     }
 
+    fn coverage(&self, sheet: &str, bounds: Option<Rectangle>) -> Coverage {
+        Coverage {
+            sheet: sheet.into(),
+            reason: "outside-content-envelope",
+            content_envelope_with_one_cell_margin: bounds,
+            requested_candidates: 0,
+            skipped_outside_content: 0,
+            clipped_to_content: 0,
+            selected_capture_regions: 0,
+            selected_grid_tiles: 0,
+            background_tail_sampling: self.background_tail_sampling.contains(sheet),
+            cf_blank_tail_excluded: self.cf_blank_tail_excluded.contains(sheet),
+            inactive_list_validation_extensions: self.inactive_list_validation_extensions.contains(sheet),
+            inactive_stored_views: self.inactive_stored_views.contains(sheet),
+        }
+    }
+
     /// Recompute after late discoveries; retained workbooks backfill newly eligible evidence.
     pub fn select(
         &self,
@@ -257,23 +274,7 @@ impl ContentBounds {
                 .map(Rectangle::capture_bounds);
             let entry = coverage
                 .entry(candidate.sheet.clone())
-                .or_insert_with(|| Coverage {
-                    sheet: candidate.sheet.clone(),
-                    reason: "outside-content-envelope",
-                    content_envelope_with_one_cell_margin: bounds,
-                    requested_candidates: 0,
-                    skipped_outside_content: 0,
-                    clipped_to_content: 0,
-                    selected_capture_regions: 0,
-                    selected_grid_tiles: 0,
-                    background_tail_sampling: self
-                        .background_tail_sampling
-                        .contains(&candidate.sheet),
-                    cf_blank_tail_excluded: self.cf_blank_tail_excluded.contains(&candidate.sheet),
-                    inactive_list_validation_extensions: self.inactive_list_validation_extensions
-                        .contains(&candidate.sheet),
-                    inactive_stored_views: self.inactive_stored_views.contains(&candidate.sheet),
-                });
+                .or_insert_with(|| self.coverage(&candidate.sheet, bounds));
             entry.requested_candidates += 1;
             let region = Rectangle::parse(&padded_range(&candidate.cell)?)?;
             let Some(clipped) = bounds.and_then(|bounds| region.intersection(bounds)) else {
@@ -311,6 +312,14 @@ impl ContentBounds {
                     entry.selected_grid_tiles += 1;
                 }
             }
+        }
+        for sheet in &self.inactive_stored_views {
+            coverage.entry(sheet.clone()).or_insert_with(|| {
+                let bounds = self.bounds.get(sheet).copied().map(Rectangle::capture_bounds);
+                let mut entry = self.coverage(sheet, bounds);
+                entry.reason = "stored-alternate-view-metadata";
+                entry
+            });
         }
         Ok((selected, coverage.into_values().collect()))
     }
@@ -358,6 +367,19 @@ mod tests {
         assert_eq!(coverage[0].requested_candidates, 3);
         assert_eq!(coverage[0].selected_grid_tiles, 8_388_608);
         assert_eq!(super::super::capture_layout::coalesce(&selected)?, selected);
+        Ok(())
+    }
+
+    #[test]
+    fn stored_view_decisions_remain_reported_without_capture_candidates() -> Result<()> {
+        let mut content = bounds("A1:C3")?;
+        content.inactive_stored_views.insert("Data".into());
+        let (selected, coverage) = content.select(&BTreeSet::new())?;
+        assert!(selected.is_empty());
+        assert_eq!(coverage.len(), 1);
+        assert!(coverage[0].inactive_stored_views);
+        assert_eq!(coverage[0].reason, "stored-alternate-view-metadata");
+        assert_eq!(coverage[0].selected_capture_regions, 0);
         Ok(())
     }
 

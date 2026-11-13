@@ -29,6 +29,7 @@ pub(super) struct Sheet {
     pub cf_blank_tail_excluded: bool,
     pub inactive_list_validation_extensions: bool,
     pub inactive_stored_views: bool,
+    pub stored_view_metadata: Vec<u8>,
     pub rebuild_blockers: BTreeSet<String>,
     pub cells: Cells,
     pub rows: Arc<BTreeMap<u32, Arc<BTreeMap<String, String>>>>,
@@ -299,6 +300,14 @@ impl Snapshot {
                 "defaults",
                 Some(&left.defaults),
                 Some(&right.defaults),
+            );
+            self.push_change(
+                after,
+                &mut changes,
+                name,
+                "stored-view-metadata",
+                Some(&left.stored_view_metadata),
+                Some(&right.stored_view_metadata),
             );
         }
         Ok(changes)
@@ -777,6 +786,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     uniform_background_supported &= stored_views.supported();
     model.inactive_list_validation_extensions = validation_extensions.qualified_extensions();
     model.inactive_stored_views = stored_views.qualified();
+    model.stored_view_metadata = stored_views.metadata_digest();
     let cf_blank_tail_inactive = model.value_namespace_supported
         && model.cf_columns.is_resolved()
         && uniform_background_supported
@@ -1231,6 +1241,19 @@ mod tests {
         assert_eq!(models[0].cf_layout, models[1].cf_layout);
         assert_ne!(models[0].cf_layout, models[2].cf_layout);
         assert_ne!(models[0].cf_layout, models[3].cf_layout);
+        assert_ne!(models[0].stored_view_metadata, models[1].stored_view_metadata);
+        let snapshot = |model: &Sheet| Snapshot {
+            sheets: BTreeMap::from([("Data".into(), model.clone())]),
+            context: "same".into(),
+            layout_context: "same".into(),
+            cf_context: "same".into(),
+            sheet_names: None,
+            defined_names: None,
+        };
+        let changes = snapshot(&models[0]).changes(&snapshot(&models[1]))?;
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].location, "stored-view-metadata");
+        assert!(cell_candidates(&changes).is_empty());
         for model in &models[..3] {
             assert!(model.inactive_stored_views);
             assert!(model.background_tail_sampling);

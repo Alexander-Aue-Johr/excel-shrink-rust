@@ -4,6 +4,7 @@ use crate::regression::{
     xml_views::{Attributes, Kind, Tag},
 };
 use anyhow::Result;
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 const ICON_NAMESPACE: &[u8] =
@@ -13,6 +14,7 @@ const ICON_EXTENSION: &[u8] = b"{a3c15fd4-4149-4032-8f15-062bd4999b60}";
 pub(super) struct StoredViews {
     namespaces: BTreeMap<Vec<u8>, Vec<u8>>,
     scoped_icon_prefix: Option<Vec<u8>>,
+    metadata: Sha256,
     inside: bool,
     present: bool,
     supported: bool,
@@ -92,6 +94,31 @@ mod tests {
         }
         Ok(())
     }
+
+    #[test]
+    fn metadata_digest_retains_stored_attributes_and_namespace_context() -> Result<()> {
+        let mut digests = Vec::new();
+        for (namespace, formulas) in [("urn:a", "0"), ("urn:b", "0"), ("urn:a", "1")] {
+            let xml = format!(
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                              xmlns:unused="{namespace}">
+                    <customSheetViews>
+                        <customSheetView guid="fixture" showFormulas="{formulas}"/>
+                    </customSheetViews>
+                </worksheet>"#,
+            );
+            let mut views = StoredViews::default();
+            let mut reader = Reader::<32>::new(xml.as_bytes())?;
+            while let Some(tag) = reader.next()? {
+                views.observe(&Event::Tag(tag))?;
+            }
+            assert!(views.qualified());
+            digests.push(views.metadata_digest());
+        }
+        assert_ne!(digests[0], digests[1]);
+        assert_ne!(digests[0], digests[2]);
+        Ok(())
+    }
 }
 
 impl Default for StoredViews {
@@ -99,6 +126,7 @@ impl Default for StoredViews {
         Self {
             namespaces: BTreeMap::new(),
             scoped_icon_prefix: None,
+            metadata: Sha256::new(),
             inside: false,
             present: false,
             supported: true,
@@ -107,9 +135,50 @@ impl Default for StoredViews {
 }
 
 impl StoredViews {
+    pub fn metadata_digest(&self) -> Vec<u8> {
+        if self.present {
+            let mut metadata = self.metadata.clone();
+            for (prefix, namespace) in &self.namespaces {
+                metadata.update((prefix.len() as u64).to_le_bytes());
+                metadata.update(prefix);
+                metadata.update((namespace.len() as u64).to_le_bytes());
+                metadata.update(namespace);
+            }
+            metadata.finalize().to_vec()
+        } else {
+            Vec::new()
+        }
+    }
+
+    pub fn observe(&mut self, event: &Event<'_>) -> Result<bool> {
+        let inside = self.observe_scope(event)?;
+        if inside {
+            match event {
+                Event::Tag(tag) => {
+                    self.metadata.update([0, tag.kind as u8]);
+                    self.metadata.update((tag.name.len() as u64).to_le_bytes());
+                    self.metadata.update(tag.name);
+                    self.metadata.update((tag.attrs.len() as u64).to_le_bytes());
+                    self.metadata.update(tag.attrs);
+                }
+                Event::Text(bytes) => {
+                    self.metadata.update([1]);
+                    self.metadata.update((bytes.len() as u64).to_le_bytes());
+                    self.metadata.update(bytes);
+                }
+                Event::Cdata(bytes) => {
+                    self.metadata.update([2]);
+                    self.metadata.update((bytes.len() as u64).to_le_bytes());
+                    self.metadata.update(bytes);
+                }
+            }
+        }
+        Ok(inside)
+    }
+
     /// Return membership even for the closing tag. Unknown contents are retained
     /// through the caller's raw layout digest and conservative background bounds.
-    pub fn observe(&mut self, event: &Event<'_>) -> Result<bool> {
+    fn observe_scope(&mut self, event: &Event<'_>) -> Result<bool> {
         let Event::Tag(tag) = event else {
             if self.inside {
                 let bytes = match event {

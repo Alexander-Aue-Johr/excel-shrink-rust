@@ -29,15 +29,15 @@
     "Reject unknown attributes, children and extension payloads"
   ],
   "preserved_evidence": [
-    "Raw XML audit",
-    "Original and candidate inputs",
+    "Original raw inputs",
+    "Stored-view XML token and namespace-context digests",
     "Rebuild blockers",
     "Capture coverage flag inactive_stored_views"
   ],
   "tests": {
-    "targeted_passed": 210,
+    "targeted_passed": 212,
     "ignored_retained_data": 34,
-    "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-targeted-suite-052.log",
+    "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-audit-targeted-suite-057.log",
     "focused_with_retained_case_passed": 5,
     "focused_log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-focused-051.log"
   },
@@ -47,7 +47,36 @@
     "remaining_blocker": "Active filtered range A1:P202",
     "status": "Stored view qualified. Full background fallback remains until the active filter is independently qualified."
   },
-  "native_v31_end_to_end": "Pending immutable build and replay",
+  "native_v31_end_to_end": {
+    "runtime_sha256": "59f5e886f98bc66bdb15270e8cbf8510534582707ad3e4a57a840abbd55a76fa",
+    "source_revision": "51e75c28cabae5131458bf9298971ab42bf5967a",
+    "runs": [
+      {
+        "label": "stored-only",
+        "report": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-v31-stored-only-verification-053\\comparison\\report.json",
+        "sha256": "165095fb89e1e18a4d422d0bf7550dab786ab8603503c9dfe255266e40a9cf28",
+        "candidate_regions": 0,
+        "capture_counts": {
+          "OR:charts": 0,
+          "SDR:charts": 0
+        }
+      },
+      {
+        "label": "active-negative",
+        "report": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stored-view-v31-active-negative-verification-054\\comparison\\report.json",
+        "sha256": "88891629ab7a37577aa9b7bf877724fb68a23f250bad59cf99c940b3610fb170",
+        "candidate_regions": 9,
+        "capture_counts": {
+          "OR": 9,
+          "OR:charts": 0,
+          "SDR": 9,
+          "SDR:charts": 0
+        }
+      }
+    ],
+    "capture_selection_verified": true,
+    "audit_follow_up": "The first native replay exposed absent individual stored-view changes in the existing transition audit. A separate stored-view-metadata token digest and zero-candidate coverage entry have been added. Native replay of that reporting correction is pending."
+  },
   "references": [
     "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.customsheetview?view=openxml-3.0.1",
     "https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.customworkbookview?view=openxml-2.20.0"
