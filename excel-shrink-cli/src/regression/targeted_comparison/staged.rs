@@ -328,6 +328,11 @@ impl Workflow<'_, '_> {
                 qualified.insert(sheet.sheet);
             }
         }
+        // Preserve each rejection reason even if later capture planning fails.
+        crate::regression::artifact_cache::atomic_write(
+            &self.comparison.args.output.join("native-drawing-bounds.json"),
+            &serde_json::to_vec_pretty(&self.comparison.report.native_drawing_bounds)?,
+        )?;
         if qualified.is_empty() {
             return Ok(xml);
         }

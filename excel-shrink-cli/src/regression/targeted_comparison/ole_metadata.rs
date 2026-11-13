@@ -352,6 +352,28 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    #[test]
+    #[ignore = "Requires XML_DIAG_LEFT and XML_DIAG_OUTPUT for retained drawing qualification"]
+    fn inspect_retained_workbook_line_qualifications() -> Result<()> {
+        let input = std::path::PathBuf::from(std::env::var("XML_DIAG_LEFT")?);
+        let output = std::env::var("XML_DIAG_OUTPUT")?;
+        let plan = crate::regression::office_plan::build_workbook_visual_plan(&input)?;
+        let mut observations = Vec::new();
+        for sheet in plan.sheets.into_iter().filter(|sheet| sheet.drawing_fallback_required) {
+            let observation = match line_frames(&input, &sheet.sheet) {
+                Ok(frames) => serde_json::json!({"sheet": sheet.sheet, "frames": frames}),
+                Err(error) => serde_json::json!({"sheet": sheet.sheet, "error": format!("{error:#}")}),
+            };
+            observations.push(observation);
+        }
+        let report = serde_json::json!({
+            "workbook_sha256": crate::regression::artifact_cache::hash_file(&input)?,
+            "observations": observations,
+        });
+        std::fs::write(output, serde_json::to_vec_pretty(&report)?)?;
+        Ok(())
+    }
+
     /// abwasser-oeffentlich-2190212199005.xlsx, Inhalt, drawing2.xml.
     #[test]
     #[ignore = "Requires XML_DIAG_LEFT and XML_DIAG_OUTPUT for the retained Abwasser workbook"]
