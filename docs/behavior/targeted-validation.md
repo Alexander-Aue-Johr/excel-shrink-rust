@@ -1808,3 +1808,29 @@ for the empty-extent or line-continuation category. The existing origin check
 retains their conservative difference verdict. The diagnostic records the
 exact scanline hashes and keeps both raw captures with `Visual review required`.
 It grants no researcher-review status and changes no native verdict.
+
+### Source name conflicts in the 80–90 percent cohort
+
+Six initial Destatis failures stop while opening the Original lane with an
+Excel `Name Conflict` dialog. The source workbooks contain aliases of built-in
+defined names in the same sheet scope, including both `Print_Area` and
+`_xlnm.Print_Area`. A literal name-and-scope duplicate check reports zero groups
+because those spellings differ. A separate alias diagnostic records these
+groups in the unmodified sources.
+
+| Original workbook | Built-in alias groups |
+| --- | --- |
+| `rechtsformen-erwerbscharakter-2030215209005.xlsx` | 3 |
+| `statistischer-bericht-verdienste-5623601233245.xlsx` | 8 |
+| `statistischer-bericht-verdienste-5623601233235.xlsx` | 8 |
+| `bevoelkerungsbewegung-2010110157005.xlsx` | 49 |
+| `indizes-verdienste-lange-reihe-xlsx-2160220.xlsx` | 50 |
+| `aquakulturbetriebe-2030460217005.xlsx` | 3 |
+
+The observations preserve the native dialog classification, Original lane,
+comparison identity digest and complete stderr. Original and SheetShrink
+whole-file hashes were checked against the frozen stage inventory. The
+diagnostic artifact is
+`stage80to90-initial-failure-input-provenance-001.json`.
+These comparisons remain opening exceptions with their original evidence.
+Any future repaired-input experiment needs its own input identities and scope.
