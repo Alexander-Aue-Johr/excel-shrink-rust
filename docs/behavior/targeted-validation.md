@@ -1921,3 +1921,23 @@ their existing validation. The retained-workbook test demonstrates full-height
 fallback without icon qualification, including when only line qualification is
 supplied. With icon qualification, the same background has finite bounds.
 Synthetic unknown-table markup still forces conservative coverage.
+
+The corrected native v23 comparison completes in **13.644 seconds**, with
+**four selected regions per rebuilt partner**, eight successful captures and
+zero differing regions. `Erläuterung` contributes one region. The icon is
+qualified independently in O, SD, OR and SDR, and its capture envelope extends
+through row 17. The Original file hash, candidate ZIP-member map and native
+identity receipt are verified in
+`stage80to90-elterngeld-v23-native-proof.json`.
+
+The original v22 run was interrupted after **3,701.541 seconds** and **13,476
+captures**, with **104,836 planned regions** across the workbook. Extrapolating
+its observed mean rate to two partners gives approximately **16 hours** for
+completion. That is an estimate from partial execution, including startup
+overhead and the host load during that run. The measured v23 duration and
+interrupted v22 measurements are retained separately in
+`stage80to90-elterngeld-bounded-capture-timing-comparison.json`.
+
+Fifteen completed observations from the interrupted batch were exported as an
+explicit selection. The four remaining inputs were assigned to a fresh guarded
+v23 run. The interrupted journal and partial capture evidence remain available.
