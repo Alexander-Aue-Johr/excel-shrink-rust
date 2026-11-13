@@ -20,6 +20,16 @@
   },
   "native_baseline": "Two diagnostic runs using v31 were intentionally stopped after independent probe images. Stable criteria had equal probes. Changed criteria differed inside the filter. Relative far-image equality alone does not prove absolute downstream geometry.",
   "native_baseline_proof": "J:/deltasieve-work/post-icde2027/paper-aligned/active-filter-native-controls-proof-064.json",
-  "native_v32_verification": "Pending full native replay of the same fixture inputs and retained case.",
+  "native_v32_verification": {
+    "proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\active-filter-v32-native-proof-071.json",
+    "sha256": "c0eee963fdd94c8d36bfec4e5c33b731f567a9f727b06184b3977a6c9ebf346d",
+    "completed_fixtures": 2,
+    "capture_regions_per_partner_per_fixture": 1,
+    "range": "A1:D1001",
+    "duration_seconds_per_fixture": 12.02,
+    "positive_control": "Independent A20 edit was visually detected with stable criteria.",
+    "negative_control": "Changed filter criteria retained capture and detected hidden-row heights changing between zero and positive values.",
+    "retained_corpus_replay": "Pending. Parser qualification is verified; corpus completion is not claimed."
+  },
   "limitation": "Finite selected-region coverage. Independent full-width row borders can still widen the envelope."
 }
