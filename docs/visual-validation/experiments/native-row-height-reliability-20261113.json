@@ -136,5 +136,25 @@
     "passed": 205,
     "ignored_retained_data": 33,
     "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\native-height-targeted-suite-025.log"
+  },
+  "font_change_negative_control": {
+    "report": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\native-height-negative-v29-verification-028\\comparison\\report.json",
+    "report_sha256": "e64a2bef3b09169c5b70bae881980b892b64353a7e9235b32c4c81a9095334a8",
+    "capture_policy": "targeted-content-grid-v29",
+    "candidate_regions": 4,
+    "capture_counts": {
+      "OR": 4,
+      "OR:charts": 0,
+      "SDR": 4,
+      "SDR:charts": 0
+    },
+    "visually_different_regions": 4,
+    "cases": [
+      "Auto blank",
+      "Auto text",
+      "Fixed blank",
+      "Fixed text"
+    ],
+    "scope": "Independent blank-cell and text-cell font mutations remain captured for automatic and fixed row heights. Equal native height alone does not waive a changed font."
   }
 }
