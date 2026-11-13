@@ -242,6 +242,7 @@ pub(super) fn new_report() -> Report {
             "Opening/saving and the in-place SD rebuild are retained as separate XML controls. Exact content/context matches identify overlaps conservatively; absence of a match does not establish exclusive causality.".into(),
             "Worksheet cells are streamed into temporary fixed-size fingerprints without worksheet-byte or cell-count limits. Exterior empty-cell changes are counted before candidate allocation. Layout metadata and retained change evidence still require memory.".into(),
             "When content coverage marks background_tail_sampling, supported borderless solid-fill bands with known sheet-wide gridline settings are represented through their finite transitions and tail samples. Pixels beyond that envelope are not captured; this is not exhaustive whole-grid pixel coverage.".into(),
+            "Bounded background sampling may include recognized list-validation extensions with direct in-workbook A1 sources and application areas outside every recorded active cell. Capture preserves those selections. Validation metadata remains in XML layout comparisons and full rebuilds.".into(),
         ],
     }
 }

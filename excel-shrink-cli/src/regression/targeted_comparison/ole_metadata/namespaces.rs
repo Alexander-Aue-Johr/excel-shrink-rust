@@ -30,7 +30,7 @@ impl Observation {
 }
 
 #[derive(Default)]
-pub(super) struct Namespaces {
+pub(in crate::regression::targeted_comparison) struct Namespaces {
     bindings: BTreeMap<String, String>,
     scopes: Vec<(usize, Vec<(String, Option<String>)>)>,
 }

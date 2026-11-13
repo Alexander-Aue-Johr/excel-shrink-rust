@@ -19,7 +19,7 @@ use zip::ZipArchive;
 mod correspondence;
 mod drawing_lines;
 pub(super) use drawing_lines::Frame as LineFrame;
-mod namespaces;
+pub(super) mod namespaces;
 mod representations;
 mod vml_geometry;
 mod vml_picture;

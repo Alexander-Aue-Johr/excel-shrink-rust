@@ -1629,3 +1629,32 @@ and, in the first case, calcChain. The other three controls had equal chart
 images. These observations establish native path variability without the
 cleaner for these controls. They do not classify every prior small discrepancy
 or authorize a pixel tolerance. Original transformation findings remain visible.
+
+## Inactive list validations and bounded backgrounds
+
+Capture policy v20 recognizes one worksheet extension containing list data
+validations with direct, in-workbook A1 sources. It checks the extension URI,
+element namespaces, attributes, rule count, finite application areas and every
+recorded active cell. List targets must exclude all those active cells. Input
+prompt text, functions, external references and unknown markup retain conservative
+background bounds. The range-image capture path preserves worksheet selections.
+Metadata bounds admit up to 64 rules, 32 application ranges per rule and 8 KiB
+per text field. An incorrect declared count stops qualification immediately.
+
+The qualifier consumes worksheet metadata in the existing token stream. Cell
+payloads bypass it. Validation metadata remains part of layout hashing and
+rebuild blockers. Coverage records `inactive_list_validation_extensions` alongside
+`background_tail_sampling`; the Atlas displays both qualifications.
+
+The motivating file is
+`EPA Phase II Cookstove LCA Results - KE_c905b4d033a1.xlsx`, worksheet `Input Tab`.
+Its four list validations target finite cells while the recorded selection is
+`D42`. The previous comparison stopped with an unresolved `A1:XFD1048576` plan.
+The retained rebuilt states produce visual bounds `A1:XFD122` for Original and
+`A1:XFD115` for SheetShrink under v20. Row-border coverage retains the complete
+column span. Native geometry subsequently accounts for hidden columns.
+
+Separate bounded snapshot diagnostics took about 3.51 seconds per state,
+including test-process startup. Full-grid capture timing was never measured
+because the prior planner refused that scope. The complete native workbook
+comparison remains a separate verification step.

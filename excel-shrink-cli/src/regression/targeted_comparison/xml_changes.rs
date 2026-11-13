@@ -27,6 +27,7 @@ pub(super) struct Sheet {
     pub visual_bounds: Option<super::content_bounds::Rectangle>,
     pub background_tail_sampling: bool,
     pub cf_blank_tail_excluded: bool,
+    pub inactive_list_validation_extensions: bool,
     pub rebuild_blockers: BTreeSet<String>,
     pub cells: Cells,
     pub rows: Arc<BTreeMap<u32, BTreeMap<String, String>>>,
@@ -461,9 +462,13 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     let mut canonical_layout = Sha256::new();
     let mut merge_order = super::merge_order::MergeOrder::default();
     let mut uniform_background_supported = true;
+    let mut validation_extensions = super::validation_extensions::ValidationExtensions::default();
     let mut sheet_views = 0;
     let mut sheet_views_supported = true;
     streaming_xml::scan_with_offsets(archive.by_name(part)?, |event| {
+        if data_depth.is_none() {
+            validation_extensions.observe(&event)?;
+        }
         if let Event::Tag(tag) = &event {
             let filter_bounds = if standard_namespace {
                 bounded_empty_auto_filter(*tag)?
@@ -477,6 +482,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                 // Known drawing anchors already contribute to bottom/right. Their
                 // presence does not give a uniform background a finite sheet edge.
                 if reason != "worksheet formula"
+                    && !(reason == "unsupported worksheet extension" && data_depth.is_none())
                     && !(tag.name == b"drawing" && drawings_bounded)
                     && !(tag.name == b"conditionalFormatting" && tag.depth == 1)
                     && filter_bounds.is_none()
@@ -726,6 +732,8 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         format!("{:x}", layout.finalize())
     };
     model.conditional = Arc::new(xml::catalogue(archive, part, &spans)?);
+    uniform_background_supported &= validation_extensions.background_supported();
+    model.inactive_list_validation_extensions = validation_extensions.qualified_extensions();
     let cf_blank_tail_inactive = model.value_namespace_supported
         && model.cf_columns.is_resolved()
         && uniform_background_supported
@@ -1155,6 +1163,55 @@ mod tests {
             )?;
             assert_eq!(model.visual_bounds.unwrap().bottom, expected_bottom);
             assert!(!model.rebuild_blockers.is_empty());
+            drop(archive);
+            std::fs::remove_file(path)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn inactive_list_validation_extension_keeps_background_tail_bounded() -> Result<()> {
+        use std::io::Write;
+        // Cookstove KE / Input Tab has four list validations and a full-grid
+        // white column style. Its selected D42 cell is outside every list.
+        let styles_xml = br#"<styleSheet><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill></fills><cellXfs><xf fontId="0" fillId="0" borderId="0"/><xf fontId="0" fillId="1" borderId="0" applyFill="1"/></cellXfs></styleSheet>"#;
+        let styles = excel_shrink_core::styles::parse_xfs(styles_xml)?;
+        let identity = super::super::style_identity::StyleIdentity::read(styles_xml)?;
+        let fills = super::super::style_identity::solid_fill_ids(styles_xml)?;
+        let xml = br#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+          xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"
+          xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">
+          <sheetViews><sheetView workbookViewId="0"><selection activeCell="D42" sqref="D42"/></sheetView></sheetViews>
+          <cols><col min="1" max="16384" style="1"/></cols>
+          <sheetData><row r="60"><c r="B60"><v>1</v></c></row></sheetData>
+          <extLst><ext uri="{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}">
+            <x14:dataValidations count="1"><x14:dataValidation type="list" allowBlank="1"
+              showInputMessage="1" showErrorMessage="1">
+              <x14:formula1><xm:f>Lookups!$B$29:$B$30</xm:f></x14:formula1>
+              <xm:sqref>B26:C27</xm:sqref>
+            </x14:dataValidation></x14:dataValidations>
+          </ext></extLst></worksheet>"#;
+        let xml = std::str::from_utf8(xml)?;
+        for (body, sampled) in [
+            (xml.to_owned(), true),
+            (xml.replace("</c>", "<extLst><ext uri=\"future\"/></extLst></c>"), false),
+            (xml.replace("activeCell=\"D42\"", "activeCell=\"B26\""), false),
+        ] {
+            let path = std::env::temp_dir().join(format!("validation-background-{}.zip", uuid::Uuid::new_v4()));
+            let mut writer = zip::ZipWriter::new(File::create(&path)?);
+            writer.start_file("sheet.xml", zip::write::FileOptions::default())?;
+            writer.write_all(body.as_bytes())?;
+            writer.finish()?;
+            let mut archive = ZipArchive::new(File::open(&path)?)?;
+            let model = read_sheet::<true>(
+                &mut archive, "sheet.xml", 80, 20, None, &styles, &identity, &fills, false,
+            )?;
+            assert_eq!(model.background_tail_sampling, sampled);
+            if sampled {
+                assert!(model.visual_bounds.unwrap().bottom < 1_048_576);
+                assert!(model.visual_bounds.unwrap().right < 16_384);
+            }
+            assert!(model.rebuild_blockers.contains("unsupported worksheet extension"));
             drop(archive);
             std::fs::remove_file(path)?;
         }
