@@ -258,8 +258,10 @@ mod tests {
     #[test]
     fn paired_empty_number_formats_preserve_identity() -> Result<()> {
         let xml = br#"<styleSheet><numFmts><numFmt numFmtId="82" formatCode="General"/></numFmts><cellXfs><xf numFmtId="82"/></cellXfs></styleSheet>"#;
-        let paired = String::from_utf8(xml.to_vec())?
-            .replace("formatCode=\"General\"/>", "formatCode=\"General\"> \n</numFmt>");
+        let paired = String::from_utf8(xml.to_vec())?.replace(
+            "formatCode=\"General\"/>",
+            "formatCode=\"General\"> \n</numFmt>",
+        );
         let left = StyleIdentity::read(xml)?;
         let right = StyleIdentity::read(paired.as_bytes())?;
         assert_eq!(left.index_text(b"0")?, right.index_text(b"0")?);
@@ -452,6 +454,53 @@ mod tests {
         let right = StyleIdentity::read(br#"<styleSheet><cellXfs count="3"><xf fontId="0"/><xf fontId="1"/><xf fontId="1"/></cellXfs></styleSheet>"#)?;
         assert_eq!(left.context, right.context);
         assert_eq!(left.index_text(b"2")?, right.index_text(b"1")?);
+        Ok(())
+    }
+
+    /// PFAS Universe Supplemental A Data_final_e0b539a99ca4.xlsx, Excel Table AS1.
+    /// Diagnose the shared-context fallback without excluding any capture region.
+    #[test]
+    #[ignore = "Requires XML_DIAG_LEFT and XML_DIAG_RIGHT retained PFAS rebuilds"]
+    fn retained_pfas_font_hint_changes_shared_context() -> Result<()> {
+        fn styles(variable: &str) -> Result<Vec<u8>> {
+            let path = std::env::var(variable)?;
+            let mut archive = zip::ZipArchive::new(std::fs::File::open(path)?)?;
+            let mut entry = archive.by_name("xl/styles.xml")?;
+            anyhow::ensure!(
+                entry.size() <= 16 * 1024 * 1024,
+                "Oversized diagnostic styles"
+            );
+            let mut bytes = Vec::new();
+            std::io::Read::read_to_end(&mut entry, &mut bytes)?;
+            Ok(bytes)
+        }
+        fn without_hint(bytes: &[u8]) -> Result<Vec<u8>> {
+            let xml = std::str::from_utf8(bytes)?;
+            Ok(xml
+                .replace(" x14ac:knownFonts=\"1\"", "")
+                .replace(" x14ac:knownFonts=\"0\"", "")
+                .into_bytes())
+        }
+        let left = styles("XML_DIAG_LEFT")?;
+        let right = styles("XML_DIAG_RIGHT")?;
+        let before = StyleIdentity::read(&left)?;
+        let after = StyleIdentity::read(&right)?;
+        let normalized_before = StyleIdentity::read(&without_hint(&left)?)?;
+        let normalized_after = StyleIdentity::read(&without_hint(&right)?)?;
+        let diagnostic = serde_json::json!({
+            "original_shared_context_equal": before.conditional_context == after.conditional_context,
+            "without_font_hint_shared_context_equal": normalized_before.conditional_context == normalized_after.conditional_context,
+            "without_font_hint_complete_format_context_equal": normalized_before.context == normalized_after.context,
+            "scope": "Diagnostic only; no input workbook changes or capture exclusions",
+        });
+        if let Ok(output) = std::env::var("STYLE_CONTEXT_DIAG_OUTPUT") {
+            std::fs::write(output, serde_json::to_vec_pretty(&diagnostic)?)?;
+        }
+        assert_ne!(before.conditional_context, after.conditional_context);
+        assert_eq!(
+            normalized_before.conditional_context,
+            normalized_after.conditional_context
+        );
         Ok(())
     }
 }

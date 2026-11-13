@@ -2029,3 +2029,24 @@ are outside the closed effect-free line family. The rejected object proof also
 prevents finite sampling of the inherited solid-fill background through XFD.
 A future bounded rectangle/shadow proof must account for the complete native
 inventory and stroke/shadow envelopes. This diagnosis does not remove regions.
+
+### PFAS shared-font context and spatial feasibility
+
+For `PFAS Universe Supplemental A Data_final_e0b539a99ca4.xlsx`, the retained
+`Excel Table AS1` plan contributes 49,152 of 50,364 measured workbook regions.
+Those measured AS1 regions span rows 1 through 14,739. The table declaration's
+million-row extent and the measured capture extent are distinct observations.
+The generated distant headers also contribute to the sheet's wide envelope.
+
+The retained regression diagnostic
+`retained_pfas_font_hint_changes_shared_context` confirms that removing only
+`x14ac:knownFonts` in an in-memory copy of each styles part makes the default
+format/shared context agree. The complete resolved format catalogues still
+differ. The production style identities and capture selection remain unchanged.
+The diagnostic receipt is `pfas-font-hint-diagnostic-001.json`.
+
+A separate metadata pass finds unwrapped rightmost text in 14,738 AS1 rows,
+including body values near column E. A sparse value-cell rectangle therefore
+needs an explicit text-overflow bound as well as an immutable-background proof.
+The pass is retained in `pfas-rightmost-text-overflow-feasibility-001.json`.
+These observations do not establish that the distant background can be omitted.
