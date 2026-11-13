@@ -114,6 +114,20 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "Requires XML_DIAG_LEFT and OLE_DIAG_SHEET retained finance workbook"]
+    fn retained_finance_icon_has_absolute_inch_frame() -> Result<()> {
+        let path = std::env::var("XML_DIAG_LEFT")?;
+        let sheet = std::env::var("OLE_DIAG_SHEET")?;
+        let catalogue = super::super::inspect(Path::new(&path), &sheet)?;
+        let frames = qualify(&catalogue)?;
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].name, "Object 1");
+        assert_eq!(frames[0].geometry.height, 72.0);
+        assert_eq!(frames[0].geometry.width, 94.5);
+        Ok(())
+    }
+
+    #[test]
     #[ignore = "Requires XML_DIAG_LEFT and OLE_DIAG_SHEET retained icon workbook"]
     fn retained_pdf_icon_requires_closed_metadata() -> Result<()> {
         let path = std::env::var("XML_DIAG_LEFT")?;

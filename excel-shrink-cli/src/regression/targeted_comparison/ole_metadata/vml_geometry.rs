@@ -27,6 +27,9 @@ pub(super) fn observe(style: Option<&str>) -> Observation {
 fn points(value: &str) -> Result<f64> {
     let number = if let Some(number) = value.strip_suffix("pt") {
         number.parse::<f64>()?
+    } else if let Some(number) = value.strip_suffix("in") {
+        // VML defines one absolute inch as 72 points.
+        number.parse::<f64>()? * 72.0
     } else {
         ensure!(
             value.parse::<f64>().ok() == Some(0.0),
@@ -117,6 +120,17 @@ mod tests {
                 height: 642.0,
             }
         );
+        Ok(())
+    }
+
+    #[test]
+    fn absolute_inches_resolve_to_points_without_device_scaling() -> Result<()> {
+        assert_eq!(points("1in")?, 72.0);
+        assert_eq!(points("0.5in")?, 36.0);
+        let frame = parse("position:absolute;margin-left:102pt;margin-top:67.5pt;width:94.5pt;height:1in;z-index:1;mso-wrap-style:tight")?;
+        assert_eq!(frame.height, 72.0);
+        assert!(points("1e309in").is_err());
+        assert!(points("-0.5in").is_err());
         Ok(())
     }
 

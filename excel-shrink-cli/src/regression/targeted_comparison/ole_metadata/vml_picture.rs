@@ -83,7 +83,6 @@ fn shape(attrs: &BTreeMap<String, String>) -> Result<()> {
         "Unsupported VML picture style"
     );
     for (key, expected) in [
-        ("filled", "t"),
         ("fillcolor", "window [65]"),
         ("strokecolor", "windowText [64]"),
         ("o:insetmode", "auto"),
@@ -93,6 +92,14 @@ fn shape(attrs: &BTreeMap<String, String>) -> Result<()> {
             "Unsupported VML picture appearance"
         );
     }
+    // An absent fill inherits the closed shape type's disabled fill. Both
+    // transparent and enabled fills stay inside the same picture frame.
+    ensure!(
+        attrs
+            .get("filled")
+            .is_none_or(|value| value == "t" || value == "f"),
+        "Unsupported VML picture fill flag"
+    );
     ensure!(
         attrs
             .get("stroked")
@@ -322,6 +329,27 @@ mod tests {
         assert!(matches!(
             observe(picture().as_bytes()),
             Observation::RecognizedTemplate
+        ));
+    }
+
+    #[test]
+    fn absolute_inches_and_inherited_transparent_fill_keep_the_closed_frame() {
+        let inherited = picture()
+            .replace("width:10pt;height:20pt", "width:10pt;height:1in")
+            .replace("filled=\"t\" ", "");
+        assert!(matches!(
+            observe(inherited.as_bytes()),
+            Observation::RecognizedTemplate
+        ));
+        let transparent = picture().replace("filled=\"t\"", "filled=\"f\"");
+        assert!(matches!(
+            observe(transparent.as_bytes()),
+            Observation::RecognizedTemplate
+        ));
+        let unknown = picture().replace("filled=\"t\"", "filled=\"unknown\"");
+        assert!(matches!(
+            observe(unknown.as_bytes()),
+            Observation::Unsupported { .. }
         ));
     }
 

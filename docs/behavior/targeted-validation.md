@@ -1941,3 +1941,25 @@ interrupted v22 measurements are retained separately in
 Fifteen completed observations from the interrupted batch were exported as an
 explicit selection. The four remaining inputs were assigned to a fresh guarded
 v23 run. The interrupted journal and partial capture evidence remain available.
+
+### Absolute VML icon lengths and inherited fills
+
+The Destatis workbook `finanzvermoegen-oeffentlicher-haushalt-2140510217005.xlsx`,
+worksheet `Erläuterungen`, stores its PDF icon frame with `height:1in` and an
+inherited disabled fill. Policy v24 recognizes absolute inches as 72 points
+and permits the closed picture template's inherited or explicitly disabled
+fill. Relative lengths, unknown fill flags and unsupported effects retain
+conservative coverage. Native object identity, measured geometry and padded
+containment remain mandatory for every saved/rebuilt state.
+
+The retained metadata inspection is recorded in
+`finanzvermoegen-v24-ole-inspection-001.json`. Unit tests cover inch conversion,
+invalid lengths and inherited/disabled fills. The targeted-comparison suite
+passes 196 regular tests. Native Excel verification of this workbook remains
+pending. The earlier Gotham attempt encountered an Original name conflict;
+the Susann v23 attempt opened the Original but rejected the unsupported icon
+frame. Both failures remain retained.
+
+The capture-cache source fingerprint now includes the OLE metadata parsers and
+native object qualification, so changes to these proofs invalidate prior
+cached capture decisions.
