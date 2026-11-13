@@ -1741,3 +1741,24 @@ background needs a paired proof covering those row changes, inherited styles,
 geometry and rendering dependencies. The measured comparison preserves the
 full-width envelope. Its snapshots and native timing receipt remain available
 in the local diagnostic artifacts for a subsequent optimization experiment.
+
+### Keep report inspection inside the resource budget
+
+A remote PowerShell report-inspection command for this case continued after its
+SSH client timed out. The command loaded the 3,128,767-byte report and selected
+metadata for JSON serialization. Its private allocation reached 6,552,018,944
+bytes. The capture supervisor stopped its own active batch when available RAM
+fell to 2,133,356,544 bytes, below its two-GiB reserve.
+
+The diagnostic process was identified by its creation time and decoded command
+line before termination. Available RAM subsequently measured 8,296,751,104
+bytes. The interrupted journal retained two completed comparisons. Those were
+exported as an explicit observation selection, and the remaining eighteen
+inputs were assigned to a fresh guarded Gotham run. Historical failure records
+and the interrupted source journal remain intact.
+
+Subsequent identity inspection transferred the small identity file through SFTP
+and checked its SHA-256 and ZIP-member maps locally. Large report inspection can
+use the same opaque transfer followed by a bounded local reader, keeping remote
+capture capacity available. The incident concerns the diagnostic orchestration
+and has a separate resource receipt from the native comparison timings above.
