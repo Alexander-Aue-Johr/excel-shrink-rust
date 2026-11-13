@@ -59,6 +59,7 @@ pub(super) fn has_differences(report: &Value, skip_performance: bool) -> Result<
                 | "targeted-content-grid-v25"
                 | "targeted-content-grid-v26"
                 | "targeted-content-grid-v27"
+                | "targeted-content-grid-v28"
         )
     ) {
         expected = super::execution_contract::expected_pairs(report, skip_performance)?;
@@ -101,7 +102,10 @@ pub(super) fn has_differences(report: &Value, skip_performance: bool) -> Result<
             if adaptive_partition(report) {
                 changed |= validate_rendering(
                     finding,
-                    report["capture_policy"] == "targeted-content-grid-v27",
+                    matches!(
+                        report["capture_policy"].as_str(),
+                        Some("targeted-content-grid-v27" | "targeted-content-grid-v28")
+                    ),
                 )?;
             } else {
                 for field in ["left_png", "right_png"] {
@@ -481,7 +485,12 @@ mod tests {
             "CP":{"status":"disabled"},"CPR":{"status":"disabled"}
         });
         report["excel_pids"] = json!({"O":10,"OR":10,"SD":20,"SDR":20});
-        for policy in ["targeted-content-grid-v25", "targeted-content-grid-v26", "targeted-content-grid-v27"] {
+        for policy in [
+            "targeted-content-grid-v25",
+            "targeted-content-grid-v26",
+            "targeted-content-grid-v27",
+            "targeted-content-grid-v28",
+        ] {
             report["capture_policy"] = json!(policy);
             assert!(!has_differences(&report, true)?);
             let mut incomplete = report.clone();

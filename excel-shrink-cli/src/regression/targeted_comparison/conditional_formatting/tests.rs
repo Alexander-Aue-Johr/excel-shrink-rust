@@ -287,6 +287,26 @@ fn retained_extrahaushalte_unused_number_format_avoids_tail() -> Result<()> {
     Ok(())
 }
 
+/// Bushland Texas maize c793517044b8, "2018 W Maize Lys 5-m".
+/// Equal explicit widths acquired customWidth flags during the resident saves.
+#[test]
+#[ignore = "Requires XML_DIAG_LEFT and XML_DIAG_RIGHT retained maize rebuilds"]
+fn retained_maize_fixed_width_flags_avoid_conditional_tail() -> Result<()> {
+    let before = Snapshot::read(Path::new(&std::env::var("XML_DIAG_LEFT")?))?;
+    let after = Snapshot::read(Path::new(&std::env::var("XML_DIAG_RIGHT")?))?;
+    let (changes, _) = before.content_changes(&after)?;
+    let mut candidates = std::collections::BTreeSet::new();
+    let decisions = select(&before, &after, &changes, &mut candidates)?;
+    let maize: Vec<_> = decisions
+        .iter()
+        .filter(|decision| decision.sheet == "2018 W Maize Lys 5-m")
+        .collect();
+    assert_eq!(maize.len(), 2);
+    assert!(maize.iter().all(|decision| decision.outcome == "excluded"));
+    assert!(candidates.iter().all(|candidate| candidate.sheet != "2018 W Maize Lys 5-m"));
+    Ok(())
+}
+
 #[test]
 fn x14_expression_adapter_requires_known_namespaces_and_static_format_content() -> Result<()> {
     let root =

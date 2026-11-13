@@ -2337,3 +2337,34 @@ requested candidate and one exclusion outside its `A1:B12` capture envelope.
 The Atlas derives its shield from this receipt. Focused model tests cover a
 complete receipt, failed observation, recorded errors, incomplete exclusion
 counts, a remaining grid tile and mixed unknown evidence.
+
+
+### Fixed column width provenance
+
+Policy v28 resolves `customWidth` as provenance when a column has an explicit,
+finite nonnegative width and auto-fit is absent or explicitly false. The width,
+resolved style, visibility and remaining column properties still participate in
+layout equality. Auto-fit, absent or invalid widths and unknown flag values
+retain the conservative comparison. The policy retains the v27 blank-surface
+contract.
+
+The retained Data.gov case
+`weighing-lysimeter-data-for-the-bushland-texas-maize-for-grain-datasets__ce7c7e9f-fab8-41d3-8f89-7f8c64a0da59_c793517044b8.xlsx`,
+sheet `2018 W Maize Lys 5-m`, has equal explicit column widths through AJ.
+Resident saves add `customWidth="1"` to columns A:D and T:AJ. The former
+column-context comparison treated those flags as layout changes. Two otherwise
+unchanged literal conditional-format blocks, including H2:J1048576, then
+selected 9,014 logical regions. A diagnostic copy removing only fixed-width
+provenance flags selects zero conditional-format regions. The complete native
+comparison and its raw evidence remain preserved. The diagnostic copies are
+excluded from validation coverage.
+
+`retained_maize_fixed_width_flags_avoid_conditional_tail` exercises the original
+retained OR/SDR rebuilds through `XML_DIAG_LEFT` and `XML_DIAG_RIGHT`. Unit tests
+also retain changed widths, auto-fit, missing/invalid widths and unknown flags.
+A fresh source capture with policy v28 is required before replacing the earlier
+observation or reporting a measured capture-time reduction.
+
+Microsoft describes customWidth as the flag recording a nondefault or manually
+set width. The explicit width remains the column-width value.
+https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.column?view=openxml-3.0.1

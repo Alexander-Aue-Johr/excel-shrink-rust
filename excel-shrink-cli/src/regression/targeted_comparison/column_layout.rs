@@ -78,6 +78,23 @@ impl ColumnLayout {
                 self.resolved = false;
             }
         }
+        // With an explicit fixed width, customWidth records how that width was set.
+        // Keep it when auto-fit or unresolved values could affect width selection.
+        let fixed_width = properties.get(b"width".as_slice()).is_some_and(|width| {
+            std::str::from_utf8(width)
+                .ok()
+                .and_then(|width| width.parse::<f64>().ok())
+                .is_some_and(|width| width.is_finite() && width >= 0.0)
+        }) && properties
+            .get(b"bestFit".as_slice())
+            .is_none_or(|value| value == b"0" || value == b"false");
+        if fixed_width
+            && properties
+                .get(b"customWidth".as_slice())
+                .is_some_and(|value| matches!(value.as_slice(), b"0" | b"1" | b"false" | b"true"))
+        {
+            properties.remove(b"customWidth".as_slice());
+        }
         if let Some(previous) = self.runs.last_mut() {
             if previous.last >= first {
                 self.resolved = false;
@@ -128,7 +145,10 @@ impl ColumnLayout {
         while self.runs.get(*index).is_some_and(|run| run.last < column) {
             *index += 1;
         }
-        self.runs.get(*index).filter(|run| run.first <= column).map(|run| &run.properties)
+        self.runs
+            .get(*index)
+            .filter(|run| run.first <= column)
+            .map(|run| &run.properties)
     }
 
     fn prefix(&self, through: u32) -> impl Iterator<Item = (u32, u32, &Properties)> {
@@ -145,11 +165,49 @@ mod tests {
     use crate::regression::xml_views::Reader;
 
     #[test]
+    fn explicit_fixed_width_ignores_width_provenance_flag() -> Result<()> {
+        let original = columns(br#"<cols><col min="1" max="4" width="9.140625"/></cols>"#)?;
+        let saved =
+            columns(br#"<cols><col min="1" max="4" width="9.140625" customWidth="1"/></cols>"#)?;
+        assert!(original.same_prefix(&saved, 4));
+        assert_eq!(original.changed_spans(&saved, 4), Some(Vec::new()));
+        for (before, after) in [
+            (
+                br#"<cols><col min="1" max="4"/></cols>"#.as_slice(),
+                br#"<cols><col min="1" max="4" customWidth="1"/></cols>"#.as_slice(),
+            ),
+            (
+                br#"<cols><col min="1" max="4" width="12" bestFit="1"/></cols>"#,
+                br#"<cols><col min="1" max="4" width="12" bestFit="1" customWidth="1"/></cols>"#,
+            ),
+            (
+                br#"<cols><col min="1" max="4" width="NaN"/></cols>"#,
+                br#"<cols><col min="1" max="4" width="NaN" customWidth="1"/></cols>"#,
+            ),
+            (
+                br#"<cols><col min="1" max="4" width="12"/></cols>"#,
+                br#"<cols><col min="1" max="4" width="13" customWidth="1"/></cols>"#,
+            ),
+            (
+                br#"<cols><col min="1" max="4" width="12"/></cols>"#,
+                br#"<cols><col min="1" max="4" width="12" customWidth="unknown"/></cols>"#,
+            ),
+        ] {
+            assert!(!columns(before)?.same_prefix(&columns(after)?, 4));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn changed_columns_resolve_gaps_and_equivalent_run_partitions() -> Result<()> {
         let a = columns(br#"<cols><col min="1" max="4" width="12"/></cols>"#)?;
-        let b = columns(br#"<cols><col min="1" max="2" width="12"/><col min="3" max="4" width="12"/></cols>"#)?;
+        let b = columns(
+            br#"<cols><col min="1" max="2" width="12"/><col min="3" max="4" width="12"/></cols>"#,
+        )?;
         assert_eq!(a.changed_spans(&b, 10), Some(Vec::new()));
-        let changed = columns(br#"<cols><col min="1" max="2" width="12"/><col min="4" max="5" width="14"/></cols>"#)?;
+        let changed = columns(
+            br#"<cols><col min="1" max="2" width="12"/><col min="4" max="5" width="14"/></cols>"#,
+        )?;
         assert_eq!(a.changed_spans(&changed, 10), Some(vec![(3, 5)]));
         assert_eq!(a.changed_spans(&ColumnLayout::default(), 10), None);
         assert_eq!(a.changed_spans(&changed, 2), Some(Vec::new()));
