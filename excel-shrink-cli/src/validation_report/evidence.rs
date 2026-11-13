@@ -313,6 +313,56 @@ pub(super) fn verify_package(directory: &Path) -> Result<Manifest> {
     Ok(manifest)
 }
 
+/// Repackage verified evidence with explicit lineage for its previous encoding.
+pub(super) fn reencode_verified_package(
+    source: &Path,
+    destination: &Path,
+) -> Result<PackagedComparison> {
+    let previous = verify_package(source)?;
+    let source = source.canonicalize()?;
+    let mut report = read_json_file(&source.join("report.json"))?;
+    let differences = super::difference_count(&report);
+    let mut store = ImageStore::create(&source, destination)?;
+    store.retain_report_images(&mut report)?;
+    let images: Vec<_> = previous
+        .images
+        .iter()
+        .map(|(relative, identity)| -> Result<Value> {
+            let retained = store
+                .equal_png_results
+                .get(&identity.sha256)
+                .unwrap_or(relative);
+            let retained_identity = store
+                .images
+                .get(retained)
+                .context("Reencoded image has no retained identity")?;
+            Ok(serde_json::json!({
+                "source":relative,
+                "source_identity":identity,
+                "retained":retained,
+                "retained_identity":retained_identity,
+            }))
+        })
+        .collect::<Result<_>>()?;
+    if images
+        .iter()
+        .any(|image| image["source_identity"] != image["retained_identity"])
+    {
+        report["evidence_reencoding"] = serde_json::json!({
+            "source_report":previous.report,
+            "source_bundle":file_identity(&source.join("bundle.json"))?,
+            "previous_reencoding":report["evidence_reencoding"],
+            "preservation":"Exact decoded RGBA equality for changed encodings; original bytes for other references.",
+            "images":images,
+        });
+    }
+    ensure!(
+        super::difference_count(&report) == differences,
+        "Evidence reencoding changed the comparison verdict"
+    );
+    store.publish(&report)
+}
+
 pub(super) fn read_verified_package_manifest(root: &Path) -> Result<Manifest> {
     let manifest_path = confined_file(root, "bundle.json")?;
     let manifest: Manifest = serde_json::from_value(read_json_file(&manifest_path)?)?;
@@ -633,6 +683,65 @@ pub(super) fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod compression_tests {
     use super::*;
+
+    #[test]
+    fn existing_evidence_reencoding_is_lossless_protected_and_idempotent() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("reencode-evidence-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(root.join("raw"))?;
+        let pixels = image::RgbaImage::from_pixel(512, 256, image::Rgba([250, 250, 250, 255]));
+        let input = root.join("raw/capture.png");
+        pixels.save(&input)?;
+        let mut source = ImageStore::create(&root.join("raw"), &root.join("source"))?;
+        let relative = source.retain_image(&input, false)?;
+        source.publish(&serde_json::json!({
+            "portable_report": {"version":FORMAT_VERSION},
+            "comparisons": [{
+                "left":"OR", "right":"SDR",
+                "findings":[{
+                    "sheet":"Data", "cell":"A1:B2",
+                    "left_png":relative, "right_png":relative,
+                    "pixels_compared":true, "pixels_differ":false
+                }]
+            }]
+        }))?;
+        let original = fs::read(root.join("source/report.json"))?;
+        let encoded = reencode_verified_package(&root.join("source"), &root.join("encoded"))?;
+        verify_package(&root.join("encoded"))?;
+        let report = read_json_file(&encoded.report_path)?;
+        let retained = report["comparisons"][0]["findings"][0]["left_png"]
+            .as_str()
+            .unwrap();
+        assert!(retained.ends_with(".webp"));
+        assert_eq!(
+            image::open(root.join("encoded").join(retained))?.into_rgba8(),
+            pixels
+        );
+        assert_eq!(fs::read(root.join("source/report.json"))?, original);
+        assert_eq!(super::super::difference_count(&report), 0);
+        assert!(report["evidence_reencoding"]["source_report"]["sha256"].is_string());
+        reencode_verified_package(&root.join("encoded"), &root.join("repeated"))?;
+        assert_eq!(
+            fs::read(encoded.report_path)?,
+            fs::read(root.join("repeated/report.json"))?
+        );
+
+        let mut protected = ImageStore::create(&root.join("raw"), &root.join("protected"))?;
+        let reference = protected.retain_image(&input, false)?;
+        protected.publish(&serde_json::json!({
+            "portable_report":{"version":FORMAT_VERSION},
+            "findings":[{
+                "left_png":reference, "right_png":reference,
+                "pixels_compared":true, "pixels_differ":true
+            }]
+        }))?;
+        reencode_verified_package(&root.join("protected"), &root.join("protected-copy"))?;
+        assert_eq!(
+            fs::read(root.join("protected-copy").join(reference))?,
+            fs::read(input)?
+        );
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
 
     #[test]
     fn equal_png_recompression_preserves_pixels_and_protects_differences() -> Result<()> {

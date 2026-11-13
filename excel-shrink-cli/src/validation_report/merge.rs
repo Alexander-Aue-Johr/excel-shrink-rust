@@ -193,7 +193,12 @@ fn publish_collection(destination: &Path, run: &Value) -> Result<PathBuf> {
 }
 
 /// Export each source below its existing namespace, preserving source replay links.
-pub(super) fn export_collection(source: &Path, run: &Value, output: &Path) -> Result<PathBuf> {
+pub(super) fn export_collection(
+    source: &Path,
+    run: &Value,
+    output: &Path,
+    reencode_equal_images: bool,
+) -> Result<PathBuf> {
     let destination = evidence::create_destination(source, output)?;
     super::atlas::copy_labels(source, &destination)?;
     fs::write(
@@ -222,11 +227,13 @@ pub(super) fn export_collection(source: &Path, run: &Value, output: &Path) -> Re
             "Invalid source snapshot location"
         );
         let snapshot = evidence::confined_file(source, &relative)?;
-        export_site(
+        super::site::export_selected_site_with_options(
             snapshot
                 .parent()
                 .context("Source snapshot has no directory")?,
             &destination.join(format!("runs/{hash}")),
+            &[],
+            reencode_equal_images,
         )?;
         let metadata_relative = format!("runs/{hash}/source-run.json");
         ensure!(

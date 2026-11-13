@@ -47,6 +47,31 @@ impl Drop for Fixture {
 }
 
 #[test]
+fn reencoded_collection_preserves_source_metadata_and_verdicts() -> Result<()> {
+    let fixture = Fixture::new()?;
+    let a = fixture.source("source", true, "fixture")?;
+    let merged = fixture.0.join("merged");
+    let b = fixture.source("second-source", false, "fixture")?;
+    merge_reports(&[a.clone(), b], &merged)?;
+    let source_hash = file_sha256(&a.join("run.json"))?;
+    let exported = fixture.0.join("reencoded");
+    super::super::export_reencoded_site(&merged, &exported, &[])?;
+    let original_run = read_json_file(&merged.join("run.json"))?;
+    let new_run = read_json_file(&exported.join("run.json"))?;
+    assert_eq!(original_run["pairs"], new_run["pairs"]);
+    assert_eq!(
+        original_run["merge"]["sources"],
+        new_run["merge"]["sources"]
+    );
+    assert_eq!(file_sha256(&a.join("run.json"))?, source_hash);
+    for pair in new_run["pairs"].as_array().unwrap() {
+        let report = exported.join(pair["report"].as_str().unwrap());
+        super::super::verify_comparison(report.parent().unwrap())?;
+    }
+    Ok(())
+}
+
+#[test]
 fn preserves_observations_and_source_bytes_and_deduplicates_identical_snapshots() -> Result<()> {
     let fixture = Fixture::new()?;
     let a = fixture.source("a", false, "machine-environment")?;

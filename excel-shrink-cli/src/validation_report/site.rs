@@ -152,6 +152,24 @@ pub(crate) fn export_selected_site(
     destination: &Path,
     pair_ids: &[String],
 ) -> Result<PathBuf> {
+    export_selected_site_with_options(source_root, destination, pair_ids, false)
+}
+
+/// Reencode eligible evidence while retaining the source report and its provenance.
+pub(crate) fn export_reencoded_site(
+    source_root: &Path,
+    destination: &Path,
+    pair_ids: &[String],
+) -> Result<PathBuf> {
+    export_selected_site_with_options(source_root, destination, pair_ids, true)
+}
+
+pub(super) fn export_selected_site_with_options(
+    source_root: &Path,
+    destination: &Path,
+    pair_ids: &[String],
+    reencode_equal_images: bool,
+) -> Result<PathBuf> {
     let source = source_root
         .canonicalize()
         .context("Resolve source report")?;
@@ -163,7 +181,7 @@ pub(crate) fn export_selected_site(
     );
     if run["merge"].is_object() {
         ensure!(pair_ids.is_empty(), "Select pairs before merging reports");
-        return super::merge::export_collection(&source, &run, destination);
+        return super::merge::export_collection(&source, &run, destination, reencode_equal_images);
     }
     if !pair_ids.is_empty() {
         ensure!(
@@ -273,7 +291,11 @@ pub(crate) fn export_selected_site(
         let target = report_target
             .parent()
             .context("Missing exported comparison directory")?;
-        evidence::copy_verified_package(package, &target)?;
+        if reencode_equal_images {
+            evidence::reencode_verified_package(package, &target)?;
+        } else {
+            evidence::copy_verified_package(package, &target)?;
+        }
         audit_files.push(relative.to_owned());
     }
     let (replay, replay_files) = if run["observation_selection"].is_object() {

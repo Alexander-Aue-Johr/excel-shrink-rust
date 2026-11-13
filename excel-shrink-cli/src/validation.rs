@@ -111,6 +111,9 @@ enum Command {
         /// Presentation-only corpus and variant labels keyed by source run ID.
         #[arg(long)]
         labels: Option<PathBuf>,
+        /// Reencode verified equal PNG captures losslessly in the new export.
+        #[arg(long)]
+        reencode_equal_images: bool,
     },
     /// List embedded corpus profiles and their pinned archive identities without downloading.
     CorpusList,
@@ -656,9 +659,13 @@ pub(crate) fn run_cli_for(application: crate::validation_room::Application) -> R
             println!("{}", serde_json::to_string_pretty(&preview)?);
             Ok(())
         }
-        Some(Command::Export { report, output, labels, pair_ids }) => {
+        Some(Command::Export { report, output, labels, pair_ids, reencode_equal_images }) => {
             let root = report_root(&report)?;
-            crate::validation_report::export_selected_site(&root, &output, &pair_ids)?;
+            if reencode_equal_images {
+                crate::validation_report::export_reencoded_site(&root, &output, &pair_ids)?;
+            } else {
+                crate::validation_report::export_selected_site(&root, &output, &pair_ids)?;
+            }
             if let Some(labels) = labels {
                 crate::validation_report::label_atlas(&output, &labels)?;
             }

@@ -21,7 +21,7 @@ pub(crate) use publication::audit_tree as review_publication;
 pub(crate) use public_site::export as export_public_atlas;
 pub(crate) use atlas::live_asset;
 
-pub(crate) use site::{export_selected_site, export_site, write_pair_page, write_site};
+pub(crate) use site::{export_reencoded_site, export_selected_site, export_site, write_pair_page, write_site};
 pub(crate) use merge::merge_reports;
 
 use anyhow::{ensure, Context, Result};
