@@ -149,7 +149,20 @@
       "observed_differences_requiring_review": 2,
       "source": "E:/deltasieve-work/post-icde2027/paper-aligned/stage50to80-gotham-v33-exception-replay-012/batch-001/report/pairs/fa8c1b2ffdc9b7d912900866/report.json"
     },
-    "native_v34_verification": "Pending full native fixture and frozen corpus replays. Existing baseline observations and differences remain retained.",
+    "native_v34_verification": {
+      "proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\row-default-v34-native-proof-094.json",
+      "proof_sha256": "09d7ee36b7c399c4c9248d842be69bdd5aaf6c3a4a68eedb858c0852ea20f529",
+      "full_native_fixtures": 3,
+      "original_frozen_corpus_case_completed": true,
+      "regions_per_partner": 6,
+      "charts_per_partner": 1,
+      "native_elapsed_seconds": 40.038,
+      "wrapper_elapsed_seconds": 42.03157377243042,
+      "capture_selection_and_transport_ms": 11041,
+      "observed_differences_requiring_review": 1,
+      "interpretation": "Remaining native difference is retained. Twelve vertical black strokes occur below the last value/formula row 25, alongside row-height changes on empty rows 33..170 from 12.75 to 15 points. Advisory line-continuation category requires explicit review. Previous wide captures and chart differences remain retained.",
+      "timing_scope": "One observed run per policy on identical frozen inputs. Concurrent host load was not experimentally controlled."
+    },
     "scope": "Finite repeated-tail sampling. Row height and other row metadata changes retain native checks and capture reasons. No exhaustive whole-grid pixel claim."
   }
 }
