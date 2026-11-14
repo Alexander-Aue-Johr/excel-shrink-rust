@@ -48,7 +48,7 @@
       }
     ]
   },
-  "next_requirement": "Build and pin the release runtime before boundary-controlled corpus deployment. Preserve the PDX findings for visual review. XML visibility alone is insufficient.",
+  "next_requirement": "Observe the boundary-controlled corpus replay and preserve the PDX findings for visual review. XML visibility alone is insufficient.",
   "integrated_source_policy": "targeted-content-grid-v35",
   "integration_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-metadata-130.log",
   "native_integration_controls": {
@@ -82,6 +82,20 @@
     "researcher_reviewed": false,
     "timing_scope": "Same frozen raw pair and host. Baseline used release, rerun used debug. Separate invocations can recalculate volatile formulas differently. No final visual classification is inferred from the reduced capture count."
   },
+  "release_verification": {
+    "proof": "J:/deltasieve-work/post-icde2027/paper-aligned/stage50to80-pdx-note-qualification-141-proof.json",
+    "source_revision": "ae69160122d65b291ec5f40fb08bf6d472c00e59",
+    "binary_sha256": "25cb835409189e4d4ea3ff11a8cc6bda16ddfdd26bdc7a2538b9f78d5c896457",
+    "worksheet_regions_after": 1,
+    "workbook_regions_after": 6,
+    "capture_selection_and_transport_after_ms": 4276,
+    "image_comparison_after_ms": 792,
+    "wall_seconds": 38.03,
+    "standalone_retained_bundle": "E:/deltasieve-retained/post-icde2027/pdx-native-hidden-notes-141",
+    "retained_images_hash_verified": 11,
+    "pending_corpus_replay_upgrade_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/pending-replay-runtime-upgrade-142.json",
+    "scope": "Both baseline and rerun release builds, same frozen raw pair and host. Upgraded only unstarted recovery and exception-replay lanes. Existing v34 bulk lanes finish their pinned queues."
+  },
   "empty_line_inventory_control": {
     "abort_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-controls-135-abort.json",
     "finding": "The line reader returns an empty successful inventory for a note-only worksheet. The family dispatcher must treat that as no line qualification and continue to PDF icons and legacy notes.",
@@ -96,7 +110,7 @@
     "retained_native_observations_checked": 6,
     "accepted_hidden_observations": 4,
     "rejected_visible_observations": 2,
-    "scope": "Component qualification and source integration. Deployed corpus workers still use v34. Missing native inventory, visible bodies, mismatched identities, mixed shape counts and uncovered anchors are rejected."
+    "scope": "Component qualification and native source integration. Pending recovery lanes use v35 after the boundary; existing bulk lanes retain v34. Missing native inventory, visible bodies, mismatched identities, mixed shape counts and uncovered anchors are rejected."
   },
   "primary_reference": "https://learn.microsoft.com/en-us/office/vba/api/excel.xlcommentdisplaymode",
   "optional_native_inventory": {
@@ -118,6 +132,7 @@
     "native_workbook_identity_rejection_proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\legacy-note-native-ownership-124-proof.json",
     "wrong_workbook_rejections": 2,
     "incomplete_inventory_semantics": "Missing ownership, COM errors or more than 512 notes return complete=false with an explicit reason. A caller must retain its conservative fallback.",
-    "capture_selection_rule_enabled": false
+    "capture_selection_rule_enabled": true,
+    "deployment_scope": "Pinned v35 runtime for unstarted recovery and exception replays; v34 bulk lanes finish their existing queues."
   }
 }
