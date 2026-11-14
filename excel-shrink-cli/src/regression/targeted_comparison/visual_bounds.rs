@@ -60,6 +60,21 @@ impl<'a> VisualBounds<'a> {
         if tag.kind == Kind::End {
             return Ok(());
         }
+        let row_style = if tag.local() == b"row" {
+            let custom_format = tag.attr(b"customFormat")?;
+            self.row_styles_known &= matches!(
+                custom_format,
+                None | Some(b"0") | Some(b"1") | Some(b"false") | Some(b"true")
+            );
+            let explicit = tag
+                .attr(b"s")?
+                .map(|value| -> Result<usize> { Ok(std::str::from_utf8(value)?.parse()?) })
+                .transpose()?;
+            // CT_Row.s defaults to zero, including a custom format with no s attribute.
+            explicit.or_else(|| crate::regression::xml_views::truth(custom_format).then_some(0))
+        } else {
+            None
+        };
         match tag.local() {
             b"col" => {
                 self.columns_known &= tag.name == b"col" && tag.kind == Kind::Empty;
@@ -92,10 +107,8 @@ impl<'a> VisualBounds<'a> {
                     std::str::from_utf8(tag.attr(b"r")?.context("Missing row coordinate")?)?
                         .parse()?;
                 self.band_bottom = self.band_bottom.max(row.saturating_add(1).min(1_048_576));
-                if let Some(index) = tag.attr(b"s")? {
-                    self.row_styles.insert(std::str::from_utf8(index)?.parse()?);
-                } else if tag.attr(b"customFormat")?.is_some() {
-                    self.row_styles_known = false;
+                if let Some(index) = row_style {
+                    self.row_styles.insert(index);
                 }
             }
             b"c" => {
@@ -112,10 +125,16 @@ impl<'a> VisualBounds<'a> {
         } else {
             b"s"
         };
-        let Some(index) = tag.attr(attribute)? else {
+        let style = if tag.local() == b"row" {
+            row_style
+        } else {
+            tag.attr(attribute)?
+                .map(|value| -> Result<usize> { Ok(std::str::from_utf8(value)?.parse()?) })
+                .transpose()?
+        };
+        let Some(index) = style else {
             return Ok(());
         };
-        let index: usize = std::str::from_utf8(index)?.parse()?;
         if self
             .styles
             .get(index)
@@ -133,7 +152,7 @@ impl<'a> VisualBounds<'a> {
                     .context("Invalid styled cell coordinate")?;
                 include(&mut self.bounds, row, column);
             }
-            b"row" if tag.attr(b"customFormat")? == Some(b"1") => {
+            b"row" if crate::regression::xml_views::truth(tag.attr(b"customFormat")?) => {
                 let row: u32 =
                     std::str::from_utf8(tag.attr(b"r")?.context("Missing styled row")?)?.parse()?;
                 include(&mut self.row_bounds, row, 1);
@@ -621,6 +640,70 @@ mod tests {
                 true,
             ));
             assert_eq!(bounds.bounds.unwrap().address(), expected);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn omitted_row_style_matches_explicit_zero_for_known_format_flags() -> Result<()> {
+        let styles = [
+            Xf {
+                fill_id: Some(2),
+                has_visible_fill: true,
+                ..Default::default()
+            },
+            Xf {
+                has_visible_border: true,
+                ..Default::default()
+            },
+        ];
+        for custom_format in ["0", "false", "1", "true"] {
+            let mut observed = Vec::new();
+            for style in ["", r#" s="0""#] {
+                let xml = format!(
+                    r#"<col min="2" max="2" style="1"/>
+                        <row r="3" customFormat="{custom_format}"{style} ht="12.75"/>"#
+                );
+                let mut bounds = VisualBounds::new(&styles);
+                let mut reader = Reader::<32>::new(xml.as_bytes())?;
+                while let Some(tag) = reader.next()? {
+                    bounds.observe(tag)?;
+                }
+                assert!(bounds.finish_background_bands(
+                    &BTreeSet::from([2]),
+                    Rectangle::parse("A1:C20")?,
+                    true,
+                ));
+                observed.push(bounds.bounds);
+            }
+            assert_eq!(observed[0], observed[1]);
+            assert_eq!(observed[0].unwrap().address(), "A1:C20");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn unknown_row_format_flags_and_style_indices_keep_the_fallback() -> Result<()> {
+        let styles = [Xf {
+            has_visible_border: true,
+            ..Default::default()
+        }];
+        for row in [
+            r#"<row r="3" customFormat="unknown"/>"#,
+            r#"<row r="3" customFormat="unknown" s="0"/>"#,
+            r#"<row r="3" customFormat="1" s="99"/>"#,
+        ] {
+            let xml = format!(r#"<col min="2" max="2" style="0"/>{row}"#);
+            let mut bounds = VisualBounds::new(&styles);
+            let mut reader = Reader::<32>::new(xml.as_bytes())?;
+            while let Some(tag) = reader.next()? {
+                bounds.observe(tag)?;
+            }
+            assert!(!bounds.finish_background_bands(
+                &BTreeSet::new(),
+                Rectangle::parse("A1:C20")?,
+                true,
+            ));
         }
         Ok(())
     }

@@ -1332,6 +1332,23 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires ROW_DEFAULT_STYLE_FIXTURE with retained rebuilt partners"]
+    fn retained_omitted_row_style_keeps_a_finite_tail_envelope() -> Result<()> {
+        // 76a8c750870674ec142a9b3c4116a1045152ad283c711f2c50565c22ef62d442.xlsx,
+        // Prior Day, rows 33..170. Excel omitted s="0" on custom-formatted rows.
+        let root = std::path::PathBuf::from(std::env::var("ROW_DEFAULT_STYLE_FIXTURE")?);
+        for name in ["OR-rebuilt.xlsx", "SDR-rebuilt.xlsx"] {
+            let snapshot = Snapshot::read(&root.join(name))?;
+            let sheet = &snapshot.sheets["Prior Day"];
+            assert!(sheet.background_tail_sampling);
+            let bounds = sheet.visual_bounds.unwrap();
+            assert!(bounds.bottom < 1_048_576);
+            assert!(bounds.right < 16_384);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn active_filter_changes_keep_metadata_and_capture_the_complete_finite_envelope() -> Result<()> {
         use std::io::Write;
         let identity = super::super::style_identity::StyleIdentity::read(b"")?;

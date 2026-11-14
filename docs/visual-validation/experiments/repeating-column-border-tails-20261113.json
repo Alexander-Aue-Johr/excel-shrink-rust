@@ -115,5 +115,41 @@
       "remaining_baseline_regions": 256
     },
     "limitation": "Selected-region coverage with representative repeated tails. No claim of exhaustive whole-grid pixel comparison."
+  },
+  "omitted_row_style_default": {
+    "policy": "targeted-content-grid-v34",
+    "case": {
+      "workbook": "76a8c750870674ec142a9b3c4116a1045152ad283c711f2c50565c22ef62d442.xlsx",
+      "worksheet": "Prior Day",
+      "rows": "33..170",
+      "omitted_style_rows": 138
+    },
+    "cause": "customFormat was present without s. The background selector treated the omitted style as unknown, disabling finite border-band sampling before cleanup.",
+    "schema_source": "https://ecma-international.org/wp-content/uploads/ECMA-376-4_5th_edition_december_2016.zip",
+    "schema_archive_sha256": "bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd",
+    "schema_member": "OfficeOpenXML-XMLSchema-Transitional.zip/sml.xsd, CT_Row",
+    "rule": "Known customFormat values accept the schema default style index zero when s is omitted. The same effective row style is used for background qualification and visible bounds. Unknown flags and out-of-range style indices retain fallback.",
+    "native_probe_proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\row-default-native-controls-088\\row-default-image-proof.json",
+    "native_probe_proof_sha256": "afc158e45b3727d6e6465fdfecbc8dea8ba0cba9b71c9f9b8aa756be8c9bb069",
+    "probe_images": 30,
+    "positive_controls": "Fixed and automatic row heights, a green filled column with a 36 pt font, omitted s versus explicit s=0. All five horizontal probes were pixel-identical between partners.",
+    "negative_control": "Changing to a nonzero red-filled row style changed every probe. Synthetic probes were intentionally stopped after native height responses and are excluded from corpus outcomes.",
+    "component_verification": {
+      "targeted_passed": 221,
+      "ignored": 35,
+      "retained_fixture_passed": 1,
+      "log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\row-default-targeted-suite-089.log",
+      "retained_log": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\row-default-retained-090.log"
+    },
+    "baseline_native_v33": {
+      "regions_per_partner": 513,
+      "charts_per_partner": 1,
+      "full_elapsed_seconds": 418.746,
+      "capture_selection_and_transport_ms": 397390,
+      "observed_differences_requiring_review": 2,
+      "source": "E:/deltasieve-work/post-icde2027/paper-aligned/stage50to80-gotham-v33-exception-replay-012/batch-001/report/pairs/fa8c1b2ffdc9b7d912900866/report.json"
+    },
+    "native_v34_verification": "Pending full native fixture and frozen corpus replays. Existing baseline observations and differences remain retained.",
+    "scope": "Finite repeated-tail sampling. Row height and other row metadata changes retain native checks and capture reasons. No exhaustive whole-grid pixel claim."
   }
 }
