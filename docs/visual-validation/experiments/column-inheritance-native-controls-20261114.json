@@ -290,7 +290,7 @@
     "geometry_differences": 0,
     "images_hash_verified": 6,
     "interpretation": "A pure horizontal-fill alignment override remains pixel-identical on completely empty rows, including row 50000. A text-fill continuation control changes pixels at the same geometry, requiring the entire row to be empty before excluding this distinction.",
-    "implementation_status": "Native targeted-content-grid-v38 planner verification passed. Frozen Cookstove replay 190 is running.",
+    "implementation_status": "Native planner and same-frozen-pair corpus replay completed successfully. Zero recorded visual differences in both baseline and optimized observations.",
     "component_tests": {
       "passed": 231,
       "ignored_retained_data": 37,
@@ -315,6 +315,26 @@
       "qualification_flag_observed": true,
       "wall_seconds": 16.017
     },
-    "corpus_replay": "J:/deltasieve-work/post-icde2027/paper-aligned/run-stageover95-cookstove-fill-alignment-retry-190.py"
+    "corpus_replay": "J:/deltasieve-work/post-icde2027/paper-aligned/run-stageover95-cookstove-fill-alignment-retry-190.py",
+    "completed_corpus_result": {
+      "proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\cookstove-fill-alignment-speedup-proof-191.json",
+      "baseline_wall_seconds": 2746.1282947063446,
+      "new_wall_seconds": 248.0929470062256,
+      "observed_wall_speedup": 11.068949471737437,
+      "baseline_capture_selection_and_transport_ms": 2549088,
+      "new_capture_selection_and_transport_ms": 72018,
+      "baseline_sheet_capture_regions": 3585,
+      "new_sheet_capture_regions": 5,
+      "baseline_sheet_grid_tiles": 16383,
+      "new_sheet_grid_tiles": 19,
+      "baseline_extent_bottom": 1048552,
+      "new_extent_bottom": 1156,
+      "baseline_differences": 0,
+      "new_differences": 0,
+      "charts_per_partner": 54,
+      "retained_export": "E:\\deltasieve-retained\\post-icde2027\\stageover95-cookstove-replay-191-native-webp",
+      "verified_retained_images": 179,
+      "scope": "Same frozen pair on this host, single observed executions under recorded concurrent local work. Selected worksheet regions and complete charts; no exhaustive all-pixel equivalence claim."
+    }
   }
 }
