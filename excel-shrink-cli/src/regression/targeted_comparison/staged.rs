@@ -294,7 +294,11 @@ impl Workflow<'_, '_> {
                     })
             })
         {
-            let (lines, icons, notes) = match super::ole_metadata::line_frames(path, &sheet.sheet) {
+            let lines = super::ole_metadata::line_frames(path, &sheet.sheet).and_then(|lines| {
+                ensure!(!lines.is_empty(), "No closed line objects");
+                Ok(lines)
+            });
+            let (lines, icons, notes) = match lines {
                 Ok(lines) => (lines, Vec::new(), Vec::new()),
                 Err(line_error) => match super::ole_metadata::icon_frames(path, &sheet.sheet) {
                     Ok(icons) => (Vec::new(), icons, Vec::new()),

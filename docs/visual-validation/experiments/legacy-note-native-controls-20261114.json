@@ -60,6 +60,11 @@
     "cleanup": "The owned test MemoryJob controller was stopped. All recorded descendants were subsequently absent. Protected user Excel remained alive.",
     "corrected_native_replay_pending": true
   },
+  "empty_line_inventory_control": {
+    "abort_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-controls-135-abort.json",
+    "finding": "The line reader returns an empty successful inventory for a note-only worksheet. The family dispatcher must treat that as no line qualification and continue to PDF icons and legacy notes.",
+    "fix_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-metadata-136.log"
+  },
   "qualification_component_tests": {
     "xml_reader": "excel-shrink-cli/src/regression/targeted_comparison/ole_metadata/legacy_notes.rs",
     "native_validator": "excel-shrink-cli/src/regression/targeted_comparison/reference_objects.rs",
