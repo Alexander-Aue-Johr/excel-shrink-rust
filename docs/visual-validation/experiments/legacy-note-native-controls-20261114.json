@@ -49,5 +49,26 @@
     ]
   },
   "next_requirement": "A production qualification must measure all legacy notes in the owned native session, preserve note anchors/indicators, and retain visible/unknown objects in capture planning. XML visibility alone is insufficient.",
-  "primary_reference": "https://learn.microsoft.com/en-us/office/vba/api/excel.xlcommentdisplaymode"
+  "primary_reference": "https://learn.microsoft.com/en-us/office/vba/api/excel.xlcommentdisplaymode",
+  "optional_native_inventory": {
+    "request": {
+      "kind": "reference_objects",
+      "legacy_notes": true
+    },
+    "module": "excel-shrink-cli/office-capture/TargetedResident.psm1",
+    "proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\legacy-note-native-inventory-123-proof.json",
+    "native_observations": 6,
+    "modes": [
+      0,
+      -1,
+      1
+    ],
+    "officejs_shapes_reported_for_each_note_fixture": 0,
+    "com_shapes_and_notes_reported_for_each_fixture": 1,
+    "observed_note_anchor": "C3",
+    "native_workbook_identity_rejection_proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\legacy-note-native-ownership-124-proof.json",
+    "wrong_workbook_rejections": 2,
+    "incomplete_inventory_semantics": "Missing ownership, COM errors or more than 512 notes return complete=false with an explicit reason. A caller must retain its conservative fallback.",
+    "capture_selection_rule_enabled": false
+  }
 }

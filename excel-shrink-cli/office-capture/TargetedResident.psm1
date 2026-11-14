@@ -255,6 +255,65 @@ function Start-TargetedJob {
     return @{command=$Command; entry=$entry; index=$Index; timer=[Diagnostics.Stopwatch]::StartNew(); response=(Join-Path $entry.session "responses/one/$id.json")}
 }
 
+function Get-TargetedLegacyNotes {
+    <# .SYNOPSIS Read bounded legacy-note observations from this exact owned workbook. #>
+    param($Entry, [string]$SheetName)
+    $maximumNotes = 512
+    $scope = $null
+    $excel = $null; $book = $null; $sheets = $null; $sheet = $null
+    $comments = $null; $shapes = $null
+    try {
+        $scope = [CaptureErrorChecking]::TryDisable($Entry.process, (Get-TargetedSessionDesktop $Entry))
+        if ($null -eq $scope) { throw 'Owned Excel is inaccessible for note observation.' }
+        $excel = $scope.GetOwnedApplication()
+        $book = $excel.ActiveWorkbook
+        if ($book.FullName -ne $Entry.staged) { throw 'Unexpected workbook for note observation.' }
+        $sheets = $book.Worksheets
+        $sheet = $sheets.Item($SheetName)
+        $comments = $sheet.Comments
+        $shapes = $sheet.Shapes
+        $count = [int]$comments.Count
+        if ($count -gt $maximumNotes) {
+            return @{complete=$false; reason='legacy_note_inventory_limit'; note_count=$count; maximum_notes=$maximumNotes}
+        }
+        $notes = @()
+        for ($index = 1; $index -le $count; $index++) {
+            $note = $null; $shape = $null; $cell = $null
+            try {
+                $note = $comments.Item($index)
+                $shape = $note.Shape
+                $cell = $note.Parent
+                $notes += @{
+                    row=[int]$cell.Row; column=[int]$cell.Column
+                    visible=[bool]$note.Visible
+                    shape_id=[int]$shape.ID; shape_kind=[int]$shape.Type
+                    shape_visible=[int]$shape.Visible
+                    geometry=@{top=[double]$shape.Top; left=[double]$shape.Left; width=[double]$shape.Width; height=[double]$shape.Height}
+                    anchor_geometry=@{top=[double]$cell.Top; left=[double]$cell.Left; width=[double]$cell.Width; height=[double]$cell.Height}
+                }
+            } finally {
+                foreach ($reference in @($cell,$shape,$note)) {
+                    if ($null -ne $reference) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($reference) }
+                }
+            }
+        }
+        return @{
+            complete=$true; source='native_com'; sheet=$SheetName
+            display_comment_indicator=[int]$excel.DisplayCommentIndicator
+            note_count=$count; shape_count=[int]$shapes.Count; notes=$notes
+            owned_excel_pid=$Entry.process.Id
+            owned_excel_started_unix_ms=([DateTimeOffset]$Entry.process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
+        }
+    } catch {
+        return @{complete=$false; reason='legacy_note_observation_failed'; error=$_.Exception.Message}
+    } finally {
+        foreach ($reference in @($shapes,$comments,$sheet,$sheets,$book,$excel)) {
+            if ($null -ne $reference) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($reference) }
+        }
+        if ($null -ne $scope) { $scope.Dispose() }
+    }
+}
+
 function Resolve-TargetedResponse {
     <# .SYNOPSIS
     Validates a completed response and adopts only the image owned by this session.
@@ -270,6 +329,10 @@ function Resolve-TargetedResponse {
     }
     if ($command.kind -eq 'charts') {
         $Response.charts = @($Response.charts) + @(Get-TargetedChartSheets $entry)
+    }
+    if ($command.kind -eq 'reference_objects' -and $command.legacy_notes -eq $true) {
+        $observation = Get-TargetedLegacyNotes $entry $command.sheet
+        $Response | Add-Member -NotePropertyName legacy_notes -NotePropertyValue $observation -Force
     }
     if ($command.kind -in @('save','recalculate')) {
         Copy-Item -LiteralPath $entry.staged -Destination $entry.path -Force
