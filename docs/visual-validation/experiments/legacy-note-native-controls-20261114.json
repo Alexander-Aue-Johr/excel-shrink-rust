@@ -1,0 +1,53 @@
+{
+  "scope": "Native visibility qualification controls, excluded from corpus coverage. No production exclusion enabled.",
+  "corpus_case": {
+    "name": "e57b57897803cddde37868d8c2742fb944caf402a8f1c88250c056dda79ea01f.xlsx",
+    "sheet": "PDX Trading",
+    "capture_policy": "targeted-content-grid-v34",
+    "workbook_regions": 262,
+    "pdx_regions": 257,
+    "capture_selection_and_transport_ms": 243280,
+    "cause": "Legacy VML reference prevents finite background-tail qualification. Static counterfactual narrows the PDX envelope from the full grid to A1:AQ42.",
+    "diagnostic_evidence": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stage50to80-pdx-content-bounds-diagnostic-119.json"
+  },
+  "native_fixture": {
+    "driver": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\run-legacy-note-native-controls-121.py",
+    "diagnostic_assets": "D:/DSV2/runtime-legacy-note-fixture-120",
+    "proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\legacy-note-native-controls-121-image-proof.json",
+    "fixture_sha256": {
+      "original": "77f0b3a8268eefe4f4efb57ef3a16cb53e383d599c48a2a75deb830d67a7396a",
+      "candidate": "5ea224b5fabd5724fa0d2c36cef563f8102a12a9f2e0a6761daf1d09df6a2488"
+    },
+    "image_count": 12,
+    "application_display_modes": [
+      0,
+      -1,
+      1
+    ],
+    "mode_results": [
+      {
+        "mode": 0,
+        "comment_visible": false,
+        "shape_visible": 0,
+        "changed_note_probe_pixels": 0,
+        "independent_A20_edit_retained": true
+      },
+      {
+        "mode": -1,
+        "comment_visible": false,
+        "shape_visible": 0,
+        "changed_note_probe_pixels": 0,
+        "independent_A20_edit_retained": true
+      },
+      {
+        "mode": 1,
+        "comment_visible": true,
+        "shape_visible": -1,
+        "changed_note_probe_pixels": 716,
+        "independent_A20_edit_retained": true
+      }
+    ]
+  },
+  "next_requirement": "A production qualification must measure all legacy notes in the owned native session, preserve note anchors/indicators, and retain visible/unknown objects in capture planning. XML visibility alone is insufficient.",
+  "primary_reference": "https://learn.microsoft.com/en-us/office/vba/api/excel.xlcommentdisplaymode"
+}
