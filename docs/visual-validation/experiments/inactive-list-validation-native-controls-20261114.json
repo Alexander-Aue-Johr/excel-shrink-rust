@@ -42,8 +42,22 @@
     "component_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/inactive-validation-158.log",
     "component_tests_passed": 227,
     "retained_data_tests_ignored": 37,
-    "native_planner_integration_pending": true,
+    "native_planner_integration_pending": false,
     "corpus_rerun_pending": true,
     "deployed_to_corpus_workers": false
+  },
+  "native_planner_integration": {
+    "debug_producer_sha256": "ee87bf08cea7899c89a9eda158f3902a02693272a1ee9929451c9e84824639bf",
+    "positive_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/inactive-validation-planner-162-receipts.json",
+    "positive_selection": "A5, outside all list application areas in both partners.",
+    "positive_regions_per_partner": 7,
+    "positive_changed_regions": 1,
+    "positive_changed_region": "Changed value",
+    "positive_capture_selection_and_transport_ms": 4060,
+    "positive_wall_seconds": 20.02,
+    "active_guard_proof": "J:/deltasieve-work/post-icde2027/paper-aligned/inactive-validation-active-guard-164.json",
+    "active_guard_result": "The standard and x14 active-list sheets retain full-height bounds while the three inactive list sheets have finite bounds. The owned negative-control job was then stopped before its large plan completed.",
+    "missing_selection_control": "J:/deltasieve-work/post-icde2027/paper-aligned/inactive-validation-159-abort.json",
+    "selection_requirement": "Qualification uses at least one parsed selection element. Excel omitted the default A1 selection element in the initial fixture, which retained conservative bounds. The explicit A5 control completed successfully."
   }
 }
