@@ -272,6 +272,7 @@ function appendPlanningDetails(list, observation) {
       ['cf_blank_tail_excluded', 'Conditional-formatting blank tail excluded'],
       ['inactive_list_validation_extensions', 'Inactive extended list-validation metadata qualified'],
       ['inactive_standard_list_validations', 'Inactive standard list-validation metadata qualified'],
+      ['redundant_inherited_rows', 'Blank rows matching inherited column formats qualified'],
     ]) {
       if (planning[key] == null) continue;
       metrics.append(element('dt', '', label), element('dd', '', String(planning[key])));

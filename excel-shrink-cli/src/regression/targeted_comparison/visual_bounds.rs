@@ -1,6 +1,6 @@
 //! Visible formatting contributes to the validation extent even without cell values.
 use super::content_bounds::{include, Rectangle};
-use crate::regression::xml_views::{Kind, Tag};
+use crate::regression::xml_views::{Attributes, Kind, Tag};
 use anyhow::{Context, Result};
 use excel_shrink_core::models::{CenteredTextSpan, ColumnDefinition, ColumnRangeMap, Xf};
 use std::collections::BTreeSet;
@@ -20,7 +20,20 @@ pub(super) struct VisualBounds<'a> {
     row_styles_known: bool,
     row_bounds: Option<Rectangle>,
     columns_known: bool,
+    pending_row: Option<PendingRow>,
+    rows_started: bool,
+    descent_namespace_known: bool,
+    inheritance_namespace_known: bool,
+    default_descent: Option<Vec<u8>>,
+    pub redundant_inherited_rows: bool,
     pub bounds: Option<Rectangle>,
+}
+
+struct PendingRow {
+    index: u32,
+    redundant: bool,
+    explicit_cells: Option<Rectangle>,
+    visible_cells: Option<Rectangle>,
 }
 
 struct PendingCell {
@@ -47,7 +60,113 @@ impl<'a> VisualBounds<'a> {
             row_styles_known: true,
             row_bounds: None,
             columns_known: true,
+            pending_row: None,
+            rows_started: false,
+            descent_namespace_known: false,
+            inheritance_namespace_known: false,
+            default_descent: None,
+            redundant_inherited_rows: false,
             bounds: None,
+        }
+    }
+
+    /// Descent is qualified only with the known namespace and an identical default.
+    /// Row-local declarations and unfamiliar row/cell attributes retain their extent.
+    pub fn observe_defaults(&mut self, tag: Tag<'_>) -> Result<()> {
+        if tag.kind == Kind::End {
+            return Ok(());
+        }
+        if tag.name == b"worksheet" && tag.depth == 0 {
+            self.inheritance_namespace_known = tag.attr(b"xmlns")?
+                == Some(b"http://schemas.openxmlformats.org/spreadsheetml/2006/main");
+            self.descent_namespace_known = tag.attr(b"xmlns:x14ac")?
+                == Some(b"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac");
+        } else if tag.attr(b"xmlns:x14ac")?.is_some() {
+            self.descent_namespace_known = false;
+        }
+        if tag.depth > 0 && tag.attr(b"xmlns")?.is_some() {
+            self.inheritance_namespace_known = false;
+        }
+        if tag.name == b"sheetFormatPr" && tag.depth == 1 {
+            self.default_descent = tag.attr(b"x14ac:dyDescent")?.map(Vec::from);
+        }
+        Ok(())
+    }
+
+    fn default_row_attributes(&self, tag: Tag<'_>) -> Result<bool> {
+        for attribute in Attributes::new(tag.attrs) {
+            let (name, value) = attribute?;
+            match name {
+                b"r" | b"spans" => {}
+                b"x14ac:dyDescent"
+                    if self.descent_namespace_known
+                        && self.default_descent.as_deref() == Some(value) => {}
+                _ => return Ok(false),
+            }
+        }
+        Ok(tag.name == b"row" && self.inheritance_namespace_known)
+    }
+
+    pub fn observe_row_structure(&mut self, tag: Tag<'_>) {
+        if tag.name == b"row" && tag.kind == Kind::End {
+            self.finish_row();
+        } else if !matches!(tag.name, b"row" | b"c" | b"v" | b"f" | b"is") {
+            if let Some(row) = &mut self.pending_row {
+                row.redundant = false;
+            }
+        }
+    }
+
+    pub fn observe_row_text(&mut self, bytes: &[u8]) {
+        if !bytes.iter().all(u8::is_ascii_whitespace) {
+            if let Some(row) = &mut self.pending_row {
+                row.redundant = false;
+            }
+        }
+    }
+
+    fn inherited_blank_cell(&self, tag: Tag<'_>, column: u32) -> Result<bool> {
+        if tag.name != b"c" || tag.kind != Kind::Empty || !self.columns_known {
+            return Ok(false);
+        }
+        for attribute in Attributes::new(tag.attrs) {
+            if !matches!(attribute?.0, b"r" | b"s") {
+                return Ok(false);
+            }
+        }
+        let index = tag
+            .attr(b"s")?
+            .map(|value| -> Result<usize> { Ok(std::str::from_utf8(value)?.parse()?) })
+            .transpose()?
+            .unwrap_or(0);
+        let explicit = self.styles.get(index);
+        let inherited = self
+            .columns
+            .get(column)
+            .and_then(|definition| definition.cell_xf.as_ref());
+        Ok(
+            explicit.is_some_and(|style| style.non_font_style_id.is_some())
+                && explicit == inherited,
+        )
+    }
+
+    fn finish_row(&mut self) {
+        let Some(row) = self.pending_row.take() else {
+            return;
+        };
+        if row.redundant {
+            self.redundant_inherited_rows |= row.explicit_cells.is_some();
+            return;
+        }
+        self.band_bottom = self
+            .band_bottom
+            .max(row.index.saturating_add(1).min(1_048_576));
+        if let Some(area) = row.explicit_cells {
+            include(&mut self.explicit_cells, area.top, area.left);
+            include(&mut self.explicit_cells, area.bottom, area.right);
+        }
+        if let Some(area) = row.visible_cells {
+            self.include_rectangle(area.top, area.left, area.bottom, area.right);
         }
     }
 
@@ -77,6 +196,12 @@ impl<'a> VisualBounds<'a> {
         };
         match tag.local() {
             b"col" => {
+                if self.rows_started {
+                    self.inheritance_namespace_known = false;
+                    if let Some(row) = &mut self.pending_row {
+                        row.redundant = false;
+                    }
+                }
                 self.columns_known &= tag.name == b"col" && tag.kind == Kind::Empty;
                 let number = |name| -> Result<u32> {
                     Ok(
@@ -103,10 +228,20 @@ impl<'a> VisualBounds<'a> {
                 });
             }
             b"row" => {
+                self.finish_row();
+                if !self.rows_started {
+                    self.columns.finalize();
+                    self.rows_started = true;
+                }
                 let row: u32 =
                     std::str::from_utf8(tag.attr(b"r")?.context("Missing row coordinate")?)?
                         .parse()?;
-                self.band_bottom = self.band_bottom.max(row.saturating_add(1).min(1_048_576));
+                self.pending_row = Some(PendingRow {
+                    index: row,
+                    redundant: self.default_row_attributes(tag)? && self.columns_known,
+                    explicit_cells: None,
+                    visible_cells: None,
+                });
                 if let Some(index) = row_style {
                     self.row_styles.insert(index);
                 }
@@ -116,7 +251,14 @@ impl<'a> VisualBounds<'a> {
                     std::str::from_utf8(tag.attr(b"r")?.context("Missing cell coordinate")?)?;
                 let (row, column) = super::conditional_formatting::cell_address(address)
                     .context("Invalid cell coordinate")?;
-                include(&mut self.explicit_cells, row, column);
+                let inherited = self.pending_row.as_ref().is_some_and(|row| row.redundant)
+                    && self.inherited_blank_cell(tag, column)?;
+                if let Some(pending) = &mut self.pending_row {
+                    pending.redundant &= inherited && pending.index == row;
+                    include(&mut pending.explicit_cells, row, column);
+                } else {
+                    include(&mut self.explicit_cells, row, column);
+                }
             }
             _ => {}
         }
@@ -150,7 +292,11 @@ impl<'a> VisualBounds<'a> {
                 let (row, column) = super::conditional_formatting::cell_address(address)
                     .filter(|(row, column)| *row > 0 && *column > 0)
                     .context("Invalid styled cell coordinate")?;
-                include(&mut self.bounds, row, column);
+                if let Some(pending) = &mut self.pending_row {
+                    include(&mut pending.visible_cells, row, column);
+                } else {
+                    include(&mut self.bounds, row, column);
+                }
             }
             b"row" if crate::regression::xml_views::truth(tag.attr(b"customFormat")?) => {
                 let row: u32 =
@@ -234,6 +380,7 @@ impl<'a> VisualBounds<'a> {
         finite: Rectangle,
         allowed: bool,
     ) -> bool {
+        self.finish_row();
         if !allowed
             || !self.columns_known
             || !self.row_styles_known
@@ -307,6 +454,7 @@ impl<'a> VisualBounds<'a> {
         finite: Rectangle,
         allow_uniform: bool,
     ) {
+        self.finish_row();
         self.columns.finalize();
         let uniform = allow_uniform
             && self.columns_known
@@ -342,6 +490,148 @@ impl<'a> VisualBounds<'a> {
 mod tests {
     use super::*;
     use crate::regression::xml_views::Reader;
+
+    /// Native oracle 173 verifies identical inherited formatting and distinct
+    /// row-format, empty-font, fill and height counterexamples independently.
+    #[test]
+    fn blank_column_inheritance_requires_a_closed_default_row() -> Result<()> {
+        let fill = Xf {
+            non_font_style_id: Some(1),
+            font_id: Some(0),
+            fill_id: Some(2),
+            has_visible_fill: true,
+            apply_fill: true,
+            ..Default::default()
+        };
+        let styles = [
+            Xf::default(),
+            fill.clone(),
+            Xf {
+                font_id: Some(2),
+                ..fill.clone()
+            },
+            Xf {
+                non_font_style_id: Some(2),
+                ..fill
+            },
+        ];
+        for (row_attributes, cell, pruned) in [
+            ("", r#"<c r="B1048575" s="1"/>"#, true),
+            (
+                r#"spans="2:2" x14ac:dyDescent="0.25""#,
+                r#"<c r="B1048575" s="1"/>"#,
+                true,
+            ),
+            (
+                r#"x14ac:dyDescent="0.3""#,
+                r#"<c r="B1048575" s="1"/>"#,
+                false,
+            ),
+            (
+                r#"ht="15" customHeight="1""#,
+                r#"<c r="B1048575" s="1"/>"#,
+                false,
+            ),
+            (
+                r#"s="1" customFormat="1""#,
+                r#"<c r="B1048575" s="1"/>"#,
+                false,
+            ),
+            (r#"hidden="1""#, r#"<c r="B1048575" s="1"/>"#, false),
+            (r#"outlineLevel="1""#, r#"<c r="B1048575" s="1"/>"#, false),
+            ("", r#"<c r="B1048575" s="2"/>"#, false),
+            ("", r#"<c r="B1048575" s="3"/>"#, false),
+            ("", r#"<c r="B1048575" s="1" t="n"/>"#, false),
+            ("", r#"<c r="B1048575" s="1"/><extLst/>"#, false),
+            ("", r#"<c r="B1048575" s="1"></c>"#, false),
+            ("", r#"<c r="B1048575" s="1"><v>1</v></c>"#, false),
+            ("", r#"<c r="B1048575" s="1"><f>NOW()</f></c>"#, false),
+            (
+                "",
+                r#"<c r="A1048575" s="1"><v>1</v></c><c r="B1048575" s="1"/>"#,
+                false,
+            ),
+            (
+                r#"xmlns:x14ac="urn:foreign" x14ac:dyDescent="0.25""#,
+                r#"<c r="B1048575" s="1"/>"#,
+                false,
+            ),
+            (
+                "",
+                r#"<c r="B1048575" s="1" xmlns:x14ac="urn:foreign"/>"#,
+                false,
+            ),
+        ] {
+            let xml = format!(
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac"><sheetFormatPr defaultRowHeight="15" x14ac:dyDescent="0.25"/><cols><col min="1" max="16384" style="1"/></cols><sheetData><row r="2"><c r="A2" s="1"><v>1</v></c></row><row r="1048575" {row_attributes}>{cell}</row></sheetData></worksheet>"#
+            );
+            let mut bounds = VisualBounds::new(&styles);
+            let mut reader = Reader::<32>::new(xml.as_bytes())?;
+            while let Some(tag) = reader.next()? {
+                bounds.observe_defaults(tag)?;
+                bounds.observe_row_structure(tag);
+                bounds.observe(tag)?;
+            }
+            assert!(bounds.finish_background_bands(
+                &BTreeSet::from([2]),
+                Rectangle::parse("A1:B3")?,
+                true,
+            ));
+            assert_eq!(
+                bounds.redundant_inherited_rows, pruned,
+                "{row_attributes}: {cell}"
+            );
+            assert_eq!(
+                bounds.bounds.unwrap().bottom,
+                if pruned { 3 } else { 1_048_576 },
+                "{row_attributes}: {cell}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn inherited_blank_descent_requires_its_known_default_namespace() -> Result<()> {
+        let fill = Xf {
+            non_font_style_id: Some(1),
+            fill_id: Some(2),
+            has_visible_fill: true,
+            ..Default::default()
+        };
+        let styles = [Xf::default(), fill];
+        for (namespace, default_descent, data_namespace) in [
+            ("urn:foreign", r#"x14ac:dyDescent="0.25""#, ""),
+            (
+                "http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac",
+                "",
+                "",
+            ),
+            (
+                "http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac",
+                r#"x14ac:dyDescent="0.25""#,
+                r#"xmlns:x14ac="urn:foreign""#,
+            ),
+        ] {
+            let xml = format!(
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:x14ac="{namespace}"><sheetFormatPr {default_descent}/><col min="1" max="16384" style="1"/><sheetData {data_namespace}><row r="1048575" x14ac:dyDescent="0.25"><c r="B1048575" s="1"/></row></sheetData></worksheet>"#
+            );
+            let mut bounds = VisualBounds::new(&styles);
+            let mut reader = Reader::<32>::new(xml.as_bytes())?;
+            while let Some(tag) = reader.next()? {
+                bounds.observe_defaults(tag)?;
+                bounds.observe_row_structure(tag);
+                bounds.observe(tag)?;
+            }
+            assert!(bounds.finish_background_bands(
+                &BTreeSet::from([2]),
+                Rectangle::parse("A1:B3")?,
+                true
+            ));
+            assert!(!bounds.redundant_inherited_rows);
+            assert_eq!(bounds.bounds.unwrap().bottom, 1_048_576);
+        }
+        Ok(())
+    }
 
     #[test]
     fn uniform_background_ignores_distant_width_boundaries_but_keeps_overrides() -> Result<()> {
@@ -751,9 +1041,7 @@ mod tests {
             (r#"<c r="Z1000" s="1"/>"#, "A1:Z1000"),
             (r#"<row r="7" s="1" customFormat="1"/>"#, "A1:D22"),
         ] {
-            let xml = format!(
-                r#"<col min="2" max="3" style="1"/><row r="21"/>{extra}"#
-            );
+            let xml = format!(r#"<col min="2" max="3" style="1"/><row r="21"/>{extra}"#);
             let mut bounds = VisualBounds::new(&styles);
             let mut reader = Reader::<32>::new(xml.as_bytes())?;
             while let Some(tag) = reader.next()? {

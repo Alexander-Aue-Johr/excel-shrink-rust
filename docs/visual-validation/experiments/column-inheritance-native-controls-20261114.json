@@ -262,5 +262,18 @@
     "Retain nondefault row geometry and independently qualify descent metadata.",
     "Exercise the actual targeted planner against positive and negative controls before rerunning the frozen corpus pair."
   ],
-  "researcher_reviewed": false
+  "researcher_reviewed": false,
+  "targeted_planner_rule": {
+    "capture_policy": "targeted-content-grid-v37",
+    "qualification": "An entire row must contain only self-closing, attribute-closed empty cells whose complete parsed style equals the inherited column style. Row formatting, explicit geometry, foreign namespaces, unknown children, typed cells, formulas and values preserve the row extent.",
+    "descent": "A row descent attribute qualifies only when byte-equal to the sheet default under the known x14ac namespace. A missing or differing default retains the row. This does not qualify differing PFAS descent metadata.",
+    "integration": "Only repeating-background qualification reports the exclusion. Existing content, merge, object and dependency bounds remain included.",
+    "component_tests": {
+      "passed": 229,
+      "ignored_retained_data": 37,
+      "log": "J:/deltasieve-work/post-icde2027/paper-aligned/inherited-blank-rows-176.log"
+    },
+    "native_planner_verification": "pending",
+    "corpus_rerun": "pending"
+  }
 }

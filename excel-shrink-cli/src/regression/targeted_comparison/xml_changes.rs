@@ -29,6 +29,7 @@ pub(super) struct Sheet {
     pub cf_blank_tail_excluded: bool,
     pub inactive_list_validation_extensions: bool,
     pub inactive_standard_list_validations: bool,
+    pub redundant_inherited_rows: bool,
     pub inactive_stored_views: bool,
     pub stored_view_metadata: Vec<u8>,
     pub bounded_active_filter: bool,
@@ -586,6 +587,9 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                     namespace == b"http://schemas.openxmlformats.org/spreadsheetml/2006/main"
                 })
                 .unwrap_or(standard_namespace);
+            if INCLUDE_CELLS && (data_depth.is_none() || tag.local() == b"sheetData") {
+                visual.observe_defaults(*tag)?;
+            }
             if tag.local() == b"sheetView" && tag.kind != Kind::End {
                 sheet_views += 1;
                 sheet_views_supported &= tag_namespace
@@ -709,6 +713,9 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
             {
                 visual.observe(*tag)?;
             }
+            if INCLUDE_CELLS && data_depth.is_some() {
+                visual.observe_row_structure(*tag);
+            }
             if INCLUDE_CELLS && matches!(tag.kind, Kind::Start | Kind::Empty) {
                 if (tag.local() == b"row" && data_depth.is_some())
                     || (tag.local() == b"col" && columns_depth.is_some())
@@ -802,8 +809,18 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
             }
         }
         match &event {
-            Event::Text(bytes) => merge_order.observe_text(bytes, false),
-            Event::Cdata(bytes) => merge_order.observe_text(bytes, true),
+            Event::Text(bytes) => {
+                merge_order.observe_text(bytes, false);
+                if INCLUDE_CELLS && data_depth.is_some() {
+                    visual.observe_row_text(bytes);
+                }
+            }
+            Event::Cdata(bytes) => {
+                merge_order.observe_text(bytes, true);
+                if INCLUDE_CELLS && data_depth.is_some() {
+                    visual.observe_row_text(bytes);
+                }
+            }
             Event::Tag(_) => {}
         }
         match &mut cells {
@@ -893,6 +910,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         finite,
         background_tail_supported && sheet_views > 0 && sheet_views_supported,
     );
+    model.redundant_inherited_rows = model.background_tail_sampling && visual.redundant_inherited_rows;
     if !model.background_tail_sampling {
         visual.finish_columns(solid_fills, finite, background_tail_supported);
     }
