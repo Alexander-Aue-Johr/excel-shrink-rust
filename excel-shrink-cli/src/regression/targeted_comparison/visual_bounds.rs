@@ -491,6 +491,38 @@ mod tests {
     use super::*;
     use crate::regression::xml_views::Reader;
 
+    #[test]
+    fn horizontal_fill_overrides_are_qualified_only_on_wholly_empty_rows() -> Result<()> {
+        let styles_xml = br#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill></fills><cellXfs><xf fontId="0" fillId="0" borderId="0"/><xf fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/><xf fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment horizontal="fill"/></xf></cellXfs></styleSheet>"#;
+        let original_styles = excel_shrink_core::styles::parse_xfs(styles_xml)?;
+        assert_ne!(original_styles[1], original_styles[2]);
+        let styles = super::super::style_identity::blank_row_visual_styles(styles_xml)?;
+        assert_eq!(styles[1], styles[2]);
+        for (content, pruned) in [("", true), (r#"<c r="A50000" s="2"><v>1</v></c>"#, false)] {
+            let xml = format!(
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="16384" style="1"/></cols><sheetData><row r="50000">{content}<c r="B50000" s="2"/></row></sheetData></worksheet>"#
+            );
+            let mut bounds = VisualBounds::new(&styles);
+            let mut reader = Reader::<32>::new(xml.as_bytes())?;
+            while let Some(tag) = reader.next()? {
+                bounds.observe_defaults(tag)?;
+                bounds.observe_row_structure(tag);
+                bounds.observe(tag)?;
+            }
+            assert!(bounds.finish_background_bands(
+                &BTreeSet::from([2]),
+                Rectangle::parse("A1:B3")?,
+                true
+            ));
+            assert_eq!(bounds.redundant_inherited_rows, pruned);
+            assert_eq!(
+                bounds.bounds.unwrap().bottom,
+                if pruned { 3 } else { 50001 }
+            );
+        }
+        Ok(())
+    }
+
     /// Native oracle 173 verifies identical inherited formatting and distinct
     /// row-format, empty-font, fill and height counterexamples independently.
     #[test]

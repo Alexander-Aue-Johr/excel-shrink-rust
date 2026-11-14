@@ -186,7 +186,7 @@ impl Snapshot {
             Ok(mut entry) => {
                 let mut bytes = Vec::new();
                 entry.read_to_end(&mut bytes)?;
-                let styles = excel_shrink_core::styles::parse_xfs(&bytes)?;
+                let styles = super::style_identity::blank_row_visual_styles(&bytes)?;
                 (bytes, styles)
             }
             Err(zip::result::ZipError::FileNotFound) => (Vec::new(), vec![Default::default()]),

@@ -6,6 +6,108 @@ use sha2::{Digest, Sha256};
 mod components;
 mod tables;
 
+/// Comparison-local styles for a wholly empty row. A horizontal fill alignment
+/// has no text to repeat there. All other XF attributes remain byte-identified.
+/// These identities must never replace the ordinary cell-format identities.
+pub(super) fn blank_row_visual_styles(bytes: &[u8]) -> Result<Vec<excel_shrink_core::models::Xf>> {
+    let mut styles = excel_shrink_core::styles::parse_xfs(bytes)?;
+    let mut reader = Reader::<128>::new(bytes)?;
+    let Some(root) = reader.next()? else {
+        return Ok(styles);
+    };
+    if root.name != b"styleSheet"
+        || root.attr(b"xmlns")?
+            != Some(b"http://schemas.openxmlformats.org/spreadsheetml/2006/main")
+    {
+        return Ok(styles);
+    }
+    let Some(table) = tables::Table::read(bytes, b"cellXfs", b"xf")? else {
+        return Ok(styles);
+    };
+    if !table.supported || table.entries.len() != styles.len() {
+        return Ok(styles);
+    }
+    let mut groups = std::collections::HashMap::new();
+    let first_group = u32::try_from(styles.len()).context("Too many visual styles")?;
+    for (index, range) in table.entries.iter().enumerate() {
+        let style = &mut styles[index];
+        if style.non_font_style_id.is_none() {
+            continue;
+        }
+        // Unqualified records retain exact index equality, independently of the
+        // normalized groups, so an unfamiliar child cannot acquire an exemption.
+        style.non_font_style_id = Some(index as u32);
+        if let Some(key) = blank_row_format_key(&bytes[range.clone()])? {
+            let next = first_group + groups.len() as u32;
+            style.non_font_style_id = Some(*groups.entry(key).or_insert(next));
+            style.fills_across_selection = false;
+        }
+    }
+    Ok(styles)
+}
+
+fn blank_row_format_key(bytes: &[u8]) -> Result<Option<[u8; 32]>> {
+    let mut reader = Reader::<32>::new(bytes)?;
+    let mut attributes = Vec::new();
+    let mut fill_alignment = false;
+    let mut previous_end = 0;
+    while let Some(tag) = reader.next()? {
+        if !bytes[previous_end..tag.start]
+            .iter()
+            .all(u8::is_ascii_whitespace)
+        {
+            return Ok(None);
+        }
+        previous_end = tag.end;
+        match (tag.depth, tag.name, tag.kind) {
+            (0, b"xf", Kind::Start | Kind::Empty) => {
+                for attribute in Attributes::new(tag.attrs) {
+                    let (name, value) = attribute?;
+                    if name.contains(&b':') || name == b"xmlns" {
+                        return Ok(None);
+                    }
+                    attributes.push((name.to_vec(), value.to_vec()));
+                }
+            }
+            (1, b"alignment", Kind::Empty) if !fill_alignment => {
+                let attrs = Attributes::new(tag.attrs).collect::<Result<Vec<_>>>()?;
+                if attrs.as_slice() != [(b"horizontal".as_slice(), b"fill".as_slice())] {
+                    return Ok(None);
+                }
+                fill_alignment = true;
+            }
+            (0, b"xf", Kind::End) => {}
+            _ => return Ok(None),
+        }
+    }
+    if !bytes[previous_end..].iter().all(u8::is_ascii_whitespace) {
+        return Ok(None);
+    }
+    attributes.sort();
+    if attributes.windows(2).any(|pair| pair[0].0 == pair[1].0) {
+        return Ok(None);
+    }
+    if fill_alignment {
+        if attributes
+            .iter()
+            .filter(|(name, value)| name == b"applyAlignment" && value == b"1")
+            .count()
+            != 1
+        {
+            return Ok(None);
+        }
+        attributes.retain(|(name, _)| name != b"applyAlignment");
+    }
+    let mut hash = Sha256::new();
+    for (name, value) in attributes {
+        hash.update((name.len() as u64).to_le_bytes());
+        hash.update(name);
+        hash.update((value.len() as u64).to_le_bytes());
+        hash.update(value);
+    }
+    Ok(Some(hash.finalize().into()))
+}
+
 /// Identify simple solid fills for the uniform-background extent proof.
 /// Patterned, gradient and extended fill records remain conservative.
 pub(super) fn solid_fill_ids(bytes: &[u8]) -> Result<std::collections::BTreeSet<u32>> {
@@ -242,6 +344,33 @@ fn hex(identity: &[u8; 32]) -> [u8; 64] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_row_fill_alignment_has_a_closed_comparison_local_identity() -> anyhow::Result<()> {
+        let base = br#"<xf fontId="0" fillId="7" borderId="0" xfId="0" applyFill="1"/>"#;
+        let aligned = br#"<xf fontId="0" fillId="7" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment horizontal="fill"/></xf>"#;
+        assert_eq!(
+            super::blank_row_format_key(base)?,
+            super::blank_row_format_key(aligned)?
+        );
+        for unsupported in [
+                br#"<xf fontId="0" applyAlignment="1"><alignment horizontal="fill" wrapText="1"/></xf>"#.as_slice(),
+                br#"<xf fontId="0" applyAlignment="1"><alignment horizontal="fill"/><protection locked="1"/></xf>"#,
+                br#"<xf fontId="0"><alignment horizontal="fill"/></xf>"#,
+                br#"<xf fontId="0" applyAlignment="0"><alignment horizontal="fill"/></xf>"#,
+                br#"<xf fontId="0" applyAlignment="1" applyAlignment="0"><alignment horizontal="fill"/></xf>"#,
+                br#"<xf fontId="0" applyAlignment="1"><alignment xmlns="urn:foreign" horizontal="fill"/></xf>"#,
+                br#"<xf fontId="0" applyAlignment="1">unrecognized text<alignment horizontal="fill"/></xf>"#,
+            ] {
+                assert!(super::blank_row_format_key(unsupported)?.is_none());
+            }
+        let changed_font = br#"<xf fontId="1" fillId="7" borderId="0" xfId="0" applyFill="1"/>"#;
+        assert_ne!(
+            super::blank_row_format_key(base)?,
+            super::blank_row_format_key(changed_font)?
+        );
+        Ok(())
+    }
 
     #[test]
     fn background_proof_accepts_only_plain_solid_fills() -> anyhow::Result<()> {

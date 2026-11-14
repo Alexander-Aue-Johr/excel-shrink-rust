@@ -290,6 +290,19 @@
     "geometry_differences": 0,
     "images_hash_verified": 6,
     "interpretation": "A pure horizontal-fill alignment override remains pixel-identical on completely empty rows, including row 50000. A text-fill continuation control changes pixels at the same geometry, requiring the entire row to be empty before excluding this distinction.",
-    "implementation_status": "Not yet enabled. Existing exact-style qualification remains unchanged."
+    "implementation_status": "Implemented in targeted-content-grid-v38. Ordinary cell-format identities remain unchanged. A comparison-local visual style group permits only an isolated horizontal=fill child with applyAlignment=1, on wholly empty rows. Native corpus replay pending.",
+    "component_tests": {
+      "passed": 231,
+      "ignored_retained_data": 37,
+      "log": "J:/deltasieve-work/post-icde2027/paper-aligned/blank-fill-alignment-187.log"
+    },
+    "rejected_normalizations": [
+      "Other alignment attributes or children",
+      "Missing or disabled applyAlignment on the fill child",
+      "Duplicate attributes",
+      "Foreign namespaces",
+      "Non-whitespace text",
+      "Changed font or any other XF attribute"
+    ]
   }
 }
