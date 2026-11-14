@@ -55,10 +55,40 @@ pub(in crate::regression) fn run(args: Args) -> Result<()> {
             "decision_examples":decisions.iter().take(limit).collect::<Vec<_>>(),
             "region_examples":regions.iter().take(limit).collect::<Vec<_>>(),
             "layout":layout,
+            "content_bounds":inspect_content_bounds(&before, &after, limit),
             "visual_verdict":"not_observed"
         }))?
     );
     Ok(())
+}
+
+fn inspect_content_bounds(before: &Snapshot, after: &Snapshot, limit: usize) -> serde_json::Value {
+    let names: BTreeSet<_> = before.sheets.keys().chain(after.sheets.keys()).collect();
+    let mut bounds = super::content_bounds::ContentBounds::default();
+    bounds.include(before);
+    bounds.include(after);
+    let examples: Vec<_> = names
+        .iter()
+        .take(limit)
+        .map(|name| {
+            let describe = |snapshot: &Snapshot| {
+                snapshot.sheets.get(*name).map(|sheet| {
+                    json!({
+                        "visual_bounds":sheet.visual_bounds,
+                        "background_tail_sampling":sheet.background_tail_sampling,
+                        "recorded_rebuild_blockers":sheet.rebuild_blockers,
+                    })
+                })
+            };
+            json!({
+                "sheet":name,
+                "content_envelope":bounds.envelope(name),
+                "before":describe(before),
+                "after":describe(after),
+            })
+        })
+        .collect();
+    json!({"sheet_count":names.len(), "sheet_examples":examples})
 }
 
 fn inspect_layout(before: &Snapshot, after: &Snapshot, limit: usize) -> Result<serde_json::Value> {
@@ -129,6 +159,51 @@ mod tests {
         assert_eq!(limited["logical_region_count"], 1);
         assert_eq!(limited["sheet_examples"], json!([]));
         assert_eq!(limited["region_examples"], json!([]));
+        Ok(())
+    }
+
+    #[test]
+    fn diagnostic_exposes_bounds_without_a_layout_change() -> Result<()> {
+        let sheet = super::super::xml_changes::Sheet {
+            visual_bounds: Some(super::super::content_bounds::Rectangle::parse("A1:XFD100")?),
+            rebuild_blockers: ["legacy drawing".into()].into(),
+            ..Default::default()
+        };
+        let before = Snapshot {
+            sheets: [("Data".into(), sheet)].into(),
+            context: "same".into(),
+            layout_context: "same".into(),
+            cf_context: "same".into(),
+            sheet_names: None,
+            defined_names: None,
+        };
+        let mut after = before.clone();
+        after
+            .sheets
+            .get_mut("Data")
+            .unwrap()
+            .background_tail_sampling = true;
+        let result = inspect_content_bounds(&before, &after, 1);
+        assert_eq!(result["sheet_count"], 1);
+        let example = &result["sheet_examples"][0];
+        assert_eq!(example["content_envelope"]["right"], 16384);
+        assert_eq!(example["before"]["background_tail_sampling"], false);
+        assert_eq!(example["after"]["background_tail_sampling"], true);
+        assert_eq!(
+            example["before"]["recorded_rebuild_blockers"],
+            json!(["legacy drawing"])
+        );
+        assert_eq!(
+            inspect_content_bounds(&before, &after, 0)["sheet_examples"],
+            json!([])
+        );
+        after.sheets.clear();
+        let removed = inspect_content_bounds(&before, &after, 1);
+        assert_eq!(removed["sheet_count"], 1);
+        assert_eq!(
+            removed["sheet_examples"][0]["after"],
+            serde_json::Value::Null
+        );
         Ok(())
     }
 }
