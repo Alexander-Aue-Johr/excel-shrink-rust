@@ -287,7 +287,12 @@ impl Workflow<'_, '_> {
         let mut qualified_legacy_areas = BTreeMap::new();
         let digest = crate::regression::artifact_cache::hash_file(path)?;
         for sheet in plan.sheets.into_iter()
-            .filter(|sheet| sheet.drawing_fallback_required)
+            .filter(|sheet| {
+                sheet.drawing_fallback_required
+                    || xml.sheets.get(&sheet.sheet).is_some_and(|state| {
+                        state.bottom == 1_048_576 || state.right == 16_384
+                    })
+            })
         {
             let (lines, icons, notes) = match super::ole_metadata::line_frames(path, &sheet.sheet) {
                 Ok(lines) => (lines, Vec::new(), Vec::new()),

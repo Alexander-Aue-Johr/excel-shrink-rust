@@ -51,6 +51,15 @@
   "next_requirement": "Validate the v35 capture-planning integration with native hidden/visible controls and repeat the real PDX Trading case before deploying it to corpus workers. XML visibility alone is insufficient.",
   "integrated_source_policy": "targeted-content-grid-v35",
   "integration_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-metadata-130.log",
+  "native_integration_controls": {
+    "initial_run": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-native-controls-132-receipts.json",
+    "initial_limitation": "Hidden and visible controls completed, but no full-grid content envelope was present, so neither exercised native bounds qualification.",
+    "background_control_abort": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-controls-133-abort.json",
+    "background_control_planned_regions": 1152,
+    "finding": "A legacy note can block finite background sampling without setting drawing_fallback_required. Qualification must also consider sheets whose actual XML snapshot reaches a full-grid boundary.",
+    "cleanup": "The owned test MemoryJob controller was stopped. All recorded descendants were subsequently absent. Protected user Excel remained alive.",
+    "corrected_native_replay_pending": true
+  },
   "qualification_component_tests": {
     "xml_reader": "excel-shrink-cli/src/regression/targeted_comparison/ole_metadata/legacy_notes.rs",
     "native_validator": "excel-shrink-cli/src/regression/targeted_comparison/reference_objects.rs",
