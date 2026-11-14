@@ -270,7 +270,8 @@ function appendPlanningDetails(list, observation) {
       ['clipped_to_content', 'Clipped to content'],
       ['background_tail_sampling', 'Uniform background tail sampling'],
       ['cf_blank_tail_excluded', 'Conditional-formatting blank tail excluded'],
-      ['inactive_list_validation_extensions', 'Inactive list-validation metadata qualified'],
+      ['inactive_list_validation_extensions', 'Inactive extended list-validation metadata qualified'],
+      ['inactive_standard_list_validations', 'Inactive standard list-validation metadata qualified'],
     ]) {
       if (planning[key] == null) continue;
       metrics.append(element('dt', '', label), element('dd', '', String(planning[key])));
