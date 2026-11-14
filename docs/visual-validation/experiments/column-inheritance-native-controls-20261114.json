@@ -273,7 +273,23 @@
       "ignored_retained_data": 37,
       "log": "J:/deltasieve-work/post-icde2027/paper-aligned/inherited-blank-rows-176.log"
     },
-    "native_planner_verification": "pending",
-    "corpus_rerun": "pending"
+    "native_planner_verification": "Four negative controls detected in native attempts 178 and 182. Positive rows were normalized by Excel, so these controls do not demonstrate activation of the new exclusion.",
+    "corpus_rerun": "Attempt 179 stopped after 291.12 seconds and 334 captures because the dominant envelope remained unchanged. Completed baseline 167 remains authoritative."
+  },
+  "alignment_override_followup": {
+    "diagnosis": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\cookstove-inheritance-mismatch-diagnosis-184.json",
+    "native_proof": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\blank-fill-alignment-native-proof-186.json",
+    "native_reference_sha256": "a08fd595ed050fdf9fbec2deeaccbf67f7aeda40addf8eb7a91689eeb1f2b2f1",
+    "input_sha256": {
+      "original": "eabca0055cc4692c4881c83c26eb95119a056627c46739f283d07f6fc65e8918",
+      "candidate": "6cfec85397bc9f066fd26b44e50f8b1c948467f2caca4d1e098d9e82b34e5ceb"
+    },
+    "positive_blank_regions": 2,
+    "positive_pixel_differences": 0,
+    "text_fill_negative_has_pixel_differences": true,
+    "geometry_differences": 0,
+    "images_hash_verified": 6,
+    "interpretation": "A pure horizontal-fill alignment override remains pixel-identical on completely empty rows, including row 50000. A text-fill continuation control changes pixels at the same geometry, requiring the entire row to be empty before excluding this distinction.",
+    "implementation_status": "Not yet enabled. Existing exact-style qualification remains unchanged."
   }
 }
