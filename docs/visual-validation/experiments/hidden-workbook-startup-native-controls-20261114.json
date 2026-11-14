@@ -1,0 +1,172 @@
+{
+  "scope": "Synthetic private-desktop startup controls. New fixtures were generated for each attempt. Successful controls are distinct from corpus comparisons.",
+  "before": {
+    "attempt": 202,
+    "receipt": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\window-chart-startup-202-receipts.json",
+    "sha256": "991d49c97e3689d1be4aceb67c8b137e3c871cdf9b7cf27efb230ca61b6e4c0f",
+    "cases": [
+      {
+        "case": "visible-worksheet",
+        "window_visibility": "visible",
+        "chart_first": false,
+        "input_sha256": "b829e17f571f2d35e4f359516589bae14a60cf5ab81ce578ae61fb046820b16a",
+        "started": 1794638325.4133134,
+        "finished": 1794638340.7246063,
+        "returncode": 0,
+        "job_counters": {
+          "peak_job_committed_bytes": 1572044800,
+          "peak_process_committed_bytes": 454553600,
+          "cpu_user_seconds": 10.59375,
+          "cpu_kernel_seconds": 8.90625,
+          "active_processes": 0
+        },
+        "scope": "Synthetic native reference control with an explicit worksheet area. Watchdog outcomes are unverified cases, not visual comparison verdicts."
+      },
+      {
+        "case": "visible-chart",
+        "window_visibility": "visible",
+        "chart_first": true,
+        "input_sha256": "a773709cea6ff2cfe57d7a20fabff557ea877da247ef60dab4b749bd277afa2e",
+        "started": 1794638340.7326574,
+        "finished": 1794638353.750558,
+        "returncode": 0,
+        "job_counters": {
+          "peak_job_committed_bytes": 1640255488,
+          "peak_process_committed_bytes": 459128832,
+          "cpu_user_seconds": 11.09375,
+          "cpu_kernel_seconds": 7.3125,
+          "active_processes": 0
+        },
+        "scope": "Synthetic native reference control with an explicit worksheet area. Watchdog outcomes are unverified cases, not visual comparison verdicts."
+      },
+      {
+        "case": "hidden-worksheet",
+        "window_visibility": "hidden",
+        "chart_first": false,
+        "input_sha256": "fa5fca4070b6d0af24233c9623b2c2b5c5af82b400268afb5217ea45f2c3b2f6",
+        "started": 1794638353.756962,
+        "finished": 1794638399.7983985,
+        "returncode": 1,
+        "job_counters": {
+          "peak_job_committed_bytes": 1516797952,
+          "peak_process_committed_bytes": 424730624,
+          "cpu_user_seconds": 9.515625,
+          "cpu_kernel_seconds": 11.140625,
+          "active_processes": 0
+        },
+        "scope": "Synthetic native reference control with an explicit worksheet area. Watchdog outcomes are unverified cases, not visual comparison verdicts."
+      },
+      {
+        "case": "hidden-chart",
+        "window_visibility": "hidden",
+        "chart_first": true,
+        "input_sha256": "f232fc3b756ee32728d53049ce4c5de2eb3dbe25e00b354d2d4a9e0d9ce92c14",
+        "started": 1794638399.8064394,
+        "finished": 1794638446.0288098,
+        "returncode": 1,
+        "job_counters": {
+          "peak_job_committed_bytes": 1545375744,
+          "peak_process_committed_bytes": 403709952,
+          "cpu_user_seconds": 10.53125,
+          "cpu_kernel_seconds": 11.78125,
+          "active_processes": 0
+        },
+        "scope": "Synthetic native reference control with an explicit worksheet area. Watchdog outcomes are unverified cases, not visual comparison verdicts."
+      }
+    ]
+  },
+  "after": {
+    "attempt": 204,
+    "receipt": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\window-chart-startup-204-receipts.json",
+    "sha256": "c54c96ec358783f26bdfad3823649023c14e7a0b73d8b6bb85a2112feabcece0",
+    "cases": [
+      {
+        "case": "visible-worksheet",
+        "window_visibility": "visible",
+        "chart_first": false,
+        "input_sha256": "6d376761d4e9fd0b0a50d42de1a31bca0618953c80f2b1738fc501ef1046ca5e",
+        "started": 1794638784.0417333,
+        "finished": 1794638798.0626843,
+        "returncode": 0,
+        "job_counters": {
+          "peak_job_committed_bytes": 1646723072,
+          "peak_process_committed_bytes": 454868992,
+          "cpu_user_seconds": 10.4375,
+          "cpu_kernel_seconds": 7.46875,
+          "active_processes": 0
+        },
+        "scope": "Synthetic native reference control with an explicit worksheet area. Watchdog outcomes are unverified cases, not visual comparison verdicts."
+      },
+      {
+        "case": "visible-chart",
+        "window_visibility": "visible",
+        "chart_first": true,
+        "input_sha256": "baad40de2366e28aa2494c6c4357e29979fec4627b7123ed0b6726746222c98b",
+        "started": 1794638798.0722392,
+        "finished": 1794638810.0939817,
+        "returncode": 0,
+        "job_counters": {
+          "peak_job_committed_bytes": 1677484032,
+          "peak_process_committed_bytes": 458682368,
+          "cpu_user_seconds": 10.15625,
+          "cpu_kernel_seconds": 7.796875,
+          "active_processes": 0
+        },
+        "scope": "Synthetic native reference control with an explicit worksheet area. Watchdog outcomes are unverified cases, not visual comparison verdicts."
+      },
+      {
+        "case": "hidden-worksheet",
+        "window_visibility": "hidden",
+        "chart_first": false,
+        "input_sha256": "b4ed44c496298eb257679f503e5adf45b139de7450ed97e4b688438757c9fba3",
+        "started": 1794638810.1021342,
+        "finished": 1794638822.1201162,
+        "returncode": 0,
+        "job_counters": {
+          "peak_job_committed_bytes": 1640873984,
+          "peak_process_committed_bytes": 448471040,
+          "cpu_user_seconds": 12.84375,
+          "cpu_kernel_seconds": 12.484375,
+          "active_processes": 0
+        },
+        "scope": "Synthetic native reference control with an explicit worksheet area. Watchdog outcomes are unverified cases, not visual comparison verdicts."
+      },
+      {
+        "case": "hidden-chart",
+        "window_visibility": "hidden",
+        "chart_first": true,
+        "input_sha256": "11f21ad5986b8be0890ea253c6df93609ee7f7f91e3aa9615a5ae573be3c9a10",
+        "started": 1794638822.1267126,
+        "finished": 1794638834.1443605,
+        "returncode": 0,
+        "job_counters": {
+          "peak_job_committed_bytes": 1605685248,
+          "peak_process_committed_bytes": 460992512,
+          "cpu_user_seconds": 10.359375,
+          "cpu_kernel_seconds": 8.203125,
+          "active_processes": 0
+        },
+        "scope": "Synthetic native reference control with an explicit worksheet area. Watchdog outcomes are unverified cases, not visual comparison verdicts."
+      }
+    ]
+  },
+  "setup_failure": {
+    "attempt": 203,
+    "reason": "Copied office-capture directory without sibling src/regression/archive_processes.ps1, causing resident preflight failure. No Excel comparison verdict."
+  },
+  "source_change": "PrepareCapture makes private workbook windows visible before starting Office.js; inputs remain untouched.",
+  "component_verification": "workbook-selection.tests.ps1 passed, including hidden windows and source SHA preservation.",
+  "corpus_retry": {
+    "receipt": "stage50to80-local-window-recovery-205-receipts.json",
+    "name": "502b630efc6e0898e4187db31b97d358221ce57bfe1457d3e94e40ee5f5165be.xlsx",
+    "wall_seconds": 48.0278067,
+    "original_regions": 23,
+    "candidate_regions": 23,
+    "original_charts": 4,
+    "candidate_charts": 4,
+    "different_regions": 0,
+    "retained_export": "E:/deltasieve-retained/post-icde2027/stage50to80-window-recovery-206-native-webp",
+    "previous_outcome": "open_batch did not reply within 180 seconds",
+    "scope": "Completed selected regions and charts. No claim of whole-workbook pixel equality."
+  }
+}

@@ -72,7 +72,7 @@ function Fixture([string]$ns, [string]$prefix, [bool]$withViews = $true) {
     $declaration = if ($prefix) { 'xmlns:' + $prefix + '="' + $ns + '"' } else { 'xmlns="' + $ns + '"' }
     $relationships = if ($ns.StartsWith('http://purl.')) { 'http://purl.oclc.org/ooxml/officeDocument/relationships' } else { 'http://schemas.openxmlformats.org/officeDocument/2006/relationships' }
     $views = '<@P@sheetViews><@P@sheetView workbookViewId="0" tabSelected="1" zoomScale="85"><@P@pane xSplit="1" ySplit="2" state="frozen"/><@P@selection activeCell="C4" sqref="C4"/></@P@sheetView><@P@sheetView workbookViewId="1" tabSelected="1"/></@P@sheetViews>'.Replace('@P@', $p)
-    $workbookViews = if ($withViews) { '<@P@bookViews><@P@workbookView activeTab="0" firstSheet="0" xWindow="25"/><@P@workbookView activeTab="1" firstSheet="0" xWindow="50"/></@P@bookViews>' } else { '' }
+    $workbookViews = if ($withViews) { '<@P@bookViews><@P@workbookView activeTab="0" firstSheet="0" xWindow="25" visibility="hidden"/><@P@workbookView activeTab="1" firstSheet="0" xWindow="50" visibility="veryHidden"/></@P@bookViews>' } else { '' }
     $targetViews = if ($withViews) { '<@P@sheetViews><@P@sheetView workbookViewId="0" tabSelected="0" zoomScale="90"><@P@selection activeCell="B3" sqref="B3"/></@P@sheetView></@P@sheetViews>'.Replace('@P@', $p) } else { '' }
     return @{
         '[Content_Types].xml' = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/worksheets/hidden.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/alpha.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/custom-name.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'
@@ -107,6 +107,7 @@ try {
                 Assert-Equal $properties.GetAttribute('showObjects') 'all' 'Preserve object visibility'
                 foreach ($view in $book.SelectNodes('//*[local-name()="workbookView"]')) {
                     Assert-Equal $view.GetAttribute('activeTab') '2' 'Active ordinal must not be sheetId or filename'
+                    Assert-Equal $view.GetAttribute('visibility') 'visible' 'Private workbook windows must allow Office.js startup'
                     Assert-Equal $view.GetAttribute('firstSheet') '0' 'Tab strip position must remain unchanged'
                 }
                 foreach ($name in $parts.Keys) {

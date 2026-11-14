@@ -208,6 +208,9 @@ public static class CaptureWorkbook
         foreach (XmlElement view in workbookViews)
         {
             view.SetAttribute("activeTab", (index - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // Office.js cannot finish workbook identity verification without an
+            // open workbook window. This preparation edits private capture copies.
+            view.SetAttribute("visibility", "visible");
         }
         return new InitialSelection { Workbook = workbook, SheetParts = sheetParts, SelectedPart = selectedPart, ViewCount = workbookViews.Count };
     }
