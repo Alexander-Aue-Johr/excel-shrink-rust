@@ -164,11 +164,13 @@ impl Snapshot {
         Self::read_with_qualified_drawings(path, scratch, bounded_drawings, &BTreeSet::new())
     }
 
+    /// Legacy objects require a closed XML family and native qualification.
+    /// Hidden-note qualification rejects all OLE objects before reaching here.
     pub(super) fn read_with_qualified_drawings(
         path: &Path,
         scratch: &Path,
         bounded_drawings: &BTreeSet<String>,
-        bounded_icons: &BTreeSet<String>,
+        bounded_legacy_objects: &BTreeSet<String>,
     ) -> Result<Self> {
         let plan = build_workbook_visual_plan(path)?;
         let mut archive = ZipArchive::new(File::open(path)?)?;
@@ -204,7 +206,7 @@ impl Snapshot {
                 &style_identity,
                 &solid_fills,
                 !sheet.drawing_fallback_required || bounded_drawings.contains(&sheet.sheet),
-                bounded_icons.contains(&sheet.sheet),
+                bounded_legacy_objects.contains(&sheet.sheet),
             )?;
             sheets.insert(sheet.sheet, model);
         }
@@ -487,7 +489,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     style_identity: &super::style_identity::StyleIdentity,
     solid_fills: &BTreeSet<u32>,
     drawings_bounded: bool,
-    icons_bounded: bool,
+    legacy_objects_bounded: bool,
 ) -> Result<Sheet> {
     let mut visual = super::visual_bounds::VisualBounds::new(styles);
     let mut model = Sheet::default();
@@ -526,7 +528,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         let stored_view_metadata = stored_views.observe(&event)?;
         let active_filter_metadata = active_filter.observe(&event)?;
         if let Event::Tag(tag) = &event {
-            if icons_bounded && tag.depth == 1 && tag.name == b"oleObjects"
+            if legacy_objects_bounded && tag.depth == 1 && tag.name == b"oleObjects"
                 && tag.kind == Kind::Start
             {
                 inside_qualified_icon_metadata = true;
@@ -559,7 +561,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                     && reason != "worksheet formula"
                     && !(reason == "unsupported worksheet extension" && data_depth.is_none())
                     && !(tag.name == b"drawing" && drawings_bounded)
-                    && !(icons_bounded && matches!(tag.name, b"legacyDrawing" | b"oleObjects"))
+                    && !(legacy_objects_bounded && matches!(tag.name, b"legacyDrawing" | b"oleObjects"))
                     && !(tag.name == b"conditionalFormatting" && tag.depth == 1)
                     && filter_bounds.is_none()
                 {
@@ -1470,7 +1472,7 @@ mod tests {
         let styles = excel_shrink_core::styles::parse_xfs(styles_xml)?;
         let identity = super::super::style_identity::StyleIdentity::read(styles_xml)?;
         let fills = super::super::style_identity::solid_fill_ids(styles_xml)?;
-        for (bounded, icons_bounded, extra, expected_bottom) in [
+        for (bounded, legacy_objects_bounded, extra, expected_bottom) in [
             (true, false, "", 80),
             (false, false, "", 1_048_576),
             (true, false, "<tableParts count=\"0\"/>", 1_048_576),
@@ -1486,7 +1488,7 @@ mod tests {
             let mut archive = ZipArchive::new(File::open(&path)?)?;
             let model = read_sheet::<true>(
                 &mut archive, "sheet.xml", 80, 20, None, &styles, &identity, &fills,
-                bounded, icons_bounded,
+                bounded, legacy_objects_bounded,
             )?;
             assert_eq!(model.visual_bounds.unwrap().bottom, expected_bottom);
             assert!(!model.rebuild_blockers.is_empty());

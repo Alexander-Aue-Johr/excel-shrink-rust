@@ -370,6 +370,19 @@ impl ExcelHost {
         self.call(json!({"kind":"reference_objects", "lane":lane.key(), "sheet":sheet}), telemetry)
     }
 
+    /// Include COM note visibility because Office.js shapes can omit visible notes.
+    pub(super) fn legacy_note_objects(
+        &mut self,
+        lane: LaneId,
+        sheet: &str,
+        telemetry: &Telemetry,
+    ) -> Result<Value> {
+        self.call(json!({
+            "kind":"reference_objects", "lane":lane.key(), "sheet":sheet,
+            "legacy_notes":true,
+        }), telemetry)
+    }
+
     /// Export the whole chart and its placement, without a worksheet-sized capture.
     pub(super) fn capture_chart(
         &mut self,

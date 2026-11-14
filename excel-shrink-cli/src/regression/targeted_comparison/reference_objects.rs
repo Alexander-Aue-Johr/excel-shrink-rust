@@ -216,9 +216,123 @@ fn contains(area: Geometry, object: Geometry) -> bool {
         && object.top + object.height <= area.top + area.height
 }
 
+/// Hidden note bodies may be excluded only after a complete native observation.
+/// Their anchor cells remain inside the measured area to retain note indicators.
+pub(super) fn validate_note_sheet(
+    inventory: &Value,
+    sheet: &str,
+    areas: &[Geometry],
+    frames: &[super::ole_metadata::NoteFrame],
+) -> Result<()> {
+    let objects = inventory["objects"].as_array().context("Native objects missing")?;
+    let native = &inventory["legacy_notes"];
+    let notes = native["notes"].as_array().context("Native legacy notes missing")?;
+    ensure!(
+        objects.is_empty()
+            && native["complete"] == true
+            && native["source"] == "native_com"
+            && native["sheet"] == sheet
+            && matches!(native["display_comment_indicator"].as_i64(), Some(0 | -1))
+            && native["owned_excel_pid"].as_u64().is_some_and(|pid| pid > 0)
+            && native["owned_excel_started_unix_ms"].as_u64().is_some_and(|birth| birth > 0)
+            && !frames.is_empty()
+            && frames.len() <= 512
+            && notes.len() == frames.len()
+            && native["note_count"].as_u64() == Some(frames.len() as u64)
+            && native["shape_count"].as_u64() == Some(frames.len() as u64),
+        "Incomplete or mixed native legacy-note inventory"
+    );
+    for area in areas {
+        area.validate()?;
+    }
+    let mut identities = BTreeSet::new();
+    for note in notes {
+        let identity = (
+            note["shape_id"].as_u64().context("Note shape identity missing")?,
+            note["row"].as_u64().context("Note row missing")?,
+            note["column"].as_u64().context("Note column missing")?,
+        );
+        ensure!(
+            identities.insert(identity)
+                && frames.iter().filter(|frame| {
+                    identity == (u64::from(frame.shape_id), u64::from(frame.row), u64::from(frame.column))
+                }).count() == 1
+                && note["visible"] == false
+                && note["shape_visible"].as_i64() == Some(0)
+                && note["shape_kind"].as_i64() == Some(4),
+            "Visible, duplicate or unmatched native legacy note"
+        );
+        let anchor: Geometry = serde_json::from_value(note["anchor_geometry"].clone())?;
+        let anchor = anchor.validate()?;
+        ensure!(
+            areas.iter().any(|area| contains(*area, anchor)),
+            "Legacy-note indicator lies outside the measured area"
+        );
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hidden_notes_require_complete_native_identity_and_anchor_coverage() -> Result<()> {
+        let frame = super::super::ole_metadata::NoteFrame { shape_id: 1026, row: 3, column: 3 };
+        let area = Geometry { top: 0.0, left: 0.0, width: 400.0, height: 200.0 };
+        let inventory = json!({"objects":[],"legacy_notes":{
+            "complete":true,"source":"native_com","sheet":"Notes",
+            "display_comment_indicator":-1,"owned_excel_pid":123,"owned_excel_started_unix_ms":1234,
+            "note_count":1,"shape_count":1,"notes":[{
+                "shape_id":1026,"row":3,"column":3,"visible":false,
+                "shape_visible":0,"shape_kind":4,
+                "anchor_geometry":{"top":30,"left":100,"width":50,"height":15}
+            }]
+        }});
+        let frames = [frame];
+        validate_note_sheet(&inventory, "Notes", &[area], &frames)?;
+        for (key, value) in [
+            ("complete", json!(false)), ("source", json!("officejs")),
+            ("sheet", json!("Other")), ("display_comment_indicator", json!(1)),
+            ("note_count", json!(2)), ("shape_count", json!(2)),
+            ("owned_excel_pid", json!(0)), ("notes", json!([])),
+        ] {
+            let mut changed = inventory.clone();
+            changed["legacy_notes"][key] = value;
+            assert!(validate_note_sheet(&changed, "Notes", &[area], &frames).is_err(), "{key}");
+        }
+        for (key, value) in [
+            ("visible", json!(true)), ("shape_visible", json!(-1)),
+            ("shape_kind", json!(1)), ("shape_id", json!(1027)),
+            ("row", json!(4)), ("column", json!(4)),
+            ("anchor_geometry", json!({"top":300,"left":100,"width":50,"height":15})),
+        ] {
+            let mut changed = inventory.clone();
+            changed["legacy_notes"]["notes"][0][key] = value;
+            assert!(validate_note_sheet(&changed, "Notes", &[area], &frames).is_err(), "{key}");
+        }
+        assert!(validate_note_sheet(&json!({"objects":[]}), "Notes", &[area], &frames).is_err());
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Requires LEGACY_NOTE_NATIVE_PROOF retained native observations"]
+    fn retained_native_notes_accept_hidden_and_reject_visible_bodies() -> Result<()> {
+        let proof: Value = serde_json::from_slice(&std::fs::read(
+            std::env::var("LEGACY_NOTE_NATIVE_PROOF")?,
+        )?)?;
+        let observations = proof["observations"].as_array().context("Observations missing")?;
+        assert_eq!(observations.len(), 6);
+        let area = Geometry { top: 0.0, left: 0.0, width: 1000.0, height: 1000.0 };
+        let frames = [super::super::ole_metadata::NoteFrame { shape_id: 1026, row: 3, column: 3 }];
+        for observation in observations {
+            let inventory = json!({"objects":[],"legacy_notes":observation["legacy_notes"]});
+            let accepted = validate_note_sheet(&inventory, "Note fixture", &[area], &frames).is_ok();
+            assert_eq!(accepted, observation["mode"] != 1, "{observation}");
+            assert_eq!(observation["officejs_object_count"], 0);
+        }
+        Ok(())
+    }
 
     #[test]
     fn qualified_pdf_icon_requires_exact_native_identity_and_padding() -> Result<()> {

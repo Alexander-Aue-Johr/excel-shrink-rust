@@ -284,26 +284,29 @@ impl Workflow<'_, '_> {
         }
         let plan = crate::regression::office_plan::build_workbook_visual_plan(path)?;
         let mut qualified = BTreeSet::new();
-        let mut qualified_icon_areas = BTreeMap::new();
+        let mut qualified_legacy_areas = BTreeMap::new();
         let digest = crate::regression::artifact_cache::hash_file(path)?;
         for sheet in plan.sheets.into_iter()
             .filter(|sheet| sheet.drawing_fallback_required)
         {
-            let (lines, icons) = match super::ole_metadata::line_frames(path, &sheet.sheet) {
-                Ok(lines) => (lines, Vec::new()),
+            let (lines, icons, notes) = match super::ole_metadata::line_frames(path, &sheet.sheet) {
+                Ok(lines) => (lines, Vec::new(), Vec::new()),
                 Err(line_error) => match super::ole_metadata::icon_frames(path, &sheet.sheet) {
-                    Ok(icons) => (Vec::new(), icons),
-                    Err(icon_error) => {
-                        self.comparison.report.native_drawing_bounds.push(serde_json::json!({
-                            "lane": id.key(), "sheet": sheet.sheet, "workbook_sha256": digest,
-                            "stage": "xml_line_qualification", "qualified": false,
-                            "reason": format!("Lines: {line_error:#}; PDF icon: {icon_error:#}"),
-                        }));
-                        continue;
-                    }
+                    Ok(icons) => (Vec::new(), icons, Vec::new()),
+                    Err(icon_error) => match super::ole_metadata::note_frames(path, &sheet.sheet) {
+                        Ok(notes) => (Vec::new(), Vec::new(), notes),
+                        Err(note_error) => {
+                            self.comparison.report.native_drawing_bounds.push(serde_json::json!({
+                                "lane": id.key(), "sheet": sheet.sheet, "workbook_sha256": digest,
+                                "stage": "xml_object_qualification", "qualified": false,
+                                "reason": format!("Lines: {line_error:#}; PDF icon: {icon_error:#}; Notes: {note_error:#}"),
+                            }));
+                            continue;
+                        }
+                    },
                 }
             };
-            if lines.is_empty() && icons.is_empty() {
+            if lines.is_empty() && icons.is_empty() && notes.is_empty() {
                 continue;
             }
             let rectangle = super::content_bounds::Rectangle {
@@ -312,9 +315,11 @@ impl Workflow<'_, '_> {
                 // A line on the first context-row boundary still needs room
                 // for its stroke and rasterization padding.
                 bottom: (sheet.bottom_row.max(icons.iter().map(|icon| icon.anchor_last_row)
-                    .max().unwrap_or(0)) + 2).min(1_048_576),
+                    .max().unwrap_or(0)).max(notes.iter().map(|note| note.row).max().unwrap_or(0))
+                    + 2).min(1_048_576),
                 right: (sheet.base_right_column.max(icons.iter().map(|icon| icon.anchor_last_column)
-                    .max().unwrap_or(0)) + 1).min(16_384),
+                    .max().unwrap_or(0)).max(notes.iter().map(|note| note.column).max().unwrap_or(0))
+                    + 1).min(16_384),
             };
             let area = Candidate {
                 sheet: sheet.sheet.clone(),
@@ -322,11 +327,19 @@ impl Workflow<'_, '_> {
             };
             let host = self.comparison.excel.as_mut()
                 .context("Excel host missing")?;
-            let inventory = host.reference_objects(id, &sheet.sheet, &self.comparison.telemetry)?;
+            let inventory = if notes.is_empty() {
+                host.reference_objects(id, &sheet.sheet, &self.comparison.telemetry)?
+            } else {
+                host.legacy_note_objects(id, &sheet.sheet, &self.comparison.telemetry)?
+            };
             let geometries = host.measure_ranges(
                 &[(id, vec![area.clone()])], &self.comparison.telemetry,
             )?;
-            let result = if icons.is_empty() {
+            let result = if !notes.is_empty() {
+                super::reference_objects::validate_note_sheet(
+                    &inventory, &sheet.sheet, &geometries[0], &notes,
+                )
+            } else if icons.is_empty() {
                 super::reference_objects::validate_line_sheet(&inventory, &geometries[0], &lines)
             } else {
                 super::reference_objects::validate_icon_sheet(&inventory, &geometries[0], &icons)
@@ -334,14 +347,15 @@ impl Workflow<'_, '_> {
             self.comparison.report.native_drawing_bounds.push(serde_json::json!({
                 "lane": id.key(), "sheet": sheet.sheet, "workbook_sha256": digest,
                 "area": area, "geometries": geometries[0], "inventory": inventory,
-                "line_frames": lines, "icon_frames": icons, "qualified": result.is_ok(),
+                "line_frames": lines, "icon_frames": icons, "note_frames": notes,
+                "qualified": result.is_ok(),
                 "reason": result.as_ref().err().map(|error| format!("{error:#}")),
             }));
             if result.is_ok() {
                 // Capture the qualified object area even when cell XML is unchanged.
                 self.requested_candidates.insert(area);
-                if !icons.is_empty() {
-                    qualified_icon_areas.insert(sheet.sheet.clone(), rectangle);
+                if !icons.is_empty() || !notes.is_empty() {
+                    qualified_legacy_areas.insert(sheet.sheet.clone(), rectangle);
                 }
                 qualified.insert(sheet.sheet);
             }
@@ -356,14 +370,13 @@ impl Workflow<'_, '_> {
         }
         // Keep qualified snapshots out of the archive-only audit cache. A later
         // state needs its own native observations even when archive bytes match.
-        let icon_sheets = qualified_icon_areas.keys().cloned().collect();
+        let legacy_sheets = qualified_legacy_areas.keys().cloned().collect();
         let mut bounded = Snapshot::read_with_qualified_drawings(
-            path, &self.comparison.args.output.join("xml-scratch"), &qualified, &icon_sheets,
+            path, &self.comparison.args.output.join("xml-scratch"), &qualified, &legacy_sheets,
         )?;
-        // Keep the independently measured icon area inside later content clipping,
-        // even when its worksheet contains only a few cells above the icon.
-        for (name, area) in qualified_icon_areas {
-            let sheet = bounded.sheets.get_mut(&name).context("Qualified icon sheet missing")?;
+        // Keep icon frames and hidden-note indicator cells inside later clipping.
+        for (name, area) in qualified_legacy_areas {
+            let sheet = bounded.sheets.get_mut(&name).context("Qualified legacy-object sheet missing")?;
             sheet.visual_bounds = Some(match sheet.visual_bounds {
                 Some(previous) => super::content_bounds::Rectangle {
                     top: previous.top.min(area.top), left: previous.left.min(area.left),

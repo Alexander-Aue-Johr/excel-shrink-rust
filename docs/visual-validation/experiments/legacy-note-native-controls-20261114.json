@@ -48,7 +48,20 @@
       }
     ]
   },
-  "next_requirement": "A production qualification must measure all legacy notes in the owned native session, preserve note anchors/indicators, and retain visible/unknown objects in capture planning. XML visibility alone is insufficient.",
+  "next_requirement": "Validate the v35 capture-planning integration with native hidden/visible controls and repeat the real PDX Trading case before deploying it to corpus workers. XML visibility alone is insufficient.",
+  "integrated_source_policy": "targeted-content-grid-v35",
+  "integration_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-metadata-130.log",
+  "qualification_component_tests": {
+    "xml_reader": "excel-shrink-cli/src/regression/targeted_comparison/ole_metadata/legacy_notes.rs",
+    "native_validator": "excel-shrink-cli/src/regression/targeted_comparison/reference_objects.rs",
+    "xml_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-metadata-127.log",
+    "native_validator_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-metadata-128.log",
+    "retained_native_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-metadata-129.log",
+    "retained_native_observations_checked": 6,
+    "accepted_hidden_observations": 4,
+    "rejected_visible_observations": 2,
+    "scope": "Component qualification and source integration. Deployed corpus workers still use v34. Missing native inventory, visible bodies, mismatched identities, mixed shape counts and uncovered anchors are rejected."
+  },
   "primary_reference": "https://learn.microsoft.com/en-us/office/vba/api/excel.xlcommentdisplaymode",
   "optional_native_inventory": {
     "request": {

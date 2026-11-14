@@ -19,6 +19,8 @@ use zip::ZipArchive;
 mod correspondence;
 mod drawing_lines;
 mod icon_frame;
+mod legacy_notes;
+pub(super) use legacy_notes::{read as note_frames, Frame as NoteFrame};
 pub(super) use drawing_lines::Frame as LineFrame;
 pub(super) use icon_frame::{read as icon_frames, Frame as IconFrame};
 pub(super) mod namespaces;
