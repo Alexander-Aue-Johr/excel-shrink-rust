@@ -96,6 +96,34 @@
     "pending_corpus_replay_upgrade_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/pending-replay-runtime-upgrade-142.json",
     "scope": "Both baseline and rerun release builds, same frozen raw pair and host. Upgraded only unstarted recovery and exception-replay lanes. Existing v34 bulk lanes finish their pinned queues."
   },
+  "additional_corpus_replays": {
+    "enron_80_to_90": {
+      "file": "a207d201f2b3eaf748a206bc7c9021f09e93c8bcf8bd3d8d216f77aa1e21daf1.xlsx",
+      "sheet": "inputs",
+      "former_failure": "Unbounded layout plan after rebuilding because a legacy note blocked finite background sampling.",
+      "native_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/stage80to90-note-retry-143-receipts.json",
+      "retained_export": "E:/deltasieve-retained/post-icde2027/stage80to90-replay-146-native-webp",
+      "index_provenance": "The export contains an explicit derived index of the completed standalone native comparison. It is not represented as a native run-command journal.",
+      "workbook_regions_per_partner": 9,
+      "charts_per_partner": 9,
+      "capture_selection_and_transport_ms": 12178,
+      "wall_seconds": 60.06,
+      "stage_coverage": "946 of 965 verified, 19 documented exceptions. New observation awaits the next Atlas snapshot.",
+      "review_status": "Visual review required",
+      "researcher_reviewed": false
+    },
+    "cookstove_remaining_blocker": {
+      "file": "EPA Phase II Cookstove LCA Results - GH_fbb1dbc6645b.xlsx",
+      "sheet": "OLCAexport",
+      "proof": "J:/deltasieve-work/post-icde2027/paper-aligned/cookstove-remaining-validation-fallback-proof-153.json",
+      "native_retry_wall_seconds": 241.31,
+      "qualified_hidden_note_states": 4,
+      "remaining_failure": "Full-grid plan remains because standard and x14 list-validation metadata have full-height application ranges.",
+      "static_counterfactual_without_legacy_note_reference": "Full grid retained.",
+      "static_counterfactual_without_note_and_validation_metadata": "Background sampling becomes finite at 5712 rows and 22 columns.",
+      "scope": "Modified archives are static causal controls only. No altered copy was Excel-opened or accepted as a corpus result. An inactive-validation exclusion still requires native fixtures and guarded implementation."
+    }
+  },
   "empty_line_inventory_control": {
     "abort_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-controls-135-abort.json",
     "finding": "The line reader returns an empty successful inventory for a note-only worksheet. The family dispatcher must treat that as no line qualification and continue to PDF icons and legacy notes.",
