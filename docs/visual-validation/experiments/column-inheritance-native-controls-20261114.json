@@ -290,7 +290,7 @@
     "geometry_differences": 0,
     "images_hash_verified": 6,
     "interpretation": "A pure horizontal-fill alignment override remains pixel-identical on completely empty rows, including row 50000. A text-fill continuation control changes pixels at the same geometry, requiring the entire row to be empty before excluding this distinction.",
-    "implementation_status": "Implemented in targeted-content-grid-v38. Ordinary cell-format identities remain unchanged. A comparison-local visual style group permits only an isolated horizontal=fill child with applyAlignment=1, on wholly empty rows. Native corpus replay pending.",
+    "implementation_status": "Native targeted-content-grid-v38 planner verification passed. Frozen Cookstove replay 190 is running.",
     "component_tests": {
       "passed": 231,
       "ignored_retained_data": 37,
@@ -303,6 +303,18 @@
       "Foreign namespaces",
       "Non-whitespace text",
       "Changed font or any other XF attribute"
-    ]
+    ],
+    "release_binary_sha256": "e0a51821fb0f3e1fb8783d9f2b5b289e2a34e117de6203e4f054f80f60190090",
+    "native_planner_proof": "J:/deltasieve-work/post-icde2027/paper-aligned/blank-fill-alignment-native-planner-proof-189.json",
+    "native_planner_result": {
+      "old_extent_bottom": 50001,
+      "new_extent_bottom_maximum": 5,
+      "blank_sheet_regions_per_partner": 0,
+      "text_continuation_regions_per_partner": 1,
+      "text_continuation_pixel_change_detected": true,
+      "qualification_flag_observed": true,
+      "wall_seconds": 16.017
+    },
+    "corpus_replay": "J:/deltasieve-work/post-icde2027/paper-aligned/run-stageover95-cookstove-fill-alignment-retry-190.py"
   }
 }
