@@ -1,0 +1,266 @@
+{
+  "scope": "Post-ICDE local development. Independent native reference captures for inherited formatting and blank-cell extent qualification.",
+  "motivation": {
+    "workbook": "EPA Phase II Cookstove LCA Results - GH_fbb1dbc6645b.xlsx",
+    "worksheet": "Uncertainty Export",
+    "retained_inventory": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\cookstove-uncertainty-export-inventory-168.json",
+    "current_measured_capture_regions": 3585,
+    "status": "Baseline comparison continues. No new capture suppression implemented."
+  },
+  "fixture_generator": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\run-column-inheritance-reference-173.py",
+  "native_reference": "E:\\deltasieve-work\\post-icde2027\\paper-aligned\\column-inheritance-controls-173\\comparison\\reference.json",
+  "native_reference_sha256": "80a2aa9182ccb794722deae90ee17589ba3ba019607238c908e285f568f29dd7",
+  "input_sha256": {
+    "original": "5667ad552dfb03f9c535a930644f3ac26d53792cb4f42a089cfba085f12e6be7",
+    "candidate": "3473e2634391a79bd950c676fbea7328eada4048fceca5a59cbb6fb6cdc5819c"
+  },
+  "verified_images": 16,
+  "results": [
+    {
+      "sheet": "Inherited fill",
+      "pixels_differ": false,
+      "geometry_differs": false,
+      "original_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "default_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "images": [
+        {
+          "bytes": 4353,
+          "file": "reference-0-O.png",
+          "sha256": "cdcc50e6aedb731681f1cc47708cc71280aee84c842cb0613a49c28942627c09"
+        },
+        {
+          "bytes": 4353,
+          "file": "reference-0-SD.png",
+          "sha256": "cdcc50e6aedb731681f1cc47708cc71280aee84c842cb0613a49c28942627c09"
+        }
+      ]
+    },
+    {
+      "sheet": "Inherited font",
+      "pixels_differ": false,
+      "geometry_differs": false,
+      "original_geometry": {
+        "height": 378.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "default_geometry": {
+        "height": 378.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "images": [
+        {
+          "bytes": 7245,
+          "file": "reference-1-O.png",
+          "sha256": "1580ca4205bb7864a0f72fa399289b8d26821c5e6346732899f41b0066d90c66"
+        },
+        {
+          "bytes": 7245,
+          "file": "reference-1-SD.png",
+          "sha256": "1580ca4205bb7864a0f72fa399289b8d26821c5e6346732899f41b0066d90c66"
+        }
+      ]
+    },
+    {
+      "sheet": "Inherited alignment",
+      "pixels_differ": false,
+      "geometry_differs": false,
+      "original_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "default_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "images": [
+        {
+          "bytes": 4590,
+          "file": "reference-2-O.png",
+          "sha256": "02499d90f6cb227bb1b8de8a32cbe3a9eb89cffa441cea04055ef5ba38d7ed12"
+        },
+        {
+          "bytes": 4590,
+          "file": "reference-2-SD.png",
+          "sha256": "02499d90f6cb227bb1b8de8a32cbe3a9eb89cffa441cea04055ef5ba38d7ed12"
+        }
+      ]
+    },
+    {
+      "sheet": "Inherited border",
+      "pixels_differ": false,
+      "geometry_differs": false,
+      "original_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "default_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "images": [
+        {
+          "bytes": 4626,
+          "file": "reference-3-O.png",
+          "sha256": "7d7891fdfb32510ffc7a3350ada034d0b21fbe3648549717bdf91829119bb72d"
+        },
+        {
+          "bytes": 4626,
+          "file": "reference-3-SD.png",
+          "sha256": "7d7891fdfb32510ffc7a3350ada034d0b21fbe3648549717bdf91829119bb72d"
+        }
+      ]
+    },
+    {
+      "sheet": "Row format precedence",
+      "pixels_differ": true,
+      "geometry_differs": false,
+      "original_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "default_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "images": [
+        {
+          "bytes": 4833,
+          "file": "reference-4-O.png",
+          "sha256": "4d661d0a2dce4ea6eaefb7b4d3a22aa49acb65347af874c78a0604bd34568234"
+        },
+        {
+          "bytes": 4810,
+          "file": "reference-4-SD.png",
+          "sha256": "a6de05467361d2fcf96a121a60de273b4e2759f4c3c4315d4eaa2e03a54c5360"
+        }
+      ]
+    },
+    {
+      "sheet": "Changed empty font",
+      "pixels_differ": true,
+      "geometry_differs": true,
+      "original_geometry": {
+        "height": 211.5,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "default_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "images": [
+        {
+          "bytes": 5265,
+          "file": "reference-5-O.png",
+          "sha256": "b4981e82b0d8154b3b889745ff638d0b7f0141c825711bafaf51472d0e27d932"
+        },
+        {
+          "bytes": 4819,
+          "file": "reference-5-SD.png",
+          "sha256": "1be0b31291ccf5e408201cfa13ddd82374240573872b49fde0b8e9fdc261c625"
+        }
+      ]
+    },
+    {
+      "sheet": "Changed fill",
+      "pixels_differ": true,
+      "geometry_differs": false,
+      "original_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "default_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "images": [
+        {
+          "bytes": 4478,
+          "file": "reference-6-O.png",
+          "sha256": "70b25b963591984e14555027639183d7a2d9fe4eaf997b1914fa619ecbae132c"
+        },
+        {
+          "bytes": 4516,
+          "file": "reference-6-SD.png",
+          "sha256": "241bf7229dc9ecf3f7da939a03936c963b6f29d0e9d8c95987da3eff0dfcf5cc"
+        }
+      ]
+    },
+    {
+      "sheet": "Changed fixed height",
+      "pixels_differ": true,
+      "geometry_differs": true,
+      "original_geometry": {
+        "height": 201.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "default_geometry": {
+        "height": 180.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 390.0
+      },
+      "images": [
+        {
+          "bytes": 5068,
+          "file": "reference-7-O.png",
+          "sha256": "d92b2d36555fb5268b9bd9a8d2162298ba706694d56ad43389ea9caf469fdd23"
+        },
+        {
+          "bytes": 4770,
+          "file": "reference-7-SD.png",
+          "sha256": "eeab6c80f8d45d6c66251840e15d0868fdb26e1f96d86a53c31297a1e5b51a21"
+        }
+      ]
+    }
+  ],
+  "interpretation": [
+    "Explicit empty cells identical to inherited column fill, font, alignment or border produced identical pixels after native rebuild.",
+    "A differing row format changed pixels despite identical range geometry.",
+    "A changed empty-cell font and changed fixed height both changed measured geometry and pixels.",
+    "Changed explicit fill changed pixels despite identical geometry."
+  ],
+  "limitation": "Eight synthetic cases on this Excel host. No general exclusion rule or corpus comparison verdict follows solely from these controls.",
+  "required_before_exclusion": [
+    "Prove exact effective cell-versus-column formatting equivalence with row-format precedence accounted for.",
+    "Keep content, font sentinels, text overflow, merges, objects and conditional-formatting dependencies in the finite extent.",
+    "Retain nondefault row geometry and independently qualify descent metadata.",
+    "Exercise the actual targeted planner against positive and negative controls before rerunning the frozen corpus pair."
+  ],
+  "researcher_reviewed": false
+}
