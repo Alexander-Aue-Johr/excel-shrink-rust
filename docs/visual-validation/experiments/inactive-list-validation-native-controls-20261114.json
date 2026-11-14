@@ -43,7 +43,7 @@
     "component_tests_passed": 227,
     "retained_data_tests_ignored": 37,
     "native_planner_integration_pending": false,
-    "corpus_rerun_pending": true,
+    "corpus_rerun_pending": false,
     "deployed_to_corpus_workers": false
   },
   "native_planner_integration": {
@@ -59,5 +59,30 @@
     "active_guard_result": "The standard and x14 active-list sheets retain full-height bounds while the three inactive list sheets have finite bounds. The owned negative-control job was then stopped before its large plan completed.",
     "missing_selection_control": "J:/deltasieve-work/post-icde2027/paper-aligned/inactive-validation-159-abort.json",
     "selection_requirement": "Qualification uses at least one parsed selection element. Excel omitted the default A1 selection element in the initial fixture, which retained conservative bounds. The explicit A5 control completed successfully."
+  },
+  "completed_release_corpus_retry": {
+    "release_producer_sha256": "eb888d51d5eae430de82643c16ac80095ad4b986f264fb91de3a59fa85cf59c1",
+    "capture_policy": "targeted-content-grid-v36",
+    "native_receipt": "J:\\deltasieve-work\\post-icde2027\\paper-aligned\\stageover95-cookstove-validation-retry-167-receipts.json",
+    "wall_seconds": 2746.128,
+    "capture_selection_and_transport_ms": 2549088,
+    "image_comparisons_ms": 8902,
+    "capture_counts": {
+      "OR": 3664,
+      "OR:charts": 54,
+      "SDR": 3660,
+      "SDR:charts": 54
+    },
+    "different_selected_regions_and_charts": 0,
+    "retained_export": "E:/deltasieve-retained/post-icde2027/stageover95-cookstove-replay-174-native-webp",
+    "verified_deduplicated_retained_images": 181,
+    "owned_processes_remaining": 0,
+    "remaining_long_sheet": "Uncertainty Export",
+    "remaining_long_sheet_regions_per_partner": 3585,
+    "olcaexport_regions_per_partner": 44,
+    "interpretation": "The previously unverified frozen pair now completes with zero recorded differences in selected regions and complete charts. This is completion recovery, not a measured end-to-end speedup over the earlier failing run.",
+    "debug_preparation_aborted": "Attempt 165 was stopped after 524.26 seconds before any capture, then the same frozen pair was restarted with the optimized release build.",
+    "further_qualification": "column-inheritance-native-controls-20261114.json",
+    "scope": "Selected regions and complete charts. No exhaustive all-pixel workbook equivalence claim."
   }
 }
