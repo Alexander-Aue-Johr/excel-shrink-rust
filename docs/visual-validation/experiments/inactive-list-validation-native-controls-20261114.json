@@ -1,0 +1,49 @@
+{
+  "scope": "Post-ICDE local development. Synthetic rendering controls and a retained corpus failure. No paper or published artifact changes.",
+  "case": {
+    "file": "EPA Phase II Cookstove LCA Results - GH_fbb1dbc6645b.xlsx",
+    "sheet": "OLCAexport",
+    "part": "xl/worksheets/sheet28.xml",
+    "native_retry_wall_seconds": 241.31,
+    "failure": "Full-grid capture plan remained after four native hidden-note qualifications.",
+    "active_cell": "I10",
+    "remaining_validation_columns": ["R", "S", "T"],
+    "remaining_validation_last_row": 1048576,
+    "causal_static_proof": "J:/deltasieve-work/post-icde2027/paper-aligned/cookstove-remaining-validation-fallback-proof-153.json",
+    "static_control_without_note_reference": "Full-grid bounds remained.",
+    "static_control_without_note_and_validation_metadata": "Bounds became finite at 5712 rows and 22 columns.",
+    "static_control_limitation": "Modified archives were never Excel-opened or counted as successful corpus comparisons."
+  },
+  "independent_native_reference": {
+    "generator": "J:/deltasieve-work/post-icde2027/paper-aligned/run-inactive-list-validation-reference-155.py",
+    "proof": "J:/deltasieve-work/post-icde2027/paper-aligned/inactive-list-validation-reference-proof-155.json",
+    "receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/inactive-list-validation-controls-155-receipt.json",
+    "producer_sha256": "25cb835409189e4d4ea3ff11a8cc6bda16ddfdd26bdc7a2538b9f78d5c896457",
+    "selection": "Explicit A1:F15 reference areas, independent of candidate selection.",
+    "cases": [
+      {"sheet": "Standard inactive", "changed_pixels": 0},
+      {"sheet": "Extension inactive", "changed_pixels": 0},
+      {"sheet": "Combined inactive", "changed_pixels": 0},
+      {"sheet": "Standard active", "changed_pixels": 289, "observed_difference": "List dropdown arrow"},
+      {"sheet": "Extension active", "changed_pixels": 289, "observed_difference": "List dropdown arrow"},
+      {"sheet": "Changed value", "changed_pixels": 642, "observed_difference": "Independent cell-text edit"}
+    ],
+    "images_hash_verified": 12,
+    "wall_seconds": 14.02,
+    "owned_processes_remaining": 0,
+    "interpretation": "These controls support excluding inactive list UI from the background envelope. Active selections require capture coverage. They establish no claim about untested validation families or arbitrary workbook features."
+  },
+  "source_implementation": {
+    "policy": "targeted-content-grid-v36",
+    "families": ["Standard spreadsheetml dataValidations", "Closed x14 list-validation extension"],
+    "qualification": "Known namespaces, attributes, direct list sources, bounded rule counts and parsed application rectangles. Every recorded active selection must lie outside every rule across both families. Full-height application rectangles alone do not invalidate inactivity.",
+    "rejections": "Active selections, unknown attributes or namespaces, unsupported validation types, indirect/external list sources, invalid ranges, mismatched counts and unfamiliar extension content retain conservative background bounds.",
+    "report_field_added": "inactive_standard_list_validations",
+    "component_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/inactive-validation-158.log",
+    "component_tests_passed": 227,
+    "retained_data_tests_ignored": 37,
+    "native_planner_integration_pending": true,
+    "corpus_rerun_pending": true,
+    "deployed_to_corpus_workers": false
+  }
+}

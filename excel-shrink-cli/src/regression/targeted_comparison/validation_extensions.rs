@@ -32,6 +32,9 @@ pub(super) struct ValidationExtensions {
     containers: usize,
     declared_rules: usize,
     rules: usize,
+    standard_containers: usize,
+    standard_declared_rules: usize,
+    standard_rules: usize,
     path: Vec<String>,
     text: Vec<u8>,
     current: Option<Rule>,
@@ -50,6 +53,9 @@ impl Default for ValidationExtensions {
             containers: 0,
             declared_rules: 0,
             rules: 0,
+            standard_containers: 0,
+            standard_declared_rules: 0,
+            standard_rules: 0,
             path: Vec::new(),
             text: Vec::new(),
             current: None,
@@ -73,7 +79,10 @@ impl ValidationExtensions {
                 Event::Text(bytes) | Event::Cdata(bytes) => bytes,
                 _ => unreachable!(),
             };
-            if matches!(self.path.last().map(String::as_str), Some("f" | "sqref")) {
+            if matches!(self.path.last().map(String::as_str), Some("f" | "sqref"))
+                || (self.path.first().map(String::as_str) == Some("dataValidations")
+                    && self.path.last().map(String::as_str) == Some("formula1"))
+            {
                 if self.text.len() + bytes.len() > 8192 {
                     self.supported = false;
                 } else {
@@ -111,19 +120,32 @@ impl ValidationExtensions {
                     self.selections.extend(selection.unwrap());
                 }
             }
-            if !matches!(tag.local(), b"extLst" | b"ext" | b"AlternateContent") {
+            if !matches!(
+                tag.local(),
+                b"dataValidations" | b"extLst" | b"ext" | b"AlternateContent"
+            ) {
                 return Ok(());
             }
-            if tag.local() != b"extLst" || tag.depth != 1 || self.extension_roots != 0 {
+            if tag.depth != 1
+                || (tag.local() == b"dataValidations" && self.standard_containers != 0)
+                || (tag.local() != b"dataValidations"
+                    && (tag.local() != b"extLst" || self.extension_roots != 0))
+            {
                 self.supported = false;
                 return Ok(());
             }
-            self.extension_roots += 1;
+            if tag.local() == b"extLst" {
+                self.extension_roots += 1;
+            }
         }
         self.path.push(std::str::from_utf8(tag.local())?.to_owned());
         let path = self.path.join("/");
         let expected_namespace = match path.as_str() {
-            "extLst" | "extLst/ext" => MAIN,
+            "extLst"
+            | "extLst/ext"
+            | "dataValidations"
+            | "dataValidations/dataValidation"
+            | "dataValidations/dataValidation/formula1" => MAIN,
             "extLst/ext/dataValidations"
             | "extLst/ext/dataValidations/dataValidation"
             | "extLst/ext/dataValidations/dataValidation/formula1" => X14,
@@ -139,6 +161,39 @@ impl ValidationExtensions {
             return Ok(());
         }
         self.supported &= match path.as_str() {
+            "dataValidations" => {
+                self.standard_containers += 1;
+                self.standard_declared_rules = tag
+                    .attr(b"count")?
+                    .and_then(|value| std::str::from_utf8(value).ok())
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(0);
+                self.standard_containers == 1
+                    && (1..=64).contains(&self.standard_declared_rules)
+                    && self.standard_declared_rules + self.declared_rules <= 64
+                    && allowed_attributes(*tag, &[b"count"])?
+            }
+            "dataValidations/dataValidation" => {
+                let areas = tag
+                    .attr(b"sqref")?
+                    .and_then(|value| std::str::from_utf8(value).ok())
+                    .and_then(conditional_formatting::application_areas)
+                    .filter(|areas| !areas.is_empty() && areas.len() <= 32);
+                let has_areas = areas.is_some();
+                self.current = Some(Rule {
+                    references: 1,
+                    areas: areas.unwrap_or_default(),
+                    ..Rule::default()
+                });
+                has_areas && self.list_attributes(*tag)?
+            }
+            "dataValidations/dataValidation/formula1" => {
+                self.text.clear();
+                let rule = self.current.as_mut().unwrap();
+                rule.formulas += 1;
+                rule.values += 1;
+                rule.formulas == 1 && allowed_attributes(*tag, &[])?
+            }
             "extLst" => allowed_attributes(*tag, &[])?,
             "extLst/ext" => {
                 self.extensions += 1;
@@ -156,6 +211,7 @@ impl ValidationExtensions {
                     .unwrap_or(0);
                 self.containers == 1
                     && (1..=64).contains(&self.declared_rules)
+                    && self.standard_declared_rules + self.declared_rules <= 64
                     && allowed_attributes(*tag, &[b"count"])?
             }
             "extLst/ext/dataValidations/dataValidation" => {
@@ -191,6 +247,7 @@ impl ValidationExtensions {
             let (key, value) = attribute?;
             match key {
                 b"type" => {}
+                b"sqref" if self.path.first().map(String::as_str) == Some("dataValidations") => {}
                 b"allowBlank" | b"showInputMessage" | b"showErrorMessage"
                     if matches!(value, b"0" | b"1" | b"false" | b"true") => {}
                 b"xr:uid"
@@ -211,17 +268,15 @@ impl ValidationExtensions {
     fn close(&mut self, local: &[u8]) {
         match local {
             b"f" => self.supported &= list_source_is_reference(&self.text),
+            b"formula1" if self.path.first().map(String::as_str) == Some("dataValidations") => {
+                self.supported &= list_source_is_reference(&self.text)
+                    || local_list_source_is_reference(&self.text);
+            }
             b"sqref" => {
                 let areas = std::str::from_utf8(&self.text)
                     .ok()
                     .and_then(conditional_formatting::application_areas);
-                if let Some(areas) = areas.filter(|areas| {
-                    !areas.is_empty()
-                        && areas.len() <= 32
-                        && areas
-                            .iter()
-                            .all(|area| area.bottom < 1_048_576 && area.right < 16_384)
-                }) {
+                if let Some(areas) = areas.filter(|areas| !areas.is_empty() && areas.len() <= 32) {
                     self.current.as_mut().unwrap().areas = areas;
                 } else {
                     self.supported = false;
@@ -234,8 +289,13 @@ impl ValidationExtensions {
                     && rule.references == 1
                     && !rule.areas.is_empty();
                 self.areas.extend(rule.areas);
-                self.rules += 1;
-                self.supported &= self.rules <= self.declared_rules;
+                if self.path.first().map(String::as_str) == Some("dataValidations") {
+                    self.standard_rules += 1;
+                    self.supported &= self.standard_rules <= self.standard_declared_rules;
+                } else {
+                    self.rules += 1;
+                    self.supported &= self.rules <= self.declared_rules;
+                }
             }
             _ => {}
         }
@@ -248,10 +308,14 @@ impl ValidationExtensions {
     pub fn background_supported(&self) -> bool {
         self.supported
             && self.path.is_empty()
-            && (self.extension_roots == 0
-                || (self.extensions == 1
-                    && self.containers == 1
-                    && self.rules == self.declared_rules
+            && ((self.extension_roots == 0 && self.standard_containers == 0)
+                || ((self.extension_roots == 0
+                    || (self.extensions == 1
+                        && self.containers == 1
+                        && self.rules == self.declared_rules))
+                    && (self.standard_containers == 0
+                        || (self.standard_containers == 1
+                            && self.standard_rules == self.standard_declared_rules))
                     && self.selections_supported
                     && !self.selections.is_empty()
                     && self.selections.iter().all(|cell| {
@@ -267,6 +331,19 @@ impl ValidationExtensions {
     pub fn qualified_extensions(&self) -> bool {
         self.extension_roots > 0 && self.background_supported()
     }
+
+    pub fn qualified_standard(&self) -> bool {
+        self.standard_containers > 0 && self.background_supported()
+    }
+}
+
+fn local_list_source_is_reference(bytes: &[u8]) -> bool {
+    let bytes = bytes.trim_ascii();
+    let bytes = bytes.strip_prefix(b"=").unwrap_or(bytes);
+    std::str::from_utf8(bytes)
+        .ok()
+        .and_then(conditional_formatting::application_areas)
+        .is_some_and(|areas| areas.len() == 1)
 }
 
 fn allowed_attributes(tag: Tag<'_>, allowed: &[&[u8]]) -> Result<bool> {
@@ -334,6 +411,74 @@ mod tests {
         Ok(())
     }
 
+    const STANDARD: &str = r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+      xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"
+      xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"
+      xmlns:xr="http://schemas.microsoft.com/office/spreadsheetml/2014/revision">
+      <sheetViews><sheetView workbookViewId="0"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>
+      <sheetData/>
+      <dataValidations count="1"><dataValidation type="list" allowBlank="1"
+        showInputMessage="1" showErrorMessage="1" sqref="B2:B1048576">
+        <formula1>$E$1:$E$2</formula1>
+      </dataValidation></dataValidations></worksheet>"#;
+
+    #[test]
+    fn full_height_lists_require_inactivity_in_both_metadata_families() -> Result<()> {
+        assert!(inspect(STANDARD)?.qualified_standard());
+        assert!(!inspect(STANDARD)?.qualified_extensions());
+        assert!(
+            !inspect(&STANDARD.replace("activeCell=\"A1\"", "activeCell=\"B3\""))?
+                .background_supported()
+        );
+        let extended = SHEET.replace("B26:C27", "C2:C1048576");
+        assert!(inspect(&extended)?.qualified_extensions());
+        assert!(inspect(&SHEET.replace("B26:C27", "B:B"))?.qualified_extensions());
+        assert!(
+            !inspect(&extended.replace("activeCell=\"D42\"", "activeCell=\"C3\""))?
+                .background_supported()
+        );
+        let extension =
+            &extended[extended.find("<extLst>").unwrap()..extended.rfind("</worksheet>").unwrap()];
+        let combined = STANDARD.replace("</worksheet>", &format!("{extension}</worksheet>"));
+        assert!(inspect(&combined)?.qualified_standard());
+        assert!(inspect(&combined)?.qualified_extensions());
+        for active in ["B3", "C3"] {
+            assert!(!inspect(
+                &combined.replace("activeCell=\"A1\"", &format!("activeCell=\"{active}\""))
+            )?
+            .background_supported());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn standard_validation_rejects_unknown_or_ambiguous_rules() -> Result<()> {
+        for (from, to) in [
+            ("type=\"list\"", "type=\"custom\""),
+            ("count=\"1\"", "count=\"2\""),
+            ("B2:B1048576", "B2:B1048577"),
+            ("B2:B1048576", "A1:XFD1048576"),
+            ("$E$1:$E$2", "ListName"),
+            ("$E$1:$E$2", "A1junk"),
+            ("$E$1:$E$2", "INDIRECT(\"ListName\")"),
+            ("$E$1:$E$2", "[Book.xlsx]Lookups!$A$1"),
+            ("allowBlank=\"1\"", "allowBlank=\"1\" prompt=\"Message\""),
+            ("<formula1>", "<formula1 xmlns=\"urn:future\">"),
+            ("</dataValidation>", "<futureFeature/></dataValidation>"),
+        ] {
+            assert!(
+                !inspect(&STANDARD.replace(from, to))?.background_supported(),
+                "{from} -> {to}"
+            );
+        }
+        let duplicate = STANDARD.replace(
+            "</worksheet>",
+            &STANDARD[STANDARD.find("<dataValidations").unwrap()..],
+        );
+        assert!(!inspect(&duplicate)?.background_supported());
+        Ok(())
+    }
+
     #[test]
     fn missing_active_cell_uses_excels_documented_a1_default() -> Result<()> {
         let xml = SHEET.replace("activeCell=\"D42\"", "");
@@ -354,7 +499,6 @@ mod tests {
                 "allowBlank=\"1\" prompt=\"Open message\"",
             ),
             ("count=\"1\"", "count=\"2\""),
-            ("B26:C27", "B:B"),
             ("B26:C27", "A1:XFD1048576"),
             ("Lookups!$B$29:$B$30", ""),
             ("Lookups!$B$29:$B$30", "INDIRECT(\"ListName\")"),

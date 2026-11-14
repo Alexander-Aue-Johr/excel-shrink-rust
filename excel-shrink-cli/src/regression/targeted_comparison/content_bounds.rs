@@ -126,6 +126,7 @@ pub(super) struct Coverage {
     background_tail_sampling: bool,
     cf_blank_tail_excluded: bool,
     inactive_list_validation_extensions: bool,
+    inactive_standard_list_validations: bool,
     inactive_stored_views: bool,
     bounded_active_filter: bool,
 }
@@ -144,6 +145,7 @@ pub(super) struct ContentBounds {
     background_tail_sampling: BTreeSet<String>,
     cf_blank_tail_excluded: BTreeSet<String>,
     inactive_list_validation_extensions: BTreeSet<String>,
+    inactive_standard_list_validations: BTreeSet<String>,
     inactive_stored_views: BTreeSet<String>,
     bounded_active_filters: BTreeSet<String>,
 }
@@ -201,6 +203,9 @@ impl ContentBounds {
             if sheet.inactive_list_validation_extensions {
                 self.inactive_list_validation_extensions.insert(name.clone());
             }
+            if sheet.inactive_standard_list_validations {
+                self.inactive_standard_list_validations.insert(name.clone());
+            }
             if sheet.inactive_stored_views {
                 self.inactive_stored_views.insert(name.clone());
             }
@@ -253,6 +258,7 @@ impl ContentBounds {
             background_tail_sampling: self.background_tail_sampling.contains(sheet),
             cf_blank_tail_excluded: self.cf_blank_tail_excluded.contains(sheet),
             inactive_list_validation_extensions: self.inactive_list_validation_extensions.contains(sheet),
+            inactive_standard_list_validations: self.inactive_standard_list_validations.contains(sheet),
             inactive_stored_views: self.inactive_stored_views.contains(sheet),
             bounded_active_filter: self.bounded_active_filters.contains(sheet),
         }

@@ -28,6 +28,7 @@ pub(super) struct Sheet {
     pub background_tail_sampling: bool,
     pub cf_blank_tail_excluded: bool,
     pub inactive_list_validation_extensions: bool,
+    pub inactive_standard_list_validations: bool,
     pub inactive_stored_views: bool,
     pub stored_view_metadata: Vec<u8>,
     pub bounded_active_filter: bool,
@@ -562,6 +563,9 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                     && !(reason == "unsupported worksheet extension" && data_depth.is_none())
                     && !(tag.name == b"drawing" && drawings_bounded)
                     && !(legacy_objects_bounded && matches!(tag.name, b"legacyDrawing" | b"oleObjects"))
+                    // The validation observer independently rejects active or
+                    // unfamiliar standard rules after reading their full subtree.
+                    && !(tag.name == b"dataValidations" && tag.depth == 1)
                     && !(tag.name == b"conditionalFormatting" && tag.depth == 1)
                     && filter_bounds.is_none()
                 {
@@ -823,6 +827,7 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     uniform_background_supported &= stored_views.supported();
     uniform_background_supported &= active_filter.supported();
     model.inactive_list_validation_extensions = validation_extensions.qualified_extensions();
+    model.inactive_standard_list_validations = validation_extensions.qualified_standard();
     model.inactive_stored_views = stored_views.qualified();
     model.stored_view_metadata = stored_views.metadata_digest();
     let filter_area = active_filter.bounds();
@@ -1521,8 +1526,14 @@ mod tests {
             </x14:dataValidation></x14:dataValidations>
           </ext></extLst></worksheet>"#;
         let xml = std::str::from_utf8(xml)?;
+        let standard = r#"<dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="B2:C1048576"><formula1>$O$5:$O$15</formula1></dataValidation></dataValidations>"#;
+        let combined = xml.replace("<extLst>", &format!("{standard}<extLst>"));
         for (body, sampled) in [
             (xml.to_owned(), true),
+            (xml.replace("B26:C27", "B26:C1048576"), true),
+            (combined.clone(), true),
+            (combined.replace("activeCell=\"D42\"", "activeCell=\"B42\""), false),
+            (combined.replace("type=\"list\" allowBlank=\"1\" sqref", "type=\"custom\" allowBlank=\"1\" sqref"), false),
             (xml.replace("</c>", "<extLst><ext uri=\"future\"/></extLst></c>"), false),
             (xml.replace("activeCell=\"D42\"", "activeCell=\"B26\""), false),
         ] {
