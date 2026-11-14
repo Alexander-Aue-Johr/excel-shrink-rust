@@ -48,7 +48,7 @@
       }
     ]
   },
-  "next_requirement": "Validate the v35 capture-planning integration with native hidden/visible controls and repeat the real PDX Trading case before deploying it to corpus workers. XML visibility alone is insufficient.",
+  "next_requirement": "Build and pin the release runtime before boundary-controlled corpus deployment. Preserve the PDX findings for visual review. XML visibility alone is insufficient.",
   "integrated_source_policy": "targeted-content-grid-v35",
   "integration_test_log": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-metadata-130.log",
   "native_integration_controls": {
@@ -58,7 +58,29 @@
     "background_control_planned_regions": 1152,
     "finding": "A legacy note can block finite background sampling without setting drawing_fallback_required. Qualification must also consider sheets whose actual XML snapshot reaches a full-grid boundary.",
     "cleanup": "The owned test MemoryJob controller was stopped. All recorded descendants were subsequently absent. Protected user Excel remained alive.",
-    "corrected_native_replay_pending": true
+    "corrected_native_replay_pending": false,
+    "hidden_control_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-native-controls-137-receipts.json",
+    "hidden_control_regions_after": 1,
+    "hidden_control_wall_seconds": 28.02,
+    "hidden_control_independent_cell_edit_retained": true,
+    "visible_control_proof": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-visible-rejection-138.json",
+    "visible_control_result": "All four native workbook states rejected bounds qualification. The owned test job was then terminated before completing the deliberately conservative large capture plan."
+  },
+  "pdx_native_rerun": {
+    "proof": "J:/deltasieve-work/post-icde2027/paper-aligned/stage50to80-pdx-note-qualification-139-proof.json",
+    "source_revision": "272e5fce15f282177f4fc240a3e338b6e68927be",
+    "worksheet_regions_before": 257,
+    "worksheet_regions_after": 1,
+    "workbook_regions_before": 262,
+    "workbook_regions_after": 6,
+    "capture_selection_and_transport_before_ms": 243280,
+    "capture_selection_and_transport_after_ms": 3392,
+    "rerun_wall_seconds": 46.03,
+    "note_indicator_anchor": "B37",
+    "native_states_qualified": 4,
+    "review_status": "Visual review required",
+    "researcher_reviewed": false,
+    "timing_scope": "Same frozen raw pair and host. Baseline used release, rerun used debug. Separate invocations can recalculate volatile formulas differently. No final visual classification is inferred from the reduced capture count."
   },
   "empty_line_inventory_control": {
     "abort_receipt": "J:/deltasieve-work/post-icde2027/paper-aligned/legacy-note-controls-135-abort.json",
