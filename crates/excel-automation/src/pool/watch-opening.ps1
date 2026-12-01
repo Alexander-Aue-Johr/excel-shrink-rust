@@ -6,16 +6,37 @@ param(
 $ErrorActionPreference = 'Stop'
 
 function Read-WorkerJson([string]$Path) {
-    try {
-        return ([IO.File]::ReadAllText($Path) | ConvertFrom-Json)
-    } catch [IO.FileNotFoundException] {
-        return $null
-    } catch [IO.IOException] {
-        $code = $_.Exception.HResult -band 0xffff
-        if ($code -eq 32 -or $code -eq 33) { return $null }
-        throw
+    for ($attempt = 0; $attempt -lt 5; $attempt++) {
+        $stream = $null
+        $reader = $null
+        try {
+            # Status files are immutable after publication and replaced by rename.
+            # Allow the writer to replace a file while this reader finishes its snapshot.
+            $sharing = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+            $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, $sharing)
+            $reader = [IO.StreamReader]::new($stream, [Text.Encoding]::UTF8, $true)
+            return ($reader.ReadToEnd() | ConvertFrom-Json)
+        } catch [IO.FileNotFoundException] {
+            return $null
+        } catch [UnauthorizedAccessException] {
+            # A just-replaced Windows file can briefly be delete-pending. Persistent
+            # access failures must still fail the monitor instead of hiding a bad ACL.
+            if ($attempt -eq 4) { throw }
+            Start-Sleep -Milliseconds 100
+        } catch [IO.IOException] {
+            $code = $_.Exception.HResult -band 0xffff
+            if ($code -eq 32 -or $code -eq 33) {
+                Start-Sleep -Milliseconds 50
+                return $null
+            }
+            throw
+        } finally {
+            if ($null -ne $reader) { $reader.Dispose() }
+            elseif ($null -ne $stream) { $stream.Dispose() }
+        }
     }
 }
+
 try {
     Add-Type -Path (Join-Path $PSScriptRoot 'TargetedOpeningDialogs.cs')
     Import-Module (Join-Path $PSScriptRoot 'OpeningDialogKinds.psm1') -Force
