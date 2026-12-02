@@ -34,6 +34,13 @@ to basenames while retaining source and export checksums. Publication still
 requires review of corpus labels and diagnostic prose. Full-history browser
 memory remains an explicit limitation of this preparation replay path.
 
+Static preparation replays start automatically at time zero and 1× speed after
+their recording loads. **Replay recorded run** immediately restarts playback at
+zero, including while recorded work is running or after playback reaches the
+end. Its availability follows the actual source run, not the historical status
+currently displayed by playback. **Play replay** at the end also restarts from
+zero. Restarting retains a speed explicitly selected by the viewer.
+
 Each worksheet has a stable color across the worker timeline and Workbook Atlas.
 Hovering either original or optimized columns links their work items to that
 column. Hovering a work item targets the optimized column. Column bodies and

@@ -79,7 +79,7 @@ function Observatory() {
   } | null>(null);
   const [replayTime, setReplayTime] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(0.2);
+  const [playbackRate, setPlaybackRate] = useState(1);
   const seekReplay = useMemo(
     () => (recording ? createReplay(recording.source, recording.events) : null),
     [recording],
@@ -153,7 +153,8 @@ function Observatory() {
           setUpdate(recorded.source);
           setConfig(recorded.source.defaults);
           setRecording(recorded);
-          setReplayTime(recorded.source.elapsed_ms);
+          setReplayTime(0);
+          setPlaying(true);
         })
         .catch((failure) => {
           if (!stopped) setError(String(failure));
@@ -530,14 +531,28 @@ function Observatory() {
             Figure view
           </button>
           <button
-            disabled={active || busy || !liveUpdate?.counts.total}
+            disabled={
+              activeStates.has(liveUpdate?.status ?? "") ||
+              busy ||
+              !liveUpdate?.counts.total
+            }
             onClick={() => void startReplay()}
           >
             Replay recorded run
           </button>
           {replayTime !== null && (
             <>
-              <button onClick={() => setPlaying(!playing)}>
+              <button
+                onClick={() => {
+                  if (
+                    !playing &&
+                    recording &&
+                    replayTime >= recording.source.elapsed_ms
+                  )
+                    setReplayTime(0);
+                  setPlaying(!playing);
+                }}
+              >
                 {playing ? "Pause replay" : "Play replay"}
               </button>
               <select
