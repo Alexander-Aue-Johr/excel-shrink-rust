@@ -10,32 +10,40 @@ use tracing::debug;
 #[derive(Debug, PartialEq, Eq, Hash, Clone)]
 struct DefinedName {
     name: Vec<u8>,
+    definition: DefinitionIdentity,
+}
+
+#[derive(Debug, PartialEq, Eq, Hash, Clone)]
+struct DefinitionIdentity {
     local_sheet_id: Vec<u8>,
+    expression: Vec<u8>,
+    attributes: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
 #[derive(Default)]
 struct KnownDefinedNames {
-    print_area: HashSet<Vec<u8>>,
-    xlnm_print_area: HashSet<Vec<u8>>,
-    print_titles: HashSet<Vec<u8>>,
-    xlnm_print_titles: HashSet<Vec<u8>>,
-    filter_database: HashSet<Vec<u8>>,
-    xlnm_filter_database: HashSet<Vec<u8>>,
-    database: HashSet<Vec<u8>>,
-    xlnm_database: HashSet<Vec<u8>>,
+    print_area: HashSet<DefinitionIdentity>,
+    xlnm_print_area: HashSet<DefinitionIdentity>,
+    print_titles: HashSet<DefinitionIdentity>,
+    xlnm_print_titles: HashSet<DefinitionIdentity>,
+    filter_database: HashSet<DefinitionIdentity>,
+    xlnm_filter_database: HashSet<DefinitionIdentity>,
+    database: HashSet<DefinitionIdentity>,
+    xlnm_database: HashSet<DefinitionIdentity>,
 }
 
 impl KnownDefinedNames {
-    fn record(&mut self, name: &[u8], sheet_id: Vec<u8>) {
-        match name {
-            b"Print_Area" => self.print_area.insert(sheet_id),
-            b"_xlnm.Print_Area" => self.xlnm_print_area.insert(sheet_id),
-            b"Print_Titles" => self.print_titles.insert(sheet_id),
-            b"_xlnm.Print_Titles" => self.xlnm_print_titles.insert(sheet_id),
-            b"_FilterDatabase" => self.filter_database.insert(sheet_id),
-            b"_xlnm._FilterDatabase" => self.xlnm_filter_database.insert(sheet_id),
-            b"Database" => self.database.insert(sheet_id),
-            b"_xlnm.Database" => self.xlnm_database.insert(sheet_id),
+    fn record(&mut self, defined_name: DefinedName) {
+        let definition = defined_name.definition;
+        match defined_name.name.as_slice() {
+            b"Print_Area" => self.print_area.insert(definition),
+            b"_xlnm.Print_Area" => self.xlnm_print_area.insert(definition),
+            b"Print_Titles" => self.print_titles.insert(definition),
+            b"_xlnm.Print_Titles" => self.xlnm_print_titles.insert(definition),
+            b"_FilterDatabase" => self.filter_database.insert(definition),
+            b"_xlnm._FilterDatabase" => self.xlnm_filter_database.insert(definition),
+            b"Database" => self.database.insert(definition),
+            b"_xlnm.Database" => self.xlnm_database.insert(definition),
             _ => false,
         };
     }
@@ -105,12 +113,12 @@ fn find_defined_names_content(workbook_xml: &[u8]) -> Option<Range<usize>> {
 }
 
 fn collect_defined_names(content: &[u8]) -> Result<KnownDefinedNames> {
-    let pattern = Regex::new(r"(?s)<definedName\b([^>]*[^>/])>")?;
+    let pattern = Regex::new(DEFINED_NAME_PATTERN)?;
     let mut known = KnownDefinedNames::default();
 
     for captures in pattern.captures_iter(content) {
         if let Some(defined_name) = defined_name_from_captures(&captures) {
-            known.record(&defined_name.name, defined_name.local_sheet_id);
+            known.record(defined_name);
         }
     }
 
@@ -118,18 +126,18 @@ fn collect_defined_names(content: &[u8]) -> Result<KnownDefinedNames> {
 }
 
 fn mark_duplicates(
-    unprefixed_ids: HashSet<Vec<u8>>,
-    prefixed_ids: &HashSet<Vec<u8>>,
+    unprefixed_definitions: HashSet<DefinitionIdentity>,
+    prefixed_definitions: &HashSet<DefinitionIdentity>,
     unprefixed_name: &[u8],
     duplicates: &mut HashSet<DefinedName>,
 ) {
     duplicates.extend(
-        unprefixed_ids
+        unprefixed_definitions
             .into_iter()
-            .filter(|sheet_id| prefixed_ids.contains(sheet_id))
-            .map(|local_sheet_id| DefinedName {
+            .filter(|definition| prefixed_definitions.contains(definition))
+            .map(|definition| DefinedName {
                 name: unprefixed_name.to_vec(),
-                local_sheet_id,
+                definition,
             }),
     );
 }
@@ -139,7 +147,7 @@ fn remove_duplicate_defined_names<'a>(
     duplicates: &HashSet<DefinedName>,
     stats: &mut CleanupStats,
 ) -> Result<Cow<'a, [u8]>> {
-    let pattern = Regex::new(r"(?s)<definedName\b([^>]*[^>/])>.*?</definedName>")?;
+    let pattern = Regex::new(DEFINED_NAME_PATTERN)?;
     let cleaned = pattern.replace_all(content, |captures: &Captures| {
         replace_defined_name_match(captures, duplicates, stats)
     });
@@ -171,11 +179,15 @@ fn replace_defined_name_match(
     Vec::new()
 }
 
-/// XML attribute order and quote choice must not change a defined name's scope.
+const DEFINED_NAME_PATTERN: &str = r"(?s)<definedName\b([^>]*[^>/])>(.*?)</definedName>";
+
+/// Only matching scope, expression bytes and other attributes prove redundancy.
+/// Equivalent XML spellings may remain; we do not normalize formula expressions.
 fn defined_name_from_captures(captures: &Captures<'_>) -> Option<DefinedName> {
     let mut name = None;
     let mut local_sheet_id = Vec::new();
     let mut scope_seen = false;
+    let mut attributes = Vec::new();
     for attribute in crate::xml::attributes::Attributes::new(captures.get(1)?.as_bytes()) {
         let attribute = attribute.ok()?;
         match attribute.name {
@@ -185,12 +197,17 @@ fn defined_name_from_captures(captures: &Captures<'_>) -> Option<DefinedName> {
                 scope_seen = true;
             }
             b"name" | b"localSheetId" => return None,
-            _ => {}
+            _ => attributes.push((attribute.name.to_vec(), attribute.value.to_vec())),
         }
     }
+    attributes.sort_unstable();
     Some(DefinedName {
         name: name?,
-        local_sheet_id,
+        definition: DefinitionIdentity {
+            local_sheet_id,
+            expression: captures.get(2)?.as_bytes().to_vec(),
+            attributes,
+        },
     })
 }
 
@@ -209,6 +226,49 @@ fn replace_defined_names_content(
 #[cfg(test)]
 mod scope_tests {
     use super::*;
+
+    #[test]
+    fn aliases_with_different_definitions_are_preserved() -> Result<()> {
+        for name in ["Print_Area", "Print_Titles", "_FilterDatabase", "Database"] {
+            let xml = format!(
+                r#"<workbook><definedNames>
+                    <definedName name="{name}" localSheetId="0">Sheet1!$A$1:$B$2</definedName>
+                    <definedName name="_xlnm.{name}" localSheetId="0">Sheet1!$A$1:$B$3</definedName>
+                </definedNames></workbook>"#
+            );
+            assert_eq!(clean_workbook(xml.as_bytes())?, xml.as_bytes(), "{name}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn matching_reference_does_not_discard_different_name_metadata() -> Result<()> {
+        let xml = br#"<workbook><definedNames>
+            <definedName name="Print_Area" localSheetId="0" hidden="1">Sheet1!$A$1</definedName>
+            <definedName name="_xlnm.Print_Area" localSheetId="0">Sheet1!$A$1</definedName>
+        </definedNames></workbook>"#;
+        assert_eq!(clean_workbook(xml)?, xml);
+        Ok(())
+    }
+
+    #[test]
+    fn equivalent_definitions_ignore_attribute_order_and_quote_choice() -> Result<()> {
+        for name in ["Print_Area", "Print_Titles", "_FilterDatabase", "Database"] {
+            let alias = format!(
+                r#"<definedName name="{name}" localSheetId="0" hidden="1" comment="keep">Sheet1!$A$1</definedName>"#
+            );
+            let xml = format!(
+                r#"<workbook><definedNames>{alias}
+                    <definedName comment='keep' hidden='1' localSheetId='0' name='_xlnm.{name}'>Sheet1!$A$1</definedName>
+                </definedNames></workbook>"#
+            );
+            assert_eq!(
+                clean_workbook(xml.as_bytes())?,
+                xml.replace(&alias, "").as_bytes()
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn aliases_on_different_sheets_are_not_duplicates_when_scope_precedes_name() -> Result<()> {
