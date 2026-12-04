@@ -1,8 +1,8 @@
 # Peanut matrices: aggregate conditional formatting reaches the worksheet tail
 
-Status: passive saved-state snapshot and frozen production-selector diagnostics complete.
-The native comparison is still running. No capture-policy change or equivalence
-verdict has been made.
+Status: saved-state audit, frozen selector diagnostics, the actual native
+comparison and four native fixture controls are complete. No capture-policy
+change or general blank-tail exemption has been admitted.
 
 ## Observed case
 
@@ -73,3 +73,54 @@ rules. Unknown rule settings, namespaces, dependencies and geometry must retain
 their conservative behavior. Repeat the actual affected pair with the qualified
 policy and retain the prior attempt and timings. No such rule is admitted by
 this investigation.
+
+## Completed actual comparison and native controls
+
+The actual comparison finished after **1,865.1 seconds**, including retention.
+It retained 2,377 worksheet captures per partner and reported no differences.
+Native and retention jobs exited zero with no active descendants. The current
+producer qualification snapshot1779 independently admits this exact receipt;
+its input/report bindings remain separate from the following private fixtures.
+This is the observed baseline time, not an extrapolation or an optimized run.
+
+Four private runtime97 comparisons then ran at the verified closed lane1
+boundary, while lane2 continued. Lane1 subsequently resumed its 6,259 unstarted
+assignments. The four-profile limit was retained. None of these fixtures is a
+SheetShrink output or contributes corpus coverage.
+
+The fixture matrix includes absent cells, explicitly typed empty text, empty
+formula results, numeric zero, text, an intentional NA() error, Boolean and
+numeric formulas, and a changing aggregate maximum. Each full color-scale
+scope is B5:B200. The first three partners narrow only that scale to B5:B16.
+
+- An otherwise empty tail: **zero changed RGBA pixels**.
+- An explicitly blue-filled, large-font empty B80: **zero changed pixels**.
+  Its ordinary background remains visible after narrowing the scale.
+- A higher-priority ISBLANK rule over B5:B200: **zero changed pixels**.
+  The tail remains visibly pink; another rule's display scope cannot be dropped
+  when narrowing only the color scale.
+- A changed numeric maximum, 20 to 100, with the full scale retained:
+  **4,525 changed pixels**, bounding box [224,108,345,285]. The changed value
+  and colors remain visible; no changed pixels occur below the top 450 image
+  scanlines.
+
+All eight native images measure 369 by 3,601 pixels. Three pairs are exactly
+equal after independent RGBA decoding, and the changed-maximum pair differs.
+All four native and retention jobs closed successfully. Full source hashes,
+bundle verification and raw findings are bound by
+`color-scale-native-controls-qualification-1783-20261204.json`; independent
+pixel evidence and the inspected contact sheet are under
+`V:/deltasieve-work/post-icde2027/color-scale-control-pixels-1785-20261204`.
+
+The initial authoring preview colored empty text differently from native Excel.
+Only the native captures support the observations above. The initial fixture
+draft also serialized its purported absent B10 as a styled empty cell; that
+draft was set aside, and the corrected eight-file set was structurally checked
+to contain no B10 cell before native execution. Its deliberate NA() formula is
+a test input, not a fixture processing failure.
+
+These results support investigating a separate display footprint for a closed
+color-scale rule. They do not establish every color-scale setting, spill
+behavior, namespace, threshold type or interaction. A production rule still
+needs explicit rejection controls and a repeat of the actual workbook before
+any end-to-end speedup can be claimed.
