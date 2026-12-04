@@ -1040,3 +1040,106 @@ The corrected recovery observer remains live with two independent native
 controllers and a maximum of four leased profiles. At the inspected sample it
 has observed 2.86 hours and zero attention samples, not the required 48 hours.
 Check Performance has not started. No Origin or published artifact changes.
+
+
+## Atlas043 derived snapshot, storage guard and resumed native queues
+
+Preparation2263/2264 writes 80,612,157 bytes of cohort/run/reduction/label and
+provenance metadata on I:, without modifying the package tree. All 14,855 paired
+observations bind closed completion receipts; the R10/R11 observation identities
+are identical. Review rebinding2269/2270 preserves all 440 previous worksheet
+annotations and 132 additional region-level assessments. It displays 322 exact
+current bindings across 105 books; 263 unmatched or report-level records stay in
+history. No researcher review is inferred. The first rebinding2267/2268 fails on
+Windows path length; its failed job receipt and partial copies remain. Extended
+paths allow the corrected binder to preserve long historical names unchanged.
+
+The first metadata install2272/2273 also stops on a long-path stat call. A
+closed-job audit permits a corrected, byte-verifying resume2274/2275; matching
+copies are retained rather than overwritten. Its initial 916,010,137-byte
+additional-space estimate proves insufficient: generated HTML/data growth
+reaches the V: reserve while deriving the catalog. The resource guard terminates
+only that owned derivation and leaves the pending marker and all native evidence
+intact. At the inspected low point V: has 34,358,628,352 free bytes, 1,110,016 bytes
+below the 32 GiB threshold. This guard excursion also interrupts two native
+attempts and stops both queues; it must not be hidden by later recovery.
+
+After exact writer-end checks, space recovery2284 transparently compresses the
+closed private cohort JSON, retaining its hash. Compression2287/2288 then
+preserves hashes/lengths of 15,514 independent JSON/HTML copies and saves
+360,884,452 allocated bytes. The earlier compact command2285/2286 rejects the
+extended drive prefix; it changes no contents and its failed record remains.
+Compression2290/2291 applies the same verified lossless filesystem treatment to
+14,573 closed local Atlas042 report HTML files, saving another 323,229,738 bytes.
+This changes allocation only: paths, contents, URLs, source captures and all
+review statuses remain. No submitted/public artifact or Origin changes.
+
+Resume2292/2293 budgets the remaining catalog against already-existing compressed
+HTML and native thumbnail cache, with separate directory/thumbnail/UI/margin
+allowances. It completes under the unchanged reserves and owned 6 GiB derivation
+limit. Link audit2282/2283 checks 180,377 unique in-root targets: no missing or
+outside-root targets. Browser proof2298 follows an actual Flat CSS Equipment
+kachel click into Chart12's OR-to-SDR comparison and inspects both displayed
+native images in full screen. This verifies one real click path, not every UI
+interaction or a scientific review. New local URL:
+`http://127.0.0.1:24836/preview-043/`.
+The server root is
+`G:/deltasieve-atlas/post-icde2027/atlas-v2-current-20261203-032`,
+not `G:/deltasieve-work/post-icde2027/atlas-v2-current-20261204-032`.
+An unused alias was initially created under the latter path. Automatic approval
+review rejected removing that unused alias with only "blocked by policy"; it is
+left in place, and the denied removal is not retried through another route.
+Atlas043 is an R11 snapshot; the subsequent R12 matrix is newer.
+
+The native storage-stop cases are Enron case013579
+`68566a988f45acb204a46bc72fbf4710f126c7f5c1dce22adcd7022ad2740bab.xlsx`
+and Data.gov case034751
+`M0317 Science Hub Data Summary_A-K99g_25921600ca96.xlsx`.
+Their original receipts retain `Exact profile owner remains alive`: the immediate
+post-drain recovery check did not establish owner exit. Later Win32 wait/PID-birth
+checks establish both exact owners ended. Unchanged recovery helper2296 publishes
+certificates bound to their actual drained jobs, lease sessions and exact owners;
+no lease is manually removed. This delayed recovery is not proof of automatic
+recovery at the original boundary. A bounded post-drain wait/retry still needs
+controlled investigation before claiming unattended stability.
+
+Resume2297 preserves all 178/319 prior attempts and explicitly prepends just the
+two resource-interrupted assignments to 4,837/4,741 unstarted assignments.
+The real original-side repair refusal is retained separately and is not silently
+retried or classified unsupported. New native segments are worker1batch0007 and
+worker2batch0003, with the same producer/runtime108, reserves and four-slot pool.
+Both interrupted cases finish `completed_no_differences` on the explicit repeat.
+At the inspected follow-up, both exact new controllers are live and have closed
+14 and 13 no-difference results respectively. No concurrency increase occurs.
+The corrected stability observer records nine attention samples during the
+storage interruption; elapsed time alone cannot qualify this window as clean.
+
+Identity qualification2278/2279 verifies 27 already-closed exact-input Original
+rebuilds with 405 independent negative mutations. Integration2294/2295 checks
+81 additional wrong-binding mutations and preserves all 40,600 rows/history;
+26 previously pending obligations gain native Original rebuild evidence. The
+other record already had identity evidence. No paired pixel comparison is added.
+R12 matrix SHA-256:
+`95704d92a1e754a03d15ee307a61da34afb647c6de0695b227277a632b02d4dd`.
+Identity-original completed count is 12,722; 3,755 changed-output native repeats
+remain at that frozen snapshot. Other open categories are unchanged.
+
+Current findings census2276/2277 independently measures 34 retained regions.
+Four-state context2280/2281 finds matching saved chart XML and matching inspected
+direct sources for four chart-bearing books, while explicit-source inheritance
+remains incomplete. Assessment2289 keeps those as rendering suspicions and the
+worksheet formula-path cases as formula suspicions. One complete 36-pixel chart
+pair is assistant-inspected. Every raw finding stays Visual review required;
+small pixel count, location in a chart and formula dependency are not exclusive
+causal proof. No new true SheetShrink regression is confirmed by this assessment.
+
+Both manuscripts' declaration follow-up is locally committed as 4bf22a11,
+including both named PDFs and main.pdf aliases. All 40 packet manifest entries
+verify. QA2266 renders all 59 pages; five contact sheets and both changed full-size
+pages (SheetShrink16, DeltaSieve29) are inspected without a new visible layout
+defect. PDF SHA-256 values are
+`e89e5e6f921e4594b88b07fd21cf1be53efd62f1a05241dba34d8e294c01f60f`
+and `9da28e16ab7513b1694d5641f0fd4b13db018d3e790c5d1b8855f1bab83a732f`.
+No push/publication occurs. Full SheetShrink coverage, failure resolution,
+48-hour stability qualification and the later Check Performance stage remain
+incomplete.
