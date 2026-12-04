@@ -168,3 +168,48 @@ change against admitted97, including inherited foreign-taskpane handling and
 cell-stream interning, method-rejection controls and safe queue-boundary
 migration. The regular corpus lanes still run97. Neither the three private
 candidate cases nor the authoring fixtures automatically add corpus coverage.
+
+## Local runtime106 admission and first corpus lane
+
+The complete frozen source delta against admitted97 contains 18 files. Review
+separates the color-scale planner and conservative guards, selective owned-pane
+handling, descriptive image/formula diagnostics, Atlas presentation and tests.
+The added cell-stream interning method is currently called only by tests in
+this frozen source; no native scratch-space saving from interning is claimed.
+All 229 non-executable runtime files match the frozen102 bundle.
+
+Four additional native106 comparisons repeated all known corpus workbooks
+with existing foreign taskpanes. They all completed without differences and
+preserved the five inspected foreign-package metadata components in each of 16
+saved states. Independent decoding found 46 exact image pairs and one separately
+verified zero-height observation with no compared image. This is package and
+image evidence on106, not a claim that the foreign add-in executed.
+
+Selected frozen106 suites now contain 91 passing tests and 17 existing ignored
+tests. Seven real native observations pass the pure method gate; 22 mutated
+method/policy/binary/identity/job/inventory/preparation combinations are rejected.
+Integration also preserves admitted97 and the exact historical102 scope.
+The earlier gate-test draft failed during test setup because it assumed a
+`native` key in a path-keyed binary map; the corrected test uses its actual
+values. No native workflow or admission was changed by that setup error.
+
+`runtime-color-scale-v106-admission-1864-20261204.json` grants local comparison-
+runtime admission after these checks. `native_method_v106.py` binds the source,
+native and method-control proofs and delegates prior binaries to their existing
+scopes. This admission does not transfer executions between binaries, establish
+current corpus membership, clear visual findings or prove 48-hour stability.
+
+A verified closed lane-1 boundary retained 16 completed97 comparisons and froze
+its 6,068 unstarted assignments into
+`production-v106-worker1-batch0003-resume-20261204`. It started using the admitted
+binary and the same four-slot pool. The other lane continues97 during initial
+observation. Source queues, failed attempts, prior observations and the old
+runtime remain intact. Evidence qualification checks current input identities
+and full native bundles independently of method admission.
+
+The local manuscripts already record the rule, the actual timing observations,
+fixture evidence and their limits (paper commit 417998d8). The native106 package
+qualification is 1856, independent image/zero-area qualification 1858, reviewed
+source/native readiness 1860, pure method controls 1863, integration 1866 and the
+owned queue-boundary switch 1868. All identifiers refer to 2026-12-04 local
+artifacts. Nothing was published.
