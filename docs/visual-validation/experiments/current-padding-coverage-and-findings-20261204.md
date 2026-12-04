@@ -285,3 +285,62 @@ This remains an unresolved supported-workflow attempt, not a successful visual
 comparison, proof of unsupported input or a SheetShrink-regression verdict. The
 raw failure files remain retained. It must enter the next coverage reconciliation
 and receive a bounded follow-up rather than disappearing from the pending set.
+
+## Native column candidate qualification and local deployment
+
+Build2095 closes successfully from the exact tested source2094. Runtime108 has
+binary SHA-256 `972b5f3aa63ded4d4b5152b86d1f1d5959ac431543c207f098342c5002f32fa8`
+and policy v71; all Office capture assets match admitted runtime107.
+
+The exact current BayClams pair completes in 58.135662 seconds including retention,
+with 64 captures per side, zero chart exports and no differences. The earlier
+complete v107 case took 812.571585 seconds and 1,664 captures per side. The current
+report binds 1,030,922 canonical empty additions, eight inherited-alignment text
+rows, 384 metadata areas per side and 64 retained bands to the complete equal
+height check 1..1,032,214. Capture-selection/transport is 6,464 ms and image
+comparison 83 ms. Qualification2101 rechecks input identities and every retained
+bundle asset. This is one sequential case observation (observed elapsed ratio
+13.98), not a controlled throughput benchmark or a general speedup claim.
+
+The first three generated fixtures fail opening repair and remain failed;
+no prompt is accepted. They expose missing namespace declarations for prefixes
+in markup-compatibility values. Corrected copies restore the original bindings
+without overwriting these inputs. The short-label control is invariant. The
+long-text wrap probe also remains invariant and has no column certificate, so
+it is not accepted as a negative control. The designed font-change control has
+4,648 differing RGBA pixels and no omission certificate. Exact LLM-inspected
+crops show the larger label and a neighboring baseline displacement despite
+unchanged fixed-height row metadata. This is intentional fixture behavior,
+not an additional SheetShrink regression or researcher review.
+
+Native qualification2103 binds four successful workflows and three retained
+fixture failures. Pure gate2104 accepts the four closed workflows and rejects
+34 mutations, including incomplete heights, missing images, missing band/halo
+coverage and uncovered inherited-alignment rows. Its explicit column-proof
+checks supplement the prior paired-workflow gate. Method integration2106 accepts
+four current and three prior-method records. Admission2105 authorizes only the
+local comparison runtime; it creates no automatic corpus credit or 48h claim.
+
+Lane1 stops at a confirmed closed prefix of 290 attempts; all native/retention
+jobs have zero descendants. Its 5,452 unstarted assignments resume on runtime108
+with authoritative producer1919 identities. Lane2 subsequently stops at 323 closed
+attempts (322 no-difference results and the still-open Original external-link
+failure); its 5,355 unstarted assignments resume on runtime108. Old roots, failed
+attempts, findings and stop markers remain retained. Both new lanes use I output,
+maximum two comparisons/four shared profiles and the existing volume/RAM guards.
+
+Both local manuscripts now document the guarded rule and actual times, with an
+abbreviated saved-state XML figure and a checksum-bound evidence packet under
+`papers/shared/evidence/column-wrap-bands`. Paper commit `dc4fe384` includes both
+named PDFs and their main.pdf aliases. Both builds and all 57 page renders close
+with zero owned descendants. Five full changed pages and five overview contact
+sheets were inspected; there are no unresolved references or new layout defects.
+SheetShrink remains 22 pages, SHA-256
+`327eb836d5d48bab5df77f7269c0ddd493369a6491a2924847552f7d075f3f33`;
+DeltaSieve remains 35 pages, SHA-256
+`988c013ed210f058f1fd990be3c50b9bf1f5979b9f8a66dbb2bd24ccbd34cde5`.
+The existing small bibliographic URL box warning is outside the changed text.
+No Origin operation or publication occurred. The current global matrix and Atlas
+still require reconciliation of these method transitions and subsequent cases;
+the corpus validation and 48h goal remain active, and Check Performance has not
+started.
