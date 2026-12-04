@@ -78,3 +78,48 @@ syntax error. The second compiled but its generic wrapper did not handle an
 owned compiler helper remaining alive. Both failed attempts are preserved;
 the final run used the existing helper that records and closes only owned
 `vctip.exe` residue, and both of its jobs closed with exit code zero.
+
+## Retained follow-up: shared differential-format context
+
+A subsequent comparison of
+`statistischer-bericht-binnenschifffahrt-2080400231105.xlsx` (case000732)
+completed without differences in 138.54 seconds. Its original save control
+recorded 5,046,215 changes. Passive copies of the input and saved files were
+retained during that existing comparison; each copy was checked against two
+consecutive identical reads. The input copies also match the closed receipt's
+original and candidate archive hashes. This did not start another Excel process.
+
+In these captured style tables, Excel reduced `cellXfs` from 185 to 139 and
+`dxfs` from 160 to 4. A diagnostic test added to a frozen runtime102 source copy
+ran the actual `StyleIdentity` implementation against the captured styles.
+It found that removing the complete DXF tables in that isolated counterfactual
+made the shared contexts equal. Four sampled style mappings then had equal
+identities; the fifth still differed:
+
+| Original style | Saved style | Original cells using style | Equal without DXFs |
+| ---: | ---: | ---: | --- |
+| 37 | 33 | 5,012,310 | yes |
+| 79 | 64 | 122 | yes |
+| 141 | 101 | 146 | yes |
+| 148 | 115 | 108 | yes |
+| 149 | 110 | 488 | no |
+
+These are style-usage counts, not a proof that every corresponding cell retained
+the same payload. The current shared style context includes the DXF table, so a
+change in that context changes these ordinary cell-format identities as well.
+This gives a concrete explanation for amplification worth addressing, beyond
+merely speeding up key serialization.
+
+No production exception follows from the counterfactual. Differential formats
+can affect conditional rules and table formatting. Any separation of the cell
+payload identity from that shared context must retain the existing complete
+layout/conditional/chart safeguards and explicit evidence of the shared change.
+The remaining distinct style also needs its own explanation.
+
+External evidence:
+`style-context-diagnostic-proof-1645-20261204.json` binds the frozen source,
+closed diagnostic test, captured files, and results;
+`binnenschifffahrt-dxf-context-frontier-1646-20261204.json` binds the closed
+native comparison and original style-usage counts. Both are in the external
+evidence directory above. These diagnostics do not change production rules,
+raw findings, researcher-review status, or validation coverage.
