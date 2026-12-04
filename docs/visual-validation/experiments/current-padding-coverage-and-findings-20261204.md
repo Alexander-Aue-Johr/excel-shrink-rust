@@ -182,3 +182,36 @@ remain unresolved; BayClams still has no admitted capture-omission shortcut.
 Both full Page3 / Diagramm11 images in current I-lane case030277 were also
 inspected by the LLM. The measured 26-pixel difference remains unclassified;
 no automatic or researcher-reviewed harmlessness verdict follows from this.
+
+## Real validation-area inventory and remaining worksheet scope
+
+Candidate2090 extends only capture-area inventory to simple named list sources,
+broken external list references, known prompt/error text and standard any-value
+rules. These forms never receive inactive-background clearance. Function calls,
+compound expressions, unsupported validation types and unfamiliar attributes
+still fail closed. Candidate2089 did not compile because its new retained-file
+test passed a Vec reference instead of a byte slice; this test plumbing was
+corrected before 2090 was frozen.
+
+The retained BayClams replay passes on both OR-rebuilt and SDR-rebuilt states:
+383 validation application areas, including A19:A27, in identical order. The
+first standard rule has 63 areas; each of the other five rules has 64. This is
+an inventory proof, not an assertion that any dropdown or error prompt is
+invisible. Candidate2090 also passes its focused controls and the existing
+targeted suite; its four owned jobs exit with zero remaining processes.
+
+An independent read of the small saved-original sheet finds 1,292 input rows
+in 64 contiguous bands, spanning through row1,032,214. This supports investigating
+band captures instead of intervening blank gaps. It is not a measured optimized
+capture plan or a runtime speedup. Candidate2091 tests a separate known
+worksheet-metadata inventory, retaining
+merges and validation application areas and rejecting formulas, rich cell
+metadata, drawings and unknown worksheet sections/attributes. Its retained-file
+replay passes for both saved states with 384 areas: merge A9:A13 plus all 383
+validation application areas. The focused controls pass, and the targeted suite
+passes with 325 tests and 46 fixture-dependent tests ignored. All three owned
+test jobs exit with zero remaining processes. This includes the unadmitted
+column candidate's ordinary controls, but does not override its failed real
+column-equivalence proof2080. Package-level external-link scope, input-band
+retention, native rendering fixtures and runtime admission remain outstanding.
+The metadata inventory is not connected to production or an omission rule.
