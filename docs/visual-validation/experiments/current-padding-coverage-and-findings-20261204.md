@@ -788,3 +788,88 @@ findings and their current categories, with SHA-256
 `099f88033449d350a346044dae298f18df982c34dc1a0d25ae6f67f4a49dc4ff`.
 Every record remains Visual review required; no researcher review, producer
 fix, automatic waiver or completed-corpus claim follows from this census.
+
+
+## Axis-label controls reproduce the candidate frame without SheetShrink
+
+Control2199 uses current runtime108 and freshly verified producer1919 inputs
+for case017821. One ZIP-comment-only original pair and two actual producer
+pairs each completed with no differing planned captures. All owned native jobs
+and the three separate retention2202 jobs closed with zero active processes.
+The original-only control is explicitly not producer-validation credit.
+
+Assessment2206 compares both historical chart frames to all current frames.
+For both Diagramm1 and Diagramm3, every current frame is pixel-exact to the
+historical candidate image. Each differs from the historical original by
+82 and two pixels respectively. Thus an unchanged original can render the
+candidate frame without SheetShrink. The two current saved candidate states
+also match the earlier candidate's chart XML and direct source maps. This
+supports rendering-context suspicion while retaining the unresolved blank
+source inheritance; it does not establish an exclusive cause or clear either
+historical finding. No researcher review is claimed.
+
+- `axis-label-current-native-control-bundles-2202-20261204.json`, SHA-256
+  `1ec768d7cb8b664866ecea624063c9b9619e96680b1bb80b4623aee3c6af0c36`.
+- `axis-label-current-native-control-assessment-2206-20261204.json`, SHA-256
+  `001a20176a542468292cf7e4cf90f348b296b64df5631204ce104948259dc015`.
+
+The first production lane stopped after 43 no-difference attempts, then resumed
+its 5,101 unstarted assignments as batch0005 using preparation2200. The second
+lane continued throughout. The admission, producer, four-slot pool, two-native-
+comparison maximum and old stop markers/receipts are unchanged.
+
+## New resumed-lane findings: DataPlot identifier changes
+
+Census2208 measures 30 findings in four newly completed workbooks. Four
+worksheet regions in three workbooks have filename or mixed filename/NOW
+value-dependency paths. The other 26 findings occur in DataPlot_e930b3a626d4.xlsx
+(case033365), with two to 25 differing pixels per chart. One complete
+Comparison/Chart1 pair was inspected by the LLM; this is not researcher review.
+
+Context2210 inspects all four saved states and 27 chart parts. The rebuilt
+partners differ in every chart part. Exact XML audit2212 finds 119 attribute
+changes: 112 chart2014 uniqueId values and seven DrawingML field IDs. Apart
+from whitespace-only text, element structures, other attributes and text agree.
+This inventory neither normalizes those identifiers nor proves their references
+harmless. One chart has changed direct sources; 14 missing explicit-source
+entries and 362 unresolved formula entries remain. No automatic capture
+omission or harmlessness rule was added.
+
+- Pixel proof2208 SHA-256:
+  `0fbf7029412b4707e2bb12906c676372f26993f9fbb2451551ef372906bcb4f1`.
+- Context2210 summary SHA-256:
+  `0e70512e4b3c2c3c27817aa334c08b81eb9378429c4f5590367d752d0e2700af`.
+- XML delta2212 proof SHA-256:
+  `affe9270e17ca840e02fb2c762f8d1cba69fad26ac9cd60ac93e9ad6890cc56c`.
+- Assessment2213 SHA-256:
+  `549c1c927645794c53a32517c16e4b1ba2d674ea7601474ae0cbc71f358157f8`.
+
+All 30 findings remain Visual review required, with formula/rendering suspicion
+separated from proof. Both bounded audit jobs finished successfully; no extra
+native workers were needed for the file-only analyses.
+
+## Atlas043 package-only admission with a separate rendering gate
+
+The complete R7 single-stage budget2193 does not fit: 2,715,142,796 estimated
+bytes versus 2,210,836,480 bytes above the V: 32GiB reserve. No whole-build
+admission was issued. Separate package-stage measurement2201 counts 240,636
+file names and 42,169 directory names. Including 904,094,639 copy bytes, a
+4KiB-per-name allowance and 64MiB additional margin gives 2,129,572,783 bytes,
+which fits only the package stage. The rendering and review stages are absent
+from this admission and require a later actual-free-space check.
+
+Preparation2203 freezes the complete 40,600-row R7 matrix and 14,352 retained
+observations. Its completion ledger retains 17,323 qualification records for
+16,410 unique native facts; different verification timestamps are preserved
+without inventing new native executions. Ledger SHA-256:
+`69f86a8251ac18e49b2c9cf5dd5c2641d78ecae85cb5aa02224409425610c789`.
+
+Assembler2204 runs under bounded file job2205, a 12GiB limit and unchanged
+resource guards. It creates only the new local V: Atlas043 package tree,
+verifies copied/linked bytes, and must leave the incomplete marker in place.
+It contains no derived-rendering invocation or URL activation. The old Atlas042
+and all source bytes remain unchanged; images/gzip payloads and thumbnail
+cache may share verified immutable same-volume hardlinks. This section records
+the start of package assembly, not its successful completion or a new usable
+Atlas. Final assembly, review binding, rendering, links and browser checks
+remain pending.
