@@ -1201,3 +1201,20 @@ helper. Its source, controls, rollout and new 48-hour observation are documented
 in [bounded-profile-owner-teardown-20261204.md](bounded-profile-owner-teardown-20261204.md).
 Both updated local manuscripts/PDFs are committed as b40047b7. No Origin or
 published artifact changes occur, and Check Performance has not started.
+
+## R19 incremental native coverage and failure history
+
+The next checksum-bound snapshot qualifies 260 additional paired native observations and 11 exact-input Original rebuild controls. It skips 37 observations already admitted in R16 and keeps three unsuccessful attempts separate. All ordinary-corpus assignments are bound to staged producer1919 inputs, runtime admission, closed native/retention jobs and verified portable bundles. Original-only diagnostic mutations are excluded.
+
+R17 attaches the 260 observations and five direct-declaration scopes (15 negative input-binding checks). R18 admits the 11 identity controls after 165 deliberately invalid fact mutations were rejected; 33 further matrix input-binding checks reject false paired-image claims or foreign hashes. R19 preserves two actual opening failures and one new 180-second recalculation timeout, with six foreign-input controls. Prior observations, findings and histories remain intact. The two successful current taskpane repeats now have evidence in the matrix; the later no-difference chart repeat does not erase its earlier pixel finding.
+
+The full 40,600-row R19 matrix has 9,279 current no-difference comparisons, 5,576 payload-reused no-difference comparisons, 264 current findings, 319 reused findings, and 12,749 native Original-rebuild identity controls. These 28,187 rows have admitted observations or identity evidence; findings can still require visual review. The remaining 12,413 rows include 494 missing producer outputs, which are not automatically unsupported. No corpus completion, Check Performance execution, human review or 48-hour stability qualification is claimed. Atlas043 remains its independently frozen R11 snapshot; it has not been relabelled as R19.
+
+The unchanged regular lanes continue while file-only reconciliation runs under its owned memory job and resource guards. Reconciliation performs no new native comparisons.
+
+- `J:\deltasieve-work\post-icde2027\paper-aligned\qualified-current-runtime108-incremental-2351-20261204-summary.json` — SHA-256 `c984871a4d79fcd3c9127d48e297855c6195894fb4de989ee1139807935f14df`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\current-native-property-integration-2353-20261204.json` — SHA-256 `f4fbcea760e1da7647d89fc9d234a3a7c02b37a6e9a6f1d2be0360176fbe72cd`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\current-identity-snapshot-controls-2355-20261204.json` — SHA-256 `77773efbd33f319b5b409d2458af83d821a2f4c8615577fcb68ccb13e0f71bdd`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\current-identity-snapshot-integration-2357-20261204.json` — SHA-256 `e502c3fbbcd85f92d30e978991db968bdda909f9e193de37a5c27bc62171ed22`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\current-failed-attempt-history-2359-20261204.json` — SHA-256 `6d75c793478ffdf70f74539126404bb68621e43ff98821a8e2cba394d44a1b66`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\coverage-matrix-border-padding-1919-20261204-r19.jsonl.gz` — SHA-256 `7ae65e1dc0c3cd0e273c0dc7bc6788267d708580d4e054ac80cdf15814e3f8ff`
