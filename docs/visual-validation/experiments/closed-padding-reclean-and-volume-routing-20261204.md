@@ -64,3 +64,19 @@ Artifacts are under `J:/deltasieve-work/post-icde2027/paper-aligned/`:
   original and candidate before native processing.
 
 Check Performance has not started. Researcher-review flags were not assigned.
+
+## Subsequent closed control package and lane1 handoff
+
+The 200 corrected Enron attempts subsequently closed: 172 without differences,
+22 with findings, and six failed attempts requiring investigation. Qualification
+2060 independently binds the 194 completed paired reports and the successful
+corrected Data.gov E4LB repeat to current inventory2057, freshly verified inputs,
+retained bundle hashes and the admitted107 native method. Its 195 paired records
+include 22 findings; it retains all six failed attempts separately. This does not
+assign researcher review or classify every small difference as rendering noise.
+
+After the control package closed, lane1 completed one comparison from its old
+remaining queue and stopped at its requested boundary. Controller2053 resumed the
+other 5,742 assignments on I: with current producer inputs. Successful results
+have now been observed from both I: lanes. Controller2052 is terminal; neither
+handoff moved or removed an existing dataset or evidence directory.
