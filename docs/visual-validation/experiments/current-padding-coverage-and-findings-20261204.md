@@ -747,3 +747,44 @@ already been processed before the boundary. The accounting is
 284 closed + 11 reused + 5,060 queued = 5,355 original assignments. The old
 stop marker and receipts remain; the resumed worker uses the same admitted
 runtime and a new I: output root with a G: junction. No existing data moved.
+
+
+## Closed runtime108 lanes: random simulations and unresolved chart labels
+
+Pixel audit2194 covers every finding from the two newly closed lane segments:
+33 regions in 13 workbooks, comprising 14 worksheet regions and 19 charts.
+Both native and retention receipts require successful exit and zero remaining
+owned processes. Its proof SHA-256 is
+`06f159f47e2c127fc08385ac2b6361221e1d293048895fdfcc7c85d1296de68a`.
+Context2196 inspects all four retained saved states in six newly investigated
+chart workbooks; summary SHA-256 is
+`cfe18e069c01da278bea341f42786a91f061fcd1c5b5ccf601aa7280d06e86b9`.
+Both bounded file jobs closed successfully, without additional Excel workers.
+
+Case011371 (`559d648219fe01716959a82a877ab8036896b1e1bc77e1a2595735a6c6cce24e.xlsx`)
+contains random simulations in `3a. GBM `, `3b. GBM+Jump` and
+`3c. Mean Reversion+Jump`. Its ten findings total 7,058,027 differing pixels.
+Every differing saved worksheet value in the seven worksheet regions has a
+reported RAND-dependent path, including `NORMINV(RAND(),0,1)`. All three chart
+parts and their directly referenced saved sources differ as well. This is a
+formula-associated change, not tiny chart raster noise; exclusive visual
+causality and researcher review remain unproved.
+
+Case017821 (`8d3c9cec9ac7605feb45db1bf6e761cdb305fa62adffed214f210d6ef2c833a0.xlsx`)
+has 82 differing pixels in `Graph Data Aug 20` / `Diagramm 1` axis labels,
+and two pixels in `Diagramm 3`. The LLM inspected both complete Diagramm1
+images. The chart XML is unchanged, but 16 directly referenced explicit blank
+cells in column K are absent in the candidate; inherited formatting remains
+unresolved. Its six-chart context also has 79 missing explicit-source entries
+and 42 unresolved formula entries. Both findings stay unclassified rather
+than being dismissed by their small pixel count or chart location. An
+original-only/control comparison is still needed before a causal conclusion.
+
+Other newly audited worksheets show filename or mixed filename/NOW paths.
+Four Soil Leachability chart findings have two pixels each; adsorption charts
+have three pixels each. Their small size is not a harmlessness proof, and
+unresolved source formulas remain recorded. Assessment2198 binds all 33 raw
+findings and their current categories, with SHA-256
+`099f88033449d350a346044dae298f18df982c34dc1a0d25ae6f67f4a49dc4ff`.
+Every record remains Visual review required; no researcher review, producer
+fix, automatic waiver or completed-corpus claim follows from this census.
