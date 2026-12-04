@@ -596,3 +596,84 @@ current window snapshot reports25.69 observed hours and is explicitly not yet
 qualified. Attention samples and configuration transitions still require the
 post-audit. No48h success, full-corpus completion or Check Performance start is
 claimed.
+
+## Historical certificate bases recovered and directly requalified
+
+The direct-reuse pass2065 omitted some native records that were still sealed
+inside earlier closed payload certificates. Collection2169/2170 initially stops
+on duplicate records with differing verified_at values; the failed job and logs
+remain. Inspection finds only verification-timestamp differences, not conflicting
+input, receipt, report or bundle identities. Collection2171/2172 preserves every
+distinct original qualification record and timestamp:27,216 certificate references,
+9,179 records and8,277 unique actual native observations. No baseline hash is
+manufactured and no qualification-timestamp variant becomes a new native run.
+
+The unchanged frozen qualifier2064 and direct actual-input bridge1029 then run
+again as2173 with this additional frozen native ledger. All source hashes,
+current native-method gates, actual observed input bytes, current producer bytes,
+complete ZIP-payload maps and retained bundles remain required. It closes with
+3,333 certificates, versus1,695 previously. It rejects1,606 candidate observations
+whose actual observed payload differs, leaving those repeat obligations open.
+The owned job exits zero with zero remaining processes. Certificate output SHA:
+`0811d2ae5a15b79da95f733c81638fe07a105f44ae00eb7a6892b540dc3a31f1`.
+
+Integration2174 uses the existing equivalent-certificate merge rule, retaining
+old proof bindings rather than replacing them with refreshed timestamps. All
+40,600 rows and their earlier observations, failures, revision histories and
+native identity records pass the preservation audit. R7 matrix SHA-256:
+`dd0305424ce78f6fdb237987d86b4185314742b3366de8d5096daf5538c31970`.
+Of previously unadmitted payload-reuse rows,1,365 become no-difference native
+reuse,84 retain findings and113 retain unresolved sheet declarations. One
+already-observed no-difference workbook gains an additional historical finding
+and correctly changes to with-findings. These are recovered observations, not
+new native executions, harmlessness decisions or researcher reviews.
+
+Queue audit2179/2180 preserves explicit remaining obligations:26,782 rows have
+native observation evidence (possibly with findings),10,290 open rows occur in
+the active queues,3,034 are outside them, and494 still lack producer outputs.
+Only32 remaining assignments are presently eligible for no-difference/identity
+reuse (20 in lane1,12 in lane2); neither queue has yet been pruned by this audit.
+With-findings and unresolved declaration/extent cases are not safe-skip entries.
+
+## Recovered adverse observations and Chart4 export-size mismatch
+
+Audit2176/2177 identifies105 workbooks with newly attached historical adverse
+observations. Raw findings remain intact, including those with declaration or
+extent obligations. The one earlier no-difference workbook is Enron
+c96d2157265903b34b6c1f00aa748e595c62bdc2b443e9cbacd7c59e108f38ae.xlsx,
+Chart4, from the closed runtime74 case013625.
+
+The LLM inspects both full chart images. Audit2181/2182 first rejects an assumed
+equal raster size; its failure remains preserved. Corrected census2183/2184
+records966x590 versus978x638 pixels despite equal reported native bounds of
+724.5x442.5 points. There are94,091 exact RGBA differences in the common area
+and54,024 pixels outside it. All seven saved partner chart XML parts and resolved
+direct source dependencies match, with no unresolved direct formulas in this
+audit. Native/export geometry and capture context need controlled follow-up;
+the visible plot-scale difference is not dismissed as a tiny-pixel artifact.
+Assessment SHA-256:
+`ae39d5352ea9681b248f42980b85470df291fdb0bdc53ee712ff580cb82a0220`.
+It retains Visual review required and no exclusive-causality or researcher label.
+
+## Corrected profile-recovery observation window
+
+Interim snapshot2178 preserves the old observer's actual resource interruptions:
+five samples with unconfirmed profile owners, three D: reserve crossings and
+213 binary-transition attention samples. The two old stopped D: jobs show
+zero owned processes after cleanup but report Exact profile owner remains alive.
+The already-existing fix1227 distinguishes a terminated Windows process object
+with retained handles using WaitForSingleObject, while preserving PID/birth,
+whole-job and session checks. Its three real process controls and four ownership
+rejections bind the current helper SHA00165559b363b780f30b44c658e564e063fe5f568b00cce79fe7a53618f7fac1.
+Both affected corpus files now have qualified current no-difference observations
+and retain their historical failed attempts in R6; the old failures are not erased.
+
+A separate conservative48h observer2175 starts with that corrected helper,
+runtime108 admission and current D/G/I/J/V reserves. The original observers are
+not modified or stopped. New PID15120 birth1796406095.7480154, first post-gate
+resource sample1796406120.3314247. The first sample has four distinct occupied
+profiles with confirmed exact owner births and no attention flags. The window
+is not qualified merely by starting or elapsed time; workload, resource trends,
+interruptions and any later method transitions require post-audit. Bootstrap SHA:
+`9edd31ba2abc50f23efa545ac91f122bff0e5eb948e5fe3ef91611c1d039c45b`.
+No48h success, completed corpus, Check Performance start or public change is claimed.
