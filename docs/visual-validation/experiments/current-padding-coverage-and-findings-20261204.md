@@ -873,3 +873,89 @@ cache may share verified immutable same-volume hardlinks. This section records
 the start of package assembly, not its successful completion or a new usable
 Atlas. Final assembly, review binding, rendering, links and browser checks
 remain pending.
+
+
+## Resolving saved empty worksheet declarations without new native runs
+
+Census2214 examines all 159 R7 declaration-scope workbooks and finds 252
+very-hidden source declarations with empty relationship IDs. It retains all
+167 current observations. Thirty-seven observations retain all four saved
+states; all 37 resolve the affected declarations to equal empty parts after
+native save. Native-name presence alone is not treated as an emptiness proof.
+Census SHA-256:
+`a7f213136382e5962ec25285af6759d1c0691385041fe2fd23a0955b88e56c91`.
+
+The initial rule2216 and real replay2217 are retained as unadmitted candidates.
+The final frozen helper2220 additionally rejects builtin-number-format
+shadowing, inconsistent style-table counts and unknown global stylesheet
+sections. It requires exact before-save input hashes, complete ordered native
+inventories, unchanged very-hidden unbound declarations, matching saved empty
+worksheet bytes, default A1/view/15-point geometry, no worksheet relationships
+or unsupported content, zero-reference default/base formats, matching Normal
+style/components and relevant global style metadata/themes. It does not
+supply missing pixel observations or determine other findings' causes.
+
+Control2221/2222 passes one real four-state sample and 29 independently changed
+snapshot/evidence negatives: content, drawings, relationships, geometry, views,
+font/fill/border/theme/default-format changes, unknown metadata, inventory and
+input identity changes. The original source files are untouched. Replay2223/
+2224 failed before processing workbooks because the control receipt path omitted
+the date suffix; corrected2225/2226 completes. Its 35 accepted workbooks and two
+nonzero-default-reference rejections remain explicit, with 122 missing-state
+workbooks. The failed source/log/closed receipt is preserved.
+
+Integration2227/2228 uses the existing paired-materialization declaration method
+and unchanged declaration adapter rather than inventing another evidence type.
+It freshly replays all 35 scope checks, verifies closed native/retention receipts,
+and freshly hashes current original/candidate inputs. Fifteen observations have
+a different archive hash from the effective current candidate: existing direct
+full-ZIP certificates bind those observations, and their actual full payload
+maps are independently compared again. Observed and effective hashes stay
+separate. All 195 input-binding mutations are rejected.
+
+All 40,600 rows are audited. Every prior observation, failed attempt, input
+identity and other worksheet field remains unchanged. Only declaration
+resolution and its derived statuses change: 16 workbooks retain native
+no-difference comparisons, one retains native findings, and 18 retain reused
+native findings. Declaration-only unresolved workbooks decrease from 159 to
+124; these remaining obligations are not waived. This adds zero native runs
+and zero researcher reviews.
+
+- Final helper2220 SHA-256:
+  `6fe5ad5538bdbed5d9337dc1db9cdec97bdb78723515b202303fe47453055bc2`.
+- Controls2221 SHA-256:
+  `aeaae9c4c014250fec50a3c5bc05aabdb5a02863471558c7c432aeceda2eee46`.
+- Replay2225 SHA-256:
+  `a9b487a97f8a3c5dd2e26bf55d90d965eca79c15085e25a41883970fd8cf974d`.
+- Integration2227 SHA-256:
+  `52ba29e385a7096471e9760efd12b7b626c672ecdebc10ac90ba4ff0a45d1d47`.
+- R8 matrix SHA-256:
+  `beda46d9343c088733148d745b1b6958e3b0974cf1c94c476c804b4043e7ab1c`.
+- Declaration ledger SHA-256:
+  `beb3bb97e434241f85632dd2ffd3fe8f10d491f66f32ef4d71313d7005deb4a6`.
+
+Both local manuscripts document the bounded rule and its limits through a
+shared evaluation paragraph and citation. Paper commit bced0cb5 includes both
+named PDFs and main.pdf aliases plus a 30-entry checksum manifest, one complete
+four-state sample, frozen rules/drivers and proof/closed-job records. The shipped
+sample replay succeeds; all manifest entries were verified and tracked. All 59
+PDF pages were rendered, all five contact sheets inspected, and the changed
+paragraph pages inspected at full rendered size: SheetShrink p16 and DeltaSieve
+p29. No undefined reference or new layout defect was observed. The existing
+4.09782pt DeltaSieve bibliography-URL warning remains outside the changed text.
+No Origin, public Atlas or production worker source changed. Atlas043 continues
+assembling its frozen R7 packages; it must not be presented as the R8 snapshot
+without a separate metadata reconciliation and derived-rendering admission.
+
+
+A subsequent read-only census2233/2234 applies the unchanged native Office.js
+property-shape checker to the remaining 124 workbooks. Each has at least one
+observation with complete pre-save very-hidden, format-inclusive null-used-range
+and zero-object properties. Eight additional historical observations lack the
+required pre-save snapshot and remain unqualified. Census SHA-256:
+`1e403cd102a0c04ad3acf3cbe313e4e0ccda54cda22f4be77ae9fc7943a16e19`.
+This identifies a further reuse route, not another admission: exact observed
+input hashes, original runtime admission, closed job receipts, complete retained
+bundle bytes and any observed/current ZIP bridge must still be requalified.
+The R8 matrix and its 124 unresolved declaration statuses are unchanged by this
+shape census. No new native session or researcher review occurred.
