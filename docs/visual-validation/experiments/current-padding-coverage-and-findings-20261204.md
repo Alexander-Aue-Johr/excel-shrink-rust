@@ -492,3 +492,52 @@ proof that a same-volume build fits, or modify old snapshots to make room.
 Both native queues continue independently. Read-only TCP22 probes on the last
 known Computer-Susann and The-Library addresses timed out; no remote pause or
 session was changed, and the laptop was not used.
+
+## Same-volume Atlas budget and owned compression controls
+
+Measurement2145/2146 inspects all40,600 R5 rows and12,474 retained observations.
+A V: build can reuse76,428 immutable content groups, but still needs
+486,321,217 mutable-copy bytes and119,567,101 bytes for new/link-limit copies.
+The prior derived files total377,698,673 bytes. Even an alternative scenario
+with twice that derived size and4KiB per created filename totals2,306,073,120
+bytes, exceeding the1,496,670,208 bytes available above the32GiB reserve.
+Neither the original6GiB-overhead plan nor this measured scenario qualifies.
+No Atlas directory is assembled and the reserve is not reduced.
+
+Controls2150/2151 create only two new owned JSON copies, leaving existing Atlas
+and native evidence files untouched. An inherited compressed attribute alone
+does not reduce their measured allocation. Explicit forced compression2152/2155
+then reduces the55,029,809-byte cohort sample to20,623,360 allocated bytes and
+the326,800-byte report sample to102,400 bytes. Source/copy SHA-256 values remain
+identical. This is transparent filesystem compression, not JSON changes or image
+recompression, and two samples do not qualify a full Atlas budget. The owned
+controls remain separately retained. Existing snapshots were not compressed.
+
+## Actual-producer chart-label reference repeats
+
+Raw delta2147 isolates the current case023560 cleanup: only sheet1.xml changes;
+all31 ZIP parts remain present and styles.xml is identical. The worksheet loses
+38 child-free empty cells, with no added or changed common cells. Metadata
+outside sheetData matches; row6 and row30 differ only in spans. This is input
+inventory, not an exclusive visual-cause proof.
+
+Explicit reference controls2148 rebuild the actual Original and current
+producer1919 candidate twice and capture Sheet1 A2:P115. Both pairs have zero
+pixel differences. Pixel audit2153/2154 additionally shows all four repeat images
+identical, with the earlier224-pixel label displacement absent. They differ
+from the earlier production Original only in a separate1,337-pixel label band.
+Assessment2156 verifies all nine saved candidate chart parts and resolved direct
+sources unchanged relative to the earlier production candidate; no direct
+formula remains unresolved in this audit. Its SHA-256 is
+`6f6bb717a3706d1607ab56e6b07ebfea24276d4072c5afabb6732750eff7a00a`.
+The unchanged candidate can therefore render the original label position under
+this explicit capture workflow. Capture/rendering context is a supported
+hypothesis; the earlier production finding still retains Visual review required,
+no researcher-review label, and no exclusive-causality or harmlessness waiver.
+
+Lane1 stopped only at a closed boundary after43 additional successes. Resume2149
+preserves those receipts and prepares exactly5,288 unstarted assignments, in
+original order. After both reference jobs closed, runtime108 lane1 resumed as
+batch0003, PID53212 birth1796403701.2726974. Lane2 continued throughout. The shared
+four-profile pool and maximum two native comparisons remain unchanged; no third
+native worker or Check Performance stage was started.
