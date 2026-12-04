@@ -469,3 +469,26 @@ archives before deeper inspection. A retained-state repeat is needed before
 proposing any safe capture omission; the completed262-region observation is
 retained unchanged. Investigation SHA-256:
 `e92daae577284cc55a618f1a419c3bc93b7f48b025c245e29051ce50601d85fb`.
+
+## Atlas043 cross-volume budget gate stopped before assembly
+
+Preparation2142/2143 scans the current R5 cohort and qualified observation
+packages for a new independent Atlas on E:. Its conservative additional-space
+estimate is43,266,978,458 bytes (about40.30GiB), including immutable cross-volume
+copies, mutable metadata, thumbnail copies and6GiB overhead. E: had
+33,572,519,936 bytes free, before the required16GiB reserve. The budget assertion
+therefore rejects assembly. The owned preparation job exits1 with zero remaining
+processes; no target Atlas directory, copied cohort or preparation-success proof
+is created. Existing Atlas042 and all source observations remain unchanged.
+Budget-rejection proof2144 SHA-256:
+`97970aab8e0476157df51303e8cf4d48d21866975e2242cc5f7642199758df2f`.
+The preparation template still contains inherited prose mentioning a32GiB
+per-copy reserve; its actual proposed E: gate was16GiB. No per-copy assembler
+was started or qualified by this rejected preparation.
+
+A same-volume V: hardlink plan needs a separate measured budget; its32GiB
+reserve must remain intact. Do not treat this rejected cross-volume estimate as
+proof that a same-volume build fits, or modify old snapshots to make room.
+Both native queues continue independently. Read-only TCP22 probes on the last
+known Computer-Susann and The-Library addresses timed out; no remote pause or
+session was changed, and the laptop was not used.
