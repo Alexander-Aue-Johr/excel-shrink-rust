@@ -124,3 +124,47 @@ color-scale rule. They do not establish every color-scale setting, spill
 behavior, namespace, threshold type or interaction. A production rule still
 needs explicit rejection controls and a repeat of the actual workbook before
 any end-to-end speedup can be claimed.
+
+## Qualified candidate repeats (policy70, not general production admission)
+
+The initial isolated runtime105 and the stricter runtime106 each repeated the
+exact original/current-SheetShrink input pair. Their per-partner region count
+fell from 2,377 to 73. Including retention, the observed times were 242.70 s
+and 236.75 s respectively, versus the completed 1,865.106 s baseline. Another
+corpus lane continued concurrently, so these are case observations rather than
+an isolated throughput benchmark. Independent RGBA decoding verified all 73
+retained pairs from each repeat as exact matches. Omitted tails were not
+captured again; their exclusion rests on the constrained planning rule, not
+on a claim of measured pixel equality outside the retained regions.
+
+The policy keeps the full aggregate-input dependency scope while clipping only
+the display contribution of an unchanged, supported color-scale-only block.
+Its display rectangle includes serialized values and formulas from both states,
+plus one cell of margin. Merges, array/data-table or unfamiliar formula metadata,
+rich cell metadata, unknown namespaces/attributes and external-data package
+parts retain conservative capture scopes. Other rules and ordinary layout
+changes retain independent obligations. Stream interning must not erase a
+merge or package-level guard when cell fingerprints match.
+
+Runtime106 passed 41 conditional-formatting, 15 cell-stream and 20 XML tests;
+16 existing ignored tests were not run. Its native equal-input control remained
+equal and its changed-maximum control still reported a visible difference.
+All three native and retention jobs closed with zero active descendants.
+The binary SHA-256 is
+`b7cf80b15cda9c2393fcc3b0610b9129cc582199e65733c115caa91e321a37bf`.
+The source/runtime binding is `color-scale-extent-build-proof-1804-20261204.json`;
+native qualification is `color-scale-candidate-native-qualification-1821-20261204.json`;
+independent pixel evidence is under
+`V:/deltasieve-work/post-icde2027/color-scale-candidate-pixels-1823-20261204`.
+
+Both local manuscripts now describe these development observations in the
+shared `color-scale-display-footprints` section and retain a selected,
+checksum-verified evidence packet. Paper commit `417998d8` includes the built
+PDFs; the new paragraphs were visually inspected on SheetShrink page 16 and
+DeltaSieve page 13. These results are separate from the frozen Top49 study.
+
+General production admission remains pending review of the complete source
+change against admitted97, including inherited foreign-taskpane handling and
+cell-stream interning, method-rejection controls and safe queue-boundary
+migration. The regular corpus lanes still run97. Neither the three private
+candidate cases nor the authoring fixtures automatically add corpus coverage.
