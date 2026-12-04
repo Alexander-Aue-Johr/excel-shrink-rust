@@ -1,8 +1,8 @@
 # Active foreign-pane coexistence controls
 
-Status: active sessions and positive visual controls observed; saved docking
-metadata still requires a no-instrumentation control. Runtime102 is not admitted
-for general corpus production by this experiment.
+Status: active sessions and positive visual controls observed. Two saves without
+capture instrumentation reproduce the recorded metadata rewrites. Runtime102
+is not admitted for general corpus production by this experiment.
 
 Four private comparisons alternated fixtures A and B, using a fresh developer
 manifest registration and a loopback-only observer. Each workbook contains only
@@ -29,7 +29,7 @@ to absence. Production used the existing two-comparison/four-profile capacity.
 The other lane continued and the interrupted lane resumed its disjoint frozen
 remainder queue; closed successes and failures were preserved.
 
-## Saved package observations remain open
+## Saved package observations and source-only controls
 
 The foreign extension payload itself is canonically identical in all sixteen
 saved states. Excel's saved packages use a different extension part name,
@@ -39,12 +39,24 @@ on a missing key. The follow-up retains both canonical metadata representations
 and explicitly records these differences. It does not normalize away docking
 changes or claim complete preservation of foreign settings.
 
-A source-only opening/save control without capture instrumentation is needed
-to determine whether these rewrites also occur independently of the capture
-add-in. Until then, the metadata change remains an investigation obligation.
-The actual callbacks and visible-change detection do not establish universal
-foreign-add-in compatibility, fault-path recovery, corpus coverage, researcher
-review, or a completed 48-hour stability observation.
+Two subsequent source-only controls opened, fully rebuilt and saved the original
+A and B fixtures using the existing owned COM helper, without injecting the
+capture taskpane. The private foreign manifest was registered for availability
+and restored afterwards using independent journals and a fresh observer token.
+Both native saves closed successfully. They also renamed the extension parts,
+rewrote relationships and changed docking row 4 to 0. For each fixture, all five
+canonical package-metadata components match all eight corresponding saved
+states from the capture experiment: the foreign extension, taskpanes, taskpane
+relationships, package relationships and content types. Capture instrumentation
+is therefore not necessary for these concrete metadata rewrites. This is a
+saved-state correspondence result, not a general normalization rule.
+
+The short COM controls produced zero foreign Office.js callbacks. They do not
+establish active extension execution; that evidence comes from the eight
+sessions in the earlier capture controls. Actual callbacks and visible-change
+detection do not establish universal foreign-add-in compatibility, fault-path
+recovery, corpus coverage, researcher review, or a completed 48-hour stability
+observation.
 
 ## Bound evidence
 
@@ -61,3 +73,10 @@ It separates the two independently decoded positive pairs from the two
 identical-member-payload controls without images. Both follow-up file jobs
 exited zero with zero active descendants; earlier failed assumptions remain
 in their separate logs and receipts.
+
+The no-instrumentation follow-up is
+`J:/deltasieve-work/post-icde2027/paper-aligned/foreign-pane-uninstrumented-metadata-qualification-1754-20261204.json`,
+SHA-256
+`9acd20850af01ef5589e1d98907b4513b8fa1c476266a7d6d6a73046f03cb036`.
+It binds both source hashes, saved outputs, metadata comparisons, the explicit
+zero callback count, registry restoration, and closed observer/native jobs.
