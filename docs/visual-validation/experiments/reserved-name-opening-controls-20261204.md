@@ -20,3 +20,13 @@ The corrected recovery observation window remains incomplete; elapsed time alone
 - `J:\deltasieve-work\post-icde2027\paper-aligned\direct-opening-filename-controls-2334-20261204.json` — SHA-256 `5f6854d4eece199ebc2c97fdbe51e29007feb9eee0b9b3651c8898c842040025`
 - `J:\deltasieve-work\post-icde2027\paper-aligned\reserved-name-opening-controls-2341-20261204.json` — SHA-256 `a6a392c6ce6f2017a4f1779e800c0d5cb37a6639657a24b1633fee446131d1b6`
 - `J:\deltasieve-work\post-icde2027\paper-aligned\resume-after-reserved-name-controls-2343-20261204.json` — SHA-256 `eb01567d60f9014bb0c8a354c854dbba6e69f389b9f199c82c1895896e8c1718`
+
+## Census across all 75 unresolved inputs
+
+A read-only, freshly checksum-verified census of both sides of all 75 unresolved inputs found six Originals with unprefixed reserved aliases; three have references conflicting with canonical names. All six are Destatis inputs. Only the controlled operationen case above has a demonstrated name-conflict counterfactual; the other cases remain hypotheses.
+
+Four candidate workbooks differ in defined-name declarations: 14 aliases were removed, each with an identical canonical declaration and reference retained in the candidate. One also has an invalid #REF! reference. No new or changed name reference was found in these four pairs. This narrow declaration check neither establishes visual equivalence nor clears the opening failures. The census does not explain the Enron repair failures.
+
+- `J:\deltasieve-work\post-icde2027\paper-aligned\audit-unresolved-input-names-2344-20261204.py` — SHA-256 `64ad8c99b35b05c68d0ae74c5f6c6e0d7953894c280a61e0749931c70664e55e`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\unresolved-input-name-census-2344-20261204.json` — SHA-256 `2c8083896b3ace31a901383f443975eac25d55cf64e270fb2ec772391da9c873`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\unresolved-name-declaration-deltas-2345-20261204.json` — SHA-256 `3b0cc9f1cc4b78eab8d7ff902299c2ffb6db2662c691d06563e2c9a6e5b69757`
