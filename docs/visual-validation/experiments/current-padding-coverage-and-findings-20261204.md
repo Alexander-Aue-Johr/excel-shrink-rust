@@ -215,3 +215,30 @@ column candidate's ordinary controls, but does not override its failed real
 column-equivalence proof2080. Package-level external-link scope, input-band
 retention, native rendering fixtures and runtime admission remain outstanding.
 The metadata inventory is not connected to production or an omission rule.
+
+## Package dependency gate
+
+Candidate2092 adds a separate package gate without enabling the column-omission
+rule. It requires the same worksheet mapping, no cell formulas in either
+workbook, matching part sets without duplicate ZIP members, and identical
+non-worksheet dependencies. Styles remain subject to the separate resolved-style
+checks. Core document properties are not worksheet rendering inputs here;
+formula-bearing workbooks cannot use this gate. Workbook XML uses the existing
+chart-dependency identity, which ignores only qualified staging-path and editing
+revision records and keeps all other bytes. No second normalization rule was
+introduced.
+
+Connections, query tables, tables, VBA projects, macro/dialog sheets, embedded
+objects, ActiveX and rich workbook cell metadata prevent qualification. Dependency
+reads have a 64 MiB total budget. A package certificate is not a worksheet layout
+or rendering certificate and does not resolve arbitrary background refreshes.
+
+The retained BayClams OR/SDR package replay passes. Its elapsed 50.22 seconds
+includes reading both complete snapshots; it is not optimized native capture
+time. Negative controls reject changed workbook calculation metadata, theme or
+external-link cache, changed part sets, formula-bearing input and the tested
+connection/query/table/VBA/macro-sheet forms. The focused controls and targeted
+suite pass (326 passed, 47 fixture-dependent tests ignored). All three owned jobs
+close with zero remaining processes. The production workers still run v107/v70;
+input-band retention, combined omission proof, native fixtures and admission
+remain outstanding.
