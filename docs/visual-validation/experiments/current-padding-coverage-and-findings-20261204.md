@@ -242,3 +242,46 @@ suite pass (326 passed, 47 fixture-dependent tests ignored). All three owned job
 close with zero remaining processes. The production workers still run v107/v70;
 input-band retention, combined omission proof, native fixtures and admission
 remain outstanding.
+
+## Combined retained-band selection candidate
+
+Candidate2094 combines the package gate, complete known worksheet metadata
+inventory, wrap-only default-style difference, canonical empty-cell reconciliation
+and the completed native height check. It captures all input-bearing rows and
+all merge/validation areas from both states, coalesces their row spans and adds
+a neighboring-row halo. Previously requested captures and raw XML changes remain
+intact. The broad snapshot blockers are replaced only inside this independently
+gated candidate; they are not globally cleared.
+
+The retained BayClams replay now passes: 1,030,922 canonical empty additions are
+reconciled, all eight inherited-alignment text rows A20:A27 remain captured, and
+384 metadata application areas per side are retained within 64 row bands. The
+actual selection/layout replay produces 64 candidates, includes representative
+content/merge/validation rows, and excludes row1000 in a proved empty gap.
+These are candidate regions, not a measured count of native images or a runtime
+speedup. The previous native baseline remains 1,664 captures per side / 812.57s.
+
+Candidate2093 failed to compile because a new test used an Option predicate for
+a Result-returning rectangle parser. Corrected candidate2094 passes the focused
+controls, the real saved-state selection replay and the targeted suite
+(327 passed, 47 fixture-dependent tests ignored). All three owned jobs close
+with zero remaining processes. Build2095 is creating an isolated v108/v71 runtime
+from exactly that frozen source. It has not been admitted or substituted for the
+running v107 workers. Native counterexamples and the actual native repeat remain
+required before claiming a capture speedup or updating paper capability claims.
+
+## Newly observed Original rebuild failure
+
+Current I-lane case002663, Enron workbook
+`0c5d5d21649e48dc86f7bc8fa140ea6219077f446c8f929ff7005dad091a9630.xlsx`,
+fails during the Original OR recalculation, before a transformed rebuilt
+comparison. Telemetry records one failed OR recalculation lasting 15,189 ms;
+the diagnostic is RebuildPendingExternalLinks after 15 seconds with one external
+link XML part. The input has 5,810 cell formulas across five worksheets. Both
+input hashes were rechecked; the closed native job has zero remaining processes.
+Investigation2096 binds the original receipt, failure and telemetry hashes.
+
+This remains an unresolved supported-workflow attempt, not a successful visual
+comparison, proof of unsupported input or a SheetShrink-regression verdict. The
+raw failure files remain retained. It must enter the next coverage reconciliation
+and receive a bounded follow-up rather than disappearing from the pending set.
