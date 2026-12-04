@@ -107,3 +107,78 @@ The full chart-context packets are retained on I: under
 File-job receipts2063/2065/2066/2068/2069/2071 establish exit zero and zero
 remaining owned processes. The producer/pipeline algorithms were not changed
 by these audit scripts. Check Performance remains a subsequent stage.
+
+## Closed BayClams baseline and rejected optimization candidate
+
+The full native comparison subsequently completed with no differences:
+1,664 captures per compared side, 812.571585 seconds total case elapsed.
+The report records 736,591 ms for capture selection/transport and 6,019 ms
+for image comparisons. The completed native height check covers rows
+1 through 1,032,214 with no differences (qualification2081).
+
+The presence of an A cell in every row does not establish an explicit style
+for every cell. A20:A27 contain shared-string text without an explicit style.
+The workbook also has merge A9:A13, external-link metadata and three extended
+list-validation rules. Candidate2080 passes six focused tests but fails the
+real-workbook metadata replay. Its planner exception is NOT admitted, and the
+running v107 workers retain the original capture policy.
+
+The validation parser currently limits application areas to 32 per rule;
+this workbook uses about 64. It also rejects errorStyle="warning" and the
+external invalid-reference list sources. Broad rebuild flags conflate these
+validation formulas with cell formulas. Supporting the case requires explicit
+capture coverage for retained content, merged ranges and validation application
+areas, plus negative controls. Raising limits or ignoring blockers alone is
+not a safe capture omission rule.
+
+## Additional closed observations
+
+Reconciliation2083 preserves all 40,600 inventory rows and their histories.
+It incorporates 330 paired I-lane observations, of which 279 are new relative
+to R2. Three exact-input controls remain deferred to the identity adapter.
+R3 matrix SHA-256:
+`32c6d1afe1de4b00aeb8dfb29a5792003a311f8c8196e42b47b28a025e072b01`.
+
+Pixel census2084 measures 15 findings in six additional workbooks: four
+worksheet regions and eleven charts. Four worksheet reports record filename
+or mixed filename/time formula dependencies; these are not exclusive visual
+causality proofs. The Probability Estimation / Chart 4 pair has equal
+957 by 594 dimensions and 21 differing pixels. Both full images were inspected
+by the LLM; this is neither researcher review nor proof of harmless rendering.
+The ten other chart pairs have 2, 4 or 26 differing pixels and still require
+context investigation. All fifteen findings retain Visual review required.
+No raw finding is waived.
+
+## Capture-area inventory implementation, not a capture waiver
+
+An isolated parser extension (2086) separates inactive-background qualification
+from capture-application-area inventory. The inventory mode accepts up to 1,024
+areas per rule under the existing text budget and the three known errorStyle
+values. It can return active areas but cannot qualify either validation family
+as invisible. Unknown formulas, external invalid-reference sources, unknown
+attributes/namespaces and incomplete counts still fail closed. Existing inactive
+qualification retains its 32-area limit and its selection checks.
+
+The frozen 2086 source passed all 11 validation-extension tests and the targeted
+comparison suite (314 passed, 43 fixture-dependent tests ignored). Both owned
+jobs exited with zero remaining processes. This is parser/control evidence;
+there is no real-workbook scope proof, native speedup or production admission.
+
+A subsequent candidate2087 also adds disk-stream input-row spans. It preserves
+value-bearing, formula-bearing and explicitly typed input rows, merging adjacent
+rows without loading an XML DOM or a cell map. Formatting-only empty cells do
+not create input spans. This provides a way to retain content bands when a
+future complete metadata proof permits omission of intervening empty rows.
+Candidate2087 stopped at a negative-test assertion: malformed XML with a
+repeated count attribute raises an explicit scanner error, rather than returning
+a well-formed unsupported-rule result. The revised test distinguishes those
+outcomes; both reject qualification. Candidate2088 passed the 11 validation-extension
+tests, the focused input-row span test, and the targeted comparison suite (315 passed, 43 fixture-dependent
+tests ignored). All three owned jobs exited with zero remaining processes.
+Neither helper has been connected to the production capture selector. External
+invalid-reference validation sources and complete worksheet metadata scope
+remain unresolved; BayClams still has no admitted capture-omission shortcut.
+
+Both full Page3 / Diagramm11 images in current I-lane case030277 were also
+inspected by the LLM. The measured 26-pixel difference remains unclassified;
+no automatic or researcher-reviewed harmlessness verdict follows from this.
