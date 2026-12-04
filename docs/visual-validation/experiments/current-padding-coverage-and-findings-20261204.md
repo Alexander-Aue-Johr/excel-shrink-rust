@@ -344,3 +344,43 @@ No Origin operation or publication occurred. The current global matrix and Atlas
 still require reconciliation of these method transitions and subsequent cases;
 the corpus validation and 48h goal remain active, and Check Performance has not
 started.
+
+## Runtime108 continued observations and preserved findings
+
+Both admitted local runtime108 controllers remained live when checked on
+2026-12-04. Their state snapshots recorded 99 and 67 closed comparisons,
+respectively; these live counts are ahead of the immutable R4 coverage snapshot.
+No additional native lane or profile slot was introduced.
+
+Reconciliation2114 preserves all 40,600 inventory rows and all 489 previous
+failed attempts, plus the separately investigated original-side rebuild failure.
+It incorporates 350 additional qualified paired observations relative to R3;
+this is an observation count, not a count of newly validated unique workbooks.
+R4 matrix SHA-256:
+`37d307aab4525e46a4be16ca1c56b59f35107fe7415624f3d6dd03f62fe85192`.
+Six exact-input controls remain deferred to the versioned identity adapter.
+
+Assessment2119 preserves eight findings in three fresh Enron workbooks: one
+filename-dependent worksheet region and seven provisionally rendering-associated
+regions. In the two chart-associated books, all nine chart XML parts agree in
+all four saved states; resolved direct source cells agree between rebuilt
+partners. This does not exhaustively prove inherited formatting or rendering
+context. The worksheet difference includes displacement of an unchanged 5.500
+data label. Only three crop pairs were directly inspected by the LLM; the second
+worksheet's entire encoded image pair was independently verified identical to
+the inspected pair. No original-only rendering control has yet been completed
+for these new findings. Assessment SHA-256:
+`d4f908c8a92751701e53ce182a56bed0ccea5c9941187afba6c83b24c2ecb872`.
+
+A separate bounded census2122/2123 measures four additional lane1 worksheet
+findings, all on Interruptible Summ, A1:Q436. Each saved-state diagnosis records
+one changed value at A3 with unchanged CELL("filename") and a changed temporary
+capture-directory identifier. Their pixel counts are 2,880, 1,423, 2,454 and
+2,917. Assessment2124 records the dependency as a hypothesis, not exclusive
+pixel causality. Those four image pairs have not yet been visually inspected.
+The census job exited zero with zero remaining owned processes.
+
+All twelve regions retain Visual review required; none is Researcher reviewed
+or waived. Raw native reports, images, receipts and saved-state evidence remain
+unchanged. Check Performance has not started, the offline Atlas is not yet
+updated to R4, and the 48-hour observation requirement remains unproven.
