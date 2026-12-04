@@ -959,3 +959,84 @@ input hashes, original runtime admission, closed job receipts, complete retained
 bundle bytes and any observed/current ZIP bridge must still be requalified.
 The R8 matrix and its 124 unresolved declaration statuses are unchanged by this
 shape census. No new native session or researcher review occurred.
+
+
+## Requalifying retained declaration properties and advancing Atlas043
+
+The follow-up2235/2236 applies the unchanged Office.js declaration qualifier to
+all 124 remaining R8 declaration obligations. It admits 123 existing native
+observations after fresh input, runtime-admission, closed-job and complete
+retained-bundle checks. One historical observation belongs to a diagnostic
+corpus label and correctly fails the ordinary Enron binding. Its receipt and
+finding remain intact. Rather than relaxing the adapter, an ordinary Enron
+comparison repeats workbook
+`0f8bacb15c15e2109d6a9536d1e8060d466d41e4fdd4c692aaab9284765646c2.xlsx`.
+The repeat finishes in 26.061961 seconds with one finding; it does not clear that
+finding. The paused worker resumes only after the diagnostic comparison closes.
+Controls2241 retain one positive and reject 21 independent property mutations.
+
+Snapshot2242/2243 qualifies 653 closed paired observations and separately records
+27 identity-only original rebuilds. Integration2245/2246 adds 503 previously
+unattached paired observations and 132 declaration qualifications. All 124 old
+R8 declaration obligations are resolved. A newly attached observation exposes a
+stale producer bridge for Module1 in
+`a9b1200e5855bec5be35318e8ca079122108ace12a7537984437eeb9a265ff93.xlsx`.
+Refresh2253/2254 requalifies its actual current observation, preserving the old
+proof in declaration history; three wrong-binding controls reject. The R10
+snapshot has no remaining declaration-only blocker among its completed native
+observations. This is not a claim about unstarted workbooks.
+
+The first integration2239/2240 fails its preservation audit on a row without a
+worksheet inventory. Its failed partial output remains. The corrected audit
+requires such rows to remain exactly unchanged instead of assuming an empty
+inventory. The successful integration verifies all 40,600 rows, preserves old
+native evidence as an exact prefix and runs 1,044 negative input-binding checks.
+No capture omission, native rule or researcher-review status changes.
+
+- Property ledger2235 SHA-256:
+  `4e74625c4c66ae5bf2085f6c792fb37a067bce790f79c1683c6b6275c912b0f3`.
+- Property controls2241 SHA-256:
+  `268113e4d147ff896fa7716d3f2b5599cf74a02756915f26bc04209daa70f583`.
+- Native snapshot2242 SHA-256:
+  `e524e0169fa0c123dcdd136c63415485ec0a32fdbea92f968ee1be75aa29c98e`.
+- Integration2245 SHA-256:
+  `f728af58e4521031be607d74321010788e63c6bd6c79218a50b584b49789bf67`.
+- R10 matrix SHA-256:
+  `3122aa674596b3a29f2913e59071656cd418f5650bcc07cd23813ade6a7b57da`.
+
+Failure integration2259/2260 preserves a new original-side repair refusal for
+Enron workbook
+`48fddd0018bff182275eafc4144088cdb6311edb527fd519cd749c2c1ef353e2.xlsx`.
+The owned Original process closes without accepting Excel's recovery prompt;
+the candidate is never compared. Investigation2257 finds no ZIP CRC, basic XML,
+internal relationship, shared-string index or cell-style index error. It does
+not establish the repair cause or unsupported status. R11 keeps this case open
+and preserves all prior successful observations and failure histories.
+R11 SHA-256:
+`e1e21b7f36b45ceac11fef1e68cd13ac521d97299d038b9d31bae332adaa8d6e`.
+The snapshot includes 8,598 current no-difference results, 5,576 payload-reused
+no-difference results, 253 current and 319 reused finding-bearing results, and
+12,696 identity-verified original rebuilds. These categories are distinct;
+identity-only results do not imply paired pixel comparison. Remaining statuses
+and the 494 missing producer outputs are not waived.
+
+Atlas043 package staging2204/2205 closes with 14,352 observations. Recovery2244
+binds the missing lifecycle metadata of 2,200 already-qualified observations to
+actual closed native/retention receipts, leaving no unmatched completion record.
+Thirteen negative lifecycle/binding controls reject. These records are Atlas
+completion metadata, not new scientific qualification or native executions.
+
+Compression2249--2252 applies NTFS lossless compression only to 14,217 closed,
+independent JSON copies in the unpublished Atlas043 package tree. Every content
+hash, length and single-link condition is checked before and after. Allocation
+falls by 269,669,304 bytes; immutable image links, source evidence and the old
+Atlas are unchanged. Extension2258/2262 stages another 503 R10 observation
+packages, bringing the private tree to 14,855. The exact-byte copy/link budget
+and the 32 GiB V: reserve remain enforced. The tree still has its incomplete
+marker and no generated run/catalog/reviews or new preview URL. It is not yet a
+usable R10/R11 Atlas and must not be described as one.
+
+The corrected recovery observer remains live with two independent native
+controllers and a maximum of four leased profiles. At the inspected sample it
+has observed 2.86 hours and zero attention samples, not the required 48 hours.
+Check Performance has not started. No Origin or published artifact changes.
