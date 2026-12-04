@@ -541,3 +541,58 @@ original order. After both reference jobs closed, runtime108 lane1 resumed as
 batch0003, PID53212 birth1796403701.2726974. Lane2 continued throughout. The shared
 four-profile pool and maximum two native comparisons remain unchanged; no third
 native worker or Check Performance stage was started.
+
+## R6 coverage and explicit obligations outside current queues
+
+Snapshot2159/2160 qualifies920 paired observations across the two closed v107
+prefixes and four runtime108 queue segments. Reconciliation2161 adds240 paired
+observations relative to R5. It preserves all40,600 rows, all490 failed-attempt
+records, prior findings, native identity proofs and producer-revision histories.
+R6 matrix SHA-256:
+`f817d409865329abcb891768aa58bfdc89424ea6e29c002babd70be70843f8fa`.
+The paired ledger now has1,121 observations, including201 separately qualified
+base observations. Eight exact-input native controls occur in the transition
+snapshot: six already admitted records remain preserved and two additional
+records await identity integration. They add no paired pixels.
+
+Queue coverage audit2162/2163 freshly verifies both live controller identities
+and their immutable assignment-order closed prefixes. Among40,600 cohort rows,
+25,333 have current native observation evidence (possibly still findings/review),
+10,443 open obligations occur in the two active queues,4,330 open obligations
+are outside those active local queues, and494 have no supported producer output.
+The queues contain10,477 unique remaining assignments, including active work;
+there is no overlap between them. The4,330-item gzip worklist explicitly retains
+reuse-qualification, repeat, processing/opening, declaration and extent issues;
+it is not a declaration that all require the same blind native rerun. Remote
+assignment status remains unverified. No missing item is silently marked done.
+
+Two further worksheet findings2164/2165 concern Format A1:AC57 (1,879 differing
+pixels; three changed values with mixed environment/time dependencies) and
+Data A1:P88 (827 pixels; one filename-dependent value). Assessment2166 preserves
+the raw pixels and reports with Visual review required, no researcher-review
+label and no exclusive-causality claim. These image pairs have not been
+visually inspected. Both native queues continue independently.
+
+## Lossless filesystem compression of closed local Atlas JSON copies
+
+Inventory2157/2158 identifies28,281 single-link JSON copies of at least16KiB in
+closed local Atlas041/042, totaling1,438,422,289 logical bytes. It excludes images,
+gzip artifacts, researcher annotations, native evidence and source workbooks.
+Compression2167/2168 uses176 bounded command batches; every selected file is
+hashed before and after, retaining its exact SHA-256 and length. Measured
+allocation falls to708,976,640 bytes, saving729,445,649 bytes (about695.65MiB).
+The owned job exits zero with zero remaining processes. No file, path, URL,
+logical data or annotation is removed or changed, and nothing is published.
+Only transparent filesystem compression attributes/allocation change.
+Per-file result ledger SHA-256:
+`7262db26dc259cdbccff282f802476ee9af2586450889cd216816624794a5ffa`.
+V: remains above its32GiB reserve throughout. These actual savings do not by
+themselves qualify the earlier full Atlas build budget. A staged plan must
+separately budget raw package assembly and derived output, preserve the32GiB
+reserve, and stop with an explicitly incomplete snapshot if a gate fails.
+
+The original stability observer and48h-window controller remain live; the
+current window snapshot reports25.69 observed hours and is explicitly not yet
+qualified. Attention samples and configuration transitions still require the
+post-audit. No48h success, full-corpus completion or Check Performance start is
+claimed.
