@@ -80,3 +80,37 @@ SHA-256
 `9acd20850af01ef5589e1d98907b4513b8fa1c476266a7d6d6a73046f03cb036`.
 It binds both source hashes, saved outputs, metadata comparisons, the explicit
 zero callback count, registry restoration, and closed observer/native jobs.
+
+## Four historical corpus observations qualified separately
+
+After the controls above, a unique current-input membership audit matched four
+earlier runtime102 observations to their actual Data.gov pairs: Coral Structure
+FGB, PR10 and PR11, and the survey workbook with original hash prefix
+`341c741a85c8`. Both complete archive hashes match the current producer inventory.
+The original receipts retain their diagnostic corpus labels; they were not
+rewritten to manufacture membership.
+
+An exact-observation predicate accepts only the four bound receipt/report/bundle
+identities and their input pairs. Four positive and 22 rejection controls passed;
+the file-bound method wrapper rejected eleven additional identity/verdict
+mutations. Other runtime102 observations remain unrecognized. This is not a
+general runtime102 production release.
+
+The four complete retained bundles supply 46 independently decoded equal image
+pairs. One additional `Fish Calcs` region has equal measured zero height and no
+images; its separate qualification rejects eight invalid counterexamples. It
+does not supply a pixel observation. Worksheet declaration checks remain
+independent and leave no unresolved declarations for these four records.
+
+The R23-to-R24 reconciliation changed exactly these four Data.gov rows to
+`native_current_workflow_completed_no_differences`. A full 40,600-row audit
+preserved all earlier observations and all 471 failed-attempt records. No
+researcher-review status was assigned. The source/report scope will not admit a
+changed producer output, new report or fresh runtime102 execution automatically.
+
+The reconciliation proof is
+`J:/deltasieve-work/post-icde2027/paper-aligned/taskpane-current-corpus-reconciliation-proof-1763-20261204.json`,
+SHA-256
+`406b56a5625d7e06b856c4193d4d95082ec8a5d422c658912490e37677099844`.
+The R24 matrix SHA-256 is
+`e74aea0dbca32cc6ddc0d8ce7c69c4c3c164c699a605a4ef013035b31b8ecac3`.
