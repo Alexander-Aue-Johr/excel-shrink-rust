@@ -18,3 +18,17 @@ Lane 1 stopped at a comparison boundary while lane 2 continued. Its closed prefi
 - `J:\deltasieve-work\post-icde2027\paper-aligned\resume-after-failure-chart-retries-2348-20261204.json` — SHA-256 `00a1a7b9ff270c1e8fae70dcf779c8a5bca82bb298555f88fcb27c0ff5c6dcf8`
 - `J:\deltasieve-work\post-icde2027\paper-aligned\chart-repeat-pixel-correspondence-2349-20261204.json` — SHA-256 `9157fa8b15882f793cb25f3fbc3f1a09c6047b5f8fa36a5accdf6e625f96cc9f`
 - `J:\deltasieve-work\post-icde2027\paper-aligned\failure-chart-retry-results-2350-20261204.json` — SHA-256 `28066516028d151f1b18504a64b52aa1cf037396b190ac73d1791d8df7dc94f5`
+
+## Two later title-pixel findings and Original recalculation timeout
+
+Current batch0012 cases007898 (38c67b14cde16b7668c07aa85c9459c342be4929c74c83ea7669830504d69e64.xlsx, Sheet2/Chart 2) and025378 (cc73439d20ad20ec0a3cedd08701d8474b4aca74b9f53897f7ac3236a15a829c.xlsx, Sheet1/Chart 6) were inspected as full retained pairs. Saved chart XML and all4,552 directly referenced cell subtrees match for each pair. The former differs in33pixels (maximum channel delta30), the latter in one pixel (delta15). Difference bounds lie in title lettering, not the plotted curves. Separate annotations record rendering_suspected and Visual review required; no exclusive causal proof, researcher review or finding suppression is claimed. These observations are later than the R19 qualification snapshot and are not silently included in its counts.
+
+The case001417 timeout is bound to the Original add-in response: rebuild_waiting_for_calculation, followed by Targeted rebuild did not finish. Original and current candidate contain the same5,859 formula nodes including3,606 _xll.EURO calls, and no external-link package parts. Missing or slow XLL behavior is a diagnostic lead only. The recorded native job closed with zero active descendants. The case remains open; no unsupported classification or timeout increase follows from this census.
+
+- `J:\deltasieve-work\post-icde2027\paper-aligned\audit-current-chart-sources-2361-20261204.py` — SHA-256 `353bcd43c7621cd1b5315be6b6fabdcc2b0dbff4faf4763b3f87ff8ec3d7813e`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\current-chart-source-audit-2361-20261204.json` — SHA-256 `d4fedd8de8a2c46e13ca8f51a61d87a2c5c83bfdf80647a7eea85286747e1413`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\measure-current-chart-pixels-2362-20261204.py` — SHA-256 `7bbf90d66957d845f7bfb50bfc8545f179e1856dfeb08d0ef78a41b76b6a36df`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\current-chart-pixel-measurements-2362-20261204.json` — SHA-256 `7f144129bdf02f3e1373761ef62ffdc3081c74c6ce10af40d28c2d71c402c5bc`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\audit-original-recalculation-timeout-2363-20261204.py` — SHA-256 `4a6204cbf940f8dbc9f8cd9aeda73653c08d6ceadcaebf6ce338ddc8a265ebc1`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\original-recalculation-timeout-audit-2363-20261204.json` — SHA-256 `71a975f3755dc1b04946f3491678d4e9de06ef05f2a89840ff981c0bbf53655b`
+- `J:\deltasieve-work\post-icde2027\paper-aligned\current-chart-findings-assessment-2364-20261204.json` — SHA-256 `ea8e5c7bac8d643e799241ad3e9848873a3e1469e14bb50e68169d4e34220e0d`
