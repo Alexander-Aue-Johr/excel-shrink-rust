@@ -412,3 +412,60 @@ processes and peak committed memory about 5.02 GiB. The output hash and all
 40,600 rows were independently reread after completion. The previous R4 and
 all native source artifacts remain unchanged. Live native queues continue;
 this is a frozen evidence snapshot, not completion of the corpus or the goal.
+
+## Continued timing audit and original-only chart-label controls
+
+Closed-attempt census2129/2130 snapshots 194 successful runtime108 comparisons:
+184 without findings and ten with findings. Its longest closed case took
+72.26 seconds; timing supplement2135 reads the actual `timings_ms` fields
+(the initial census mistakenly looked up `timings`, retaining nulls). The three
+longest cases each captured25 regions per partner, spending approximately
+12–13 seconds on capture selection/transport and one second on pixel comparison.
+The supplement preserves rather than overwrites that initial census.
+
+Six additional chart findings in cases010599/012454/014986 have respectively
+4,1,9,9,21 and6 differing pixels. Audit2133/2134 inspects all four saved states:
+five chart parts per book agree between rebuilt partners, as do resolved direct
+sources. The per-book unresolved-expression counts are18,30 and18, so source
+resolution is not complete. One full image pair (case012454, Chart11) was
+inspected by the LLM. Assessment2136 keeps all six Visual review required and
+Researcher reviewed false. No pixel-count threshold clears these findings.
+
+Original-only native controls2137 compare the original case023560 against a
+ZIP-comment-only-different copy, after independently verifying all ZIP payloads
+identical. Two paired full rebuilds capture exactly Sheet1 A2:P115. All four
+reference images have equal pixels. Compared with the production Original
+image they differ at1,337 pixels in another chart-label band; compared with
+the production candidate they differ at1,561 pixels, including the original
+224-pixel 5.500-label displacement. Therefore the specific producer finding
+was NOT reproduced by these two original-only controls and remains unresolved.
+Pixel audit2139/2140 SHA-256:
+`d7693ac7c07199fcdab3e1d7145092ff2fba118cf48b0ce8906e1e0524b2558f`.
+The controls are not paired producer-validation credit or exclusive causality.
+
+Production lane1 stopped only after its current case and retention job closed:
+121 completed attempts remain preserved. Resume2138 prepares exactly5,331
+unstarted assignments in the original queue order, excluding that closed prefix.
+After both reference jobs exited zero with zero owned processes, lane1 resumed
+as runtime108 worker1 batch0002 (PID52708, birth1796402378.862316). Lane2 continued.
+The existing shared four-profile pool and maximum two native comparisons remain.
+
+## Formalin Sheet18 full-width row-band follow-up
+
+A subsequent Data.gov case034162, Formalin_effect_MS_Master_Table_4_20200728,
+completed without pixel differences in196.853 seconds:262 captures per partner,
+99,764ms capture selection/transport and517ms pixel comparison. Sheet18 accounts
+for256 captures; its envelope spans columns1–16,384 through row1,175. The live
+plan observed full-width tiles over the first128 rows. There is no admitted
+column-override proof for this case.
+
+Investigation2141 binds the closed receipt, report and compressed XML controls.
+Sheet18 row1 has a layout fingerprint change in the Original opening/save
+control, while its raw producer transition contains only cell changes. Original
+and candidate raw row1 attributes agree, including dyDescent0.25, and their
+stored column records agree. These facts do not establish the exact saved
+row-attribute cause. Equal-case cleanup had already removed the rebuilt
+archives before deeper inspection. A retained-state repeat is needed before
+proposing any safe capture omission; the completed262-region observation is
+retained unchanged. Investigation SHA-256:
+`e92daae577284cc55a618f1a419c3bc93b7f48b025c245e29051ce50601d85fb`.
