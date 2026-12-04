@@ -1143,3 +1143,61 @@ and `9da28e16ab7513b1694d5641f0fd4b13db018d3e790c5d1b8855f1bab83a732f`.
 No push/publication occurs. Full SheetShrink coverage, failure resolution,
 48-hour stability qualification and the later Check Performance stage remain
 incomplete.
+
+
+## R16 incremental native coverage after the bounded-owner rollout
+
+Qualification2308/2309 checks closed receipts from six explicit runtime108
+segments against the full producer1919 inventory. It reuses 142 observations
+already admitted in R12 without claiming new executions, qualifies 433 additional
+paired observations, and separates 16 exact-input Original rebuilds. Three failed
+attempts remain separate. Only newly admitted report bundles are rehashed; prior
+admission and immutable R12 identities are retained rather than inferred from a
+new favorable result.
+
+Integration2310/2311 preserves all 40,600 rows and existing observation prefixes,
+attaching the 433 actual native observations and six fresh declaration-property
+scopes. Eighteen wrong input-binding controls reject. It does not refresh old
+scopes from earlier receipts. One newly entered workbook,
+`f9b22f22f092987a99f31ad75a384c4fc71835d8e56360b60b634e417457dedd.xlsx`,
+has an existing but stale producer bridge. Refresh2313/2314 binds its current
+native property record, retains the full old declaration proof, rejects three
+wrong-binding controls and verifies repeated attachment is idempotent. No known
+completed-observation declaration-only gap remains in this snapshot.
+
+History2317/2318 adds the two actual resource-interrupted attempts and explicitly
+links their independently admitted successful repeats. All statuses stay
+unchanged. No missing native-phase receipt is invented: closure of those failed
+attempts is bound separately to the external resource-stop proof and deferred
+exit certificate. Their failed receipts remain failed.
+
+Identity qualification2315/2316 checks the 16 separate exact-input Original
+rebuilds with 240 independent mutations. Integration2319/2320 rejects 48 further
+wrong bindings and preserves observations/failures/history. This adds zero paired
+pixel comparisons and zero new executions. R16 is authoritative for this frozen
+incremental snapshot; the running queues have since continued.
+
+- Native snapshot2308 SHA-256:
+  `9c6eb65e2226c3c462b9b34840fc2bb62e2125d236cb3b19f560c8b3cf4ea3f6`.
+- R14 scoped refresh SHA-256:
+  `c3e5c6ff813939e357bcb867a11e614f4b0318d148f6a8e9713d2f7c6cffebb0`.
+- R15 preserved-failure history SHA-256:
+  `31e56f8fb4f8a40b5cf2e6bee2878a90ce6d62d222eeece4d251a75b7a4f0625`.
+- R16 matrix SHA-256:
+  `004dbc0bc3ad569116c69771cf487607643a784543de74271ca6219860b0d385`.
+
+R16 has 9,023 current and 5,576 payload-reused no-difference results, 261 current
+and 319 reused finding-bearing results, and 12,738 identity-verified Original
+rebuilds. These evidence classes remain distinct; findings still require their
+recorded review state. Open obligations include 5,926 payload-reuse admissions,
+3,642 changed-output repeats, 2,493 awaiting-evidence cases, 51 scope
+qualifications, 46 opening and 24 processing investigations, five identity-path
+opening/processing problems and two capture-extent reviews. The 494 missing
+producer outputs are not classified unsupported by these steps.
+
+The local Atlas043 remains its explicitly frozen R11 snapshot; it is not silently
+relabeled R16. The normal native queues now use the qualified bounded owner-exit
+helper. Its source, controls, rollout and new 48-hour observation are documented
+in [bounded-profile-owner-teardown-20261204.md](bounded-profile-owner-teardown-20261204.md).
+Both updated local manuscripts/PDFs are committed as b40047b7. No Origin or
+published artifact changes occur, and Check Performance has not started.
