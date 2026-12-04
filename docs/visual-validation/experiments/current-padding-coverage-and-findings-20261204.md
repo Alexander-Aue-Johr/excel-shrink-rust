@@ -677,3 +677,73 @@ is not qualified merely by starting or elapsed time; workload, resource trends,
 interruptions and any later method transitions require post-audit. Bootstrap SHA:
 `9edd31ba2abc50f23efa545ac91f122bff0e5eb948e5fe3ef91611c1d039c45b`.
 No48h success, completed corpus, Check Performance start or public change is claimed.
+
+
+## Historical Chart4 finding: current native controls and export geometry
+
+The recovered Enron workbook
+`c96d2157265903b34b6c1f00aa748e595c62bdc2b443e9cbacd7c59e108f38ae.xlsx`
+retains its historical Chart4 finding from runtime74 case013625. Its original
+image is 966 by 590 pixels; the candidate image is 978 by 638, despite both
+native geometry records reporting 724.5 by 442.5 points. Audit2183 measures
+94,091 exact RGBA differences in the common extent and 54,024 pixels outside
+that extent. The LLM inspected both full images. This is not a tiny-pixel
+finding and is not waived.
+
+Three current runtime108 native controls completed under owned bounded jobs:
+one original-only ZIP-payload-equivalent pair and two actual original versus
+current-producer1919 repeats. Each captured seven charts per side; the actual
+producer repeats also captured three worksheet regions per side. All three
+comparisons report zero differing regions. Their six Chart4 images are all
+966 by 590 pixels and are pixel-exact to the historical original image.
+Retention2189 sealed all three bundles separately, preserving raw reports,
+workbooks, captures and native receipts. Each job closed with no owned processes.
+The original-only control is not SheetShrink corpus-validation credit.
+
+Both newly saved candidate states retain the historical candidate's seven
+chart XML parts and resolved direct source maps. A separate aspect diagnostic
+finds that only the historical candidate image is inconsistent with a uniform
+scale of its recorded native geometry, allowing two pixels of rounding.
+This supports a rendering/export-context hypothesis, but does not prove an
+exclusive cause: the legacy runtime/context was not rerun and global rendering
+inheritance was not exhaustively excluded. The finding remains
+**Visual review required**, category `rendering_suspected`, researcher-reviewed
+false. No resize, threshold waiver or production retry rule was introduced.
+
+Evidence under the local experiment directory:
+
+- `recovered-chart4-context-and-pixels-2183-20261204.json`, SHA-256
+  `ae39d5352ea9681b248f42980b85470df291fdb0bdc53ee712ff580cb82a0220`.
+- `chart4-current-native-control-bundles-2189-20261204.json`, SHA-256
+  `b3de57b2a48720c3e3031d01c7ebd62574aefd2d8fd8252d7605683938ad93cb`.
+- `chart4-current-native-control-assessment-2190-20261204.json`, SHA-256
+  `238f1dd3e2570610009af0de776d3a35c29ce8cf12156e156f83d7903c06da4a`.
+
+Failed audit2181/2182 assumed equal raster dimensions; corrected2183 measures
+both common and outside extents. Control launcher2185 stopped before Excel
+because its Observatory group directory was missing; corrected2187 created
+that directory and completed. These failed preparation records remain and
+are not workbook failures or successful comparisons.
+
+## Explicit removal of already qualified unstarted queue assignments
+
+At a closed native boundary, lane1 batch0003 closed 124 attempts. Resume2188
+preserved every receipt and reused 20 still-unstarted assignments already
+qualified by the R7 current-input no-difference/identity evidence. Original
+and candidate file hashes were freshly checked before each omission. The
+remaining 5,144 assignments run in lane1 batch0004 on the same admitted
+runtime108. Findings and unresolved obligations remain queued. The explicit
+`production-v108-worker1-batch0004-resume-20261204-reused-assignments-2188.json`
+manifest records each old assignment and its evidence; it does not manufacture
+new native attempts or credit. Preparation2186 failed before creating a new
+queue because a local variable shadowed the integration-proof path; corrected
+2188 preserves the failed source and succeeds.
+
+Lane2 subsequently stopped cleanly after 284 attempts (274 no-difference and
+10 with findings). Preparation2192 freshly verified and explicitly reused
+11 still-unstarted qualified assignments, leaving 5,060 assignments in lane2
+batch0002. One of the 12 candidates from the earlier scheduling snapshot had
+already been processed before the boundary. The accounting is
+284 closed + 11 reused + 5,060 queued = 5,355 original assignments. The old
+stop marker and receipts remain; the resumed worker uses the same admitted
+runtime and a new I: output root with a G: junction. No existing data moved.
