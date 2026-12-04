@@ -384,3 +384,31 @@ All twelve regions retain Visual review required; none is Researcher reviewed
 or waived. Raw native reports, images, receipts and saved-state evidence remain
 unchanged. Check Performance has not started, the offline Atlas is not yet
 updated to R4, and the 48-hour observation requirement remains unproven.
+
+## Qualified exact-input observations integrated without duplicate-image claims
+
+Qualification2125/2126 freshly verifies six closed exact-input native cases,
+five under runtime107/policy70 and one under runtime108/policy71. It checks both
+input hashes, retained bundle integrity, Original opening/full rebuild, disabled
+Check Performance, duplicate-omission state decisions, and closed native and
+retention jobs. All 90 corrupt fact mutations are rejected. These are native
+Original rebuild observations plus byte-identity proofs, not paired pixels.
+
+A separate versioned coverage builder2127 adds an explicit adapter branch;
+the frozen builder1576 remains unchanged. Integration2128 accepts the six real
+records and rejects six unknown-admission controls. R5 retains every prior
+observation, failed-attempt history and producer-revision history across all
+40,600 rows. The new identity records reduce changed-output repeat obligations
+from 3,933 to 3,927; they add zero paired pixel observations. Native identity
+completion count becomes 12,696. Existing adverse observations remain visible.
+
+R5 matrix SHA-256:
+`2d815c7696a58a7336cc697900ce3beffd2b5113ff0fcef2932b3e75beabc095`.
+Identity ledger SHA-256:
+`56ee720b4abb84348abe351818a50bdf44b9bdcd9bdea648dd1970253cfca9b0`.
+Integration proof: `identity-matrix-integration-2128-20261204.json`.
+The owned integration job exited zero after 66.05 seconds, with zero remaining
+processes and peak committed memory about 5.02 GiB. The output hash and all
+40,600 rows were independently reread after completion. The previous R4 and
+all native source artifacts remain unchanged. Live native queues continue;
+this is a frozen evidence snapshot, not completion of the corpus or the goal.
