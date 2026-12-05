@@ -9,3 +9,12 @@ Input audit 2696 finds that SheetShrink changes only xl/worksheets/sheet1.xml. T
 Keep **Visual review required**, researcher_reviewed=false. No confirmed producer regression or rendering waiver is claimed. A controlled repeat remains necessary to distinguish file-dependent behavior from transient native chart geometry.
 
 Evidence under `J:/deltasieve-work/post-icde2027/paper-aligned/`: source audit 2696, saved-state audit 2697 and full-pixel audit 2698. Preserved packages and derived white-background comparison: `I:/deltasieve-work/post-icde2027/chart-sheet-5398-state-evidence-2697-20261205/`. Raw report/images remain in the original retained case directory.
+
+
+## Forward and reversed-role repeats
+
+Private package 2703 reused the unchanged source files with admitted runtime111. The forward repeat completed in 56.0826 s and the reversed-role diagnostic in 66.0950 s. Both actually recaptured and compared all three chart sheets (Chart1, Chart3 and Chart5), rather than skipping them through a dependency or prior-result rule. Independent full-RGBA audit 2705 verifies **six equal chart pairs**, exact source hashes in both role orders, closed native/retention jobs, and equal measured geometry within each pair. The forward repeat's Chart1 geometry is 675.75 by 459.75 pt on both sides, unlike the initial comparison.
+
+The initial finding was therefore not reproduced in either role order. This supports a suspected session-dependent geometry/rendering explanation, without establishing an exclusive cause or proving that every chart difference is harmless. Preserve the initial pixel/geometry finding and link the repeat evidence. Keep Visual review required, researcher_reviewed=false; diagnostic repeats earn no additional corpus credit.
+
+Regular lane1 resumed on unchanged runtime111 as `production-v111-worker1-batch0006-resume-20261205`, containing 3993 unstarted assignments. Lane2 continued throughout. No image alignment or additional forced chart dimensions were introduced. Source files, producer behavior and Origin remained unchanged.
