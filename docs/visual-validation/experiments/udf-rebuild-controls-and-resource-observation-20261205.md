@@ -51,3 +51,39 @@ Base: `J:/deltasieve-work/post-icde2027/paper-aligned`.
 - `udf-three-native-pairs-2822-20261205.json`: `0b025c94f24f6a8eb3e9e127c241e85536aa16ee0d9962c1eb0763d3231227d2`
 - `regular-queue-r43-membership-audit-2819-20261205.json`: `9397816f83fe5c191e67a00b0a022f82756dd93c50812a0d912b7c7afbaae80a`
 - `observe-owned-process-resources-2821-20261205.py`: `0fe5192234e44b44d42b21d7034419f772d8378a2add2d606fa333d7fef073c0`
+
+## Automatic-during-rebuild counterexample
+
+The older COM rebuild helper temporarily enables automatic calculation. This
+reopens the earlier calculation-mode hypothesis: common manual staging alone
+did not justify ruling it out. A private copy of runtime112 therefore changed
+only targeted-diagnosis.js to read the current runtime mode, enable automatic
+calculation before fullRebuild, and restore the old mode after completion and
+before saving. The production assets were not changed.
+
+Five focused Node tests passed: restore Manual, Automatic and
+AutomaticExceptTables before save; do not calculate for a plain save; never
+save when Pending fails to complete. These mock tests establish control flow,
+not native completion. Microsoft's application API documents runtime mode
+control: https://learn.microsoft.com/en-us/javascript/api/excel/excel.application
+
+Five native controls then closed. The known E4 negative completed in48.09s and
+the actual corrected E4 pair in46.07s. Independent full RGBA decoding of all18
+paired captures confirmed the negative Chart2 still differs by1585pixels and
+the corrected pair remains equal. Actual unmodified problem input pairs5594,
+9211 and11949 still failed the180-second recalculate command, after212.18s,
+204.18s and204.18s total respectively. Thus this particular mode change does not
+resolve those failures. The generic host timeout does not establish whether the
+mode-setting sync, calculation dispatch or completion polling blocked.
+
+No new production method is admitted, no actual corpus result is credited and
+all three cases remain open. The earlier function-only counterfactual still
+associates the failures with the replaced expression set without identifying a
+single function/provider. After every experimental job closed, ordinary
+runtime112 lane1 batch4 resumed3709 unstarted assignments. Lane2 continued.
+Raw observer flags for the unadmitted private asset path remain in the history;
+they are not silently treated as a completed clean stability interval.
+
+- `automatic-rebuild-runtime-candidate-2827-20261205.json`: `33d8a4b5c86e9b34e12e7bbb97cd8d99becd6a63ad956c0cf7be9ea0944c5059`
+- `automatic-rebuild-candidate-tests-2829-20261205.cjs`: `5f28782e69989b3f8994d17447fea33031970aea002060e84b2fea4e610aeeb2`
+- `automatic-rebuild-native-proof-2832-20261205.json`: `cfe419283beff46a0bcea9da5117801cd2e25eec4d4391e5d0c37a99895fcd4a`
