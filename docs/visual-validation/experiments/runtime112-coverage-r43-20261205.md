@@ -35,3 +35,25 @@ Base: `J:/deltasieve-work/post-icde2027/paper-aligned`.
 - `hydroponics-wheat-chart-pixels-2796-20261205.json`: `50f4772dbf941098d2be03d572abd4ae6d0f09735fc7ee446f988c033d2fb940`
 
 R43 matrix SHA256: `fa5fa6f837c84991ba7529bdc2f5fb65c16a68f4fb15e4f24794ec6218d7e21a`.
+
+## Hydroponics source follow-up
+
+White-background derivatives made the full native chart pairs readable; both
+were inspected by the assistant. The measured difference lies in the legend
+text area. No changed data, bar geometry or label content was identified by this
+inspection. It remains an assistant assessment, not researcher review.
+
+Relationship resolution identifies `xl/charts/chart12.xml`. Its payload is
+identical within the original/SheetShrink pair and within the rebuilt pair.
+Both rebuilt chart payloads differ from their raw counterparts in the same way;
+therefore equality across all four states would be an incorrect claim.
+All twelve directly referenced source coordinates agree within each pair,
+including one coordinate absent on both sides. Common stored cell/row XF
+identities, column definitions and other parsed style sections agree in this
+audit. Deleted cells and indirect dependencies are not generally certified.
+Rendering is suspected; **Visual review required** remains, with no pixel waiver.
+
+Additional preserved evidence:
+
+- `hydroponics-wheat-chart-source-2798-20261205.json`: `bc9f9a07e7e1c848877375f897fdeaa339f4835e7dd564bdabb032a67797e459`
+- `hydroponics-wheat-source-format-audit-2800-20261205.json`: `5bfa87dc02244038c32a8d62524b0a7bc875716d3dc93706c075e86f4a5ad68e`
