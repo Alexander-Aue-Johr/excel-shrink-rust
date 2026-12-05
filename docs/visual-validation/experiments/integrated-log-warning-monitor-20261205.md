@@ -1,6 +1,6 @@
 # Scoped chart-warning monitor: private qualification
 
-Status: runtime110 admitted for local comparisons; lane 1 uses it while lane 2 remains on runtime109. Multi-day qualification remains open.
+Status: runtime110 admitted for local comparisons; both regular lanes use it. Multi-day qualification remains open.
 
 The earlier external supervisor completed the Glassmeyer comparison with direct chart export. Integrating acknowledgement into the session requires a helper that can continue observing an owned Excel instance while synchronous COM work blocks the host's ordinary polling loop. The private candidate starts one lazy monitor per Excel session, activates observation only during owned chart operations, and accepts only the existing exact logarithmic-chart warning with one enabled OK button. Unknown dialogs remain errors. Warning observations are separate report metadata and do not alter geometry or pixel verdicts.
 
@@ -63,3 +63,10 @@ Observer2542 starts a separate runtime110 48-hour clock. It does not erase the e
 Both local manuscripts now include `papers/shared/log-chart-warning-recovery.tex`. The portable evidence packet contains five complete bundles, exact inputs, saved source-control states and selected failed attempts. Its independent verifier checks all 106 full RGBA image pairs and the stale-cache mutation. All 170 manifest entries were also checked against the Git index before the local paper commit `db245264`.
 
 Build2544 and render2545 jobs closed successfully. All 61 PDF pages were rendered; six contact sheets and the four affected full pages were inspected. The paragraph starts on SheetShrink page18 and DeltaSieve page15. Layout proof2546 records no new observed clipping or unresolved references; existing title/float warnings and the existing DeltaSieve bibliography overfull line remain. This is local documentation, not publication or a completion claim for the broader goal.
+
+
+## Second lane and first ordinary findings
+
+After the first lane completed ordinary comparisons without a new infrastructure failure, preparation2549 waited for lane2 to stop at a closed boundary. It preserved all 369 runtime109 attempts and resumed 4,138 remaining assignments on runtime110. Both lanes share the unchanged four-profile pool and guards. Observer2542 remains live; its early samples have no attention flags, which does not establish a completed stability window.
+
+Audit2547 and assessment2548 inspect the two initial finding-bearing runtime110 workbooks. One worksheet has nineteen changed RAND() values; three chart pairs each have four changed title pixels and byte-identical saved visual parts. All remain Visual review required, with researcher_reviewed=false and exclusive_cause_proven=false. Qualifier2551 and matrix integrations2553/2555 retain the production results and two unrelated opening/rebuild failures; no private synthetic case receives corpus credit.
