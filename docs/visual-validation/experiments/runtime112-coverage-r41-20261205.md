@@ -47,3 +47,13 @@ Base: `J:/deltasieve-work/post-icde2027/paper-aligned/`.
 - `atlas-next-bound-finding-assessments-2766-20261205.json` — SHA-256 `1f11f7994ac22fc9fd905999dfe68ba9b12d52d70ab3a5299381894bd10d6a59`.
 
 R41 matrix SHA-256: `eb34410fc820eb24321e4e4a2c8d56465af7a2e24ac593004149416a1750ab1b`. No origin operation or publication was performed.
+
+## Local paper follow-up
+
+Paper commit `6a633f76` documents the bounded readiness recovery in both manuscripts and includes the exact inputs, source delta, original failure, three complete native report bundles and a portable verifier. All 79 packet files and all four PDF copies were checked byte-for-byte against the staged Git blobs. The packet verifier decodes all 20 full RGBA pairs; the five readiness controls also pass using the packet-local source paths. Raw failure stdout and a standard blank unified-diff context line retain their original whitespace instead of rewriting evidence.
+
+Both manuscripts built with closed owned jobs. All 63 pages were rendered and the seven contact sheets were viewed, together with the affected full pages. The new paragraph begins on SheetShrink page 19 and DeltaSieve page 15, continuing onto page 16. No new clipping or undefined references was observed. Existing cover/float warnings and the existing DeltaSieve 4.09782 pt overfull line remain. This is not a full typography proof for every sentence.
+
+PDFs: SheetShrink 25 pages, SHA-256 `2357ccee4c0908c7c4d0a0749887bf51a15c35ee0b7c508019f036714fef4356`; DeltaSieve 38 pages, SHA-256 `8356f434d96ab5b5d07a38a94e54db3a33416856425cbf5db1ff4bac9aa32548`. Each named PDF matches its `main.pdf` copy. Nothing was pushed.
+
+Layout evidence: `readiness-paper-layout-review-2775-20261205.json`, SHA-256 `d58a86c7a2c214407a6186e9df31587c7518b9d9fedb8e5c998037a082630907`.
