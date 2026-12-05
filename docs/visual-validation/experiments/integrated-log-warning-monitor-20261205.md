@@ -1,0 +1,35 @@
+# Scoped chart-warning monitor: private qualification
+
+Status: focused controls and combined direct-export native controls pass. Not admitted to production.
+
+The earlier external supervisor completed the Glassmeyer comparison with direct chart export. Integrating acknowledgement into the session requires a helper that can continue observing an owned Excel instance while synchronous COM work blocks the host's ordinary polling loop. The private candidate starts one lazy monitor per Excel session, activates observation only during owned chart operations, and accepts only the existing exact logarithmic-chart warning with one enabled OK button. Unknown dialogs remain errors. Warning observations are separate report metadata and do not alter geometry or pixel verdicts.
+
+The helper is bound to the private desktop, Excel PID and process birth. Its probe and monitor jobs have bounded shutdown. A lifecycle test exposed a real race: zero active job processes did not yet imply that a held process handle was signalled. The corrected shutdown waits for that exact process after draining its job. The original failing test and receipt remain preserved. A subsequent test-only compile error from an undeclared temporary-directory dependency was corrected using the standard library, without adding a dependency.
+
+Proof `integrated-log-warning-test-proof-2504-20261205.json` records the exact-warning positive and negative controls, ownership/evidence rejection and shutdown controls, and eight Rust chart tests. The Rust controls verify that warning metadata cannot create geometric differences or suppress genuine red/blue pixel differences. These are focused controls, not evidence of multi-day Excel stability.
+
+Private runtime110 is frozen by `integrated-log-warning-build-proof-2507-20261205.json`. Its binary is `57e886dd75466eb9b92841e46b3c7d95bf6a5629e8efda3149489586884f3f0b`. No maintained production assets were replaced.
+
+The actual native qualification, without the external supervisor, compared the original/current SheetShrink Glassmeyer pair and Cook16 control. Glassmeyer failed after 28.036 seconds with `RPC_E_CALL_REJECTED` in the activated embedded-chart exporter; the warning probe reported “Owned Excel changed,” a combined identity/liveness guard. That message alone does not establish an exited owner. Inspection then found inconsistent timestamp conversion: the monitor truncates to Unix milliseconds while the acknowledger rounds. Six deterministic timestamps reproduced four disagreements with rounding and none with the corrected conversion. Whether this explains the native failure still requires repetition. The exporter still activates and refreshes the chart, unlike the successful external direct-export experiment. Cook16 completed without image differences in 26.058 seconds. Native and retention jobs were closed with zero active descendants.
+
+`integrated-warning-native-failure-2510-20261205.json` binds both receipts. This failure prevents production admission; neither diagnostic comparison receives automatic corpus coverage or researcher-review credit. The frozen candidate and failed evidence remain unchanged. After the qualification slot drained, the ordinary runtime109 queue resumed from its verified closed prefix: 85 completed attempts retained, 4,353 assignments remaining in that lane. The other comparison lane continued throughout.
+
+## Timestamp correction and direct-export combination
+
+Private candidate2512 changes only the acknowledger's timestamp conversion to the monitor's `DateTimeOffset.ToUnixTimeMilliseconds()` representation. The initial fixture invocation was refused by the local PowerShell execution policy; that attempt is preserved separately. The process-scoped policy invocation completed all six timestamp controls. Native repeat2513 nevertheless still failed at the activated exporter, with the same combined owner-check message from the later probe; Cook16 completed without differences in 28.073 seconds. The timestamp inconsistency is independently proven, but it does not explain the complete native failure by itself.
+
+Candidate2514 retains the timestamp correction and session monitor and replaces only the embedded exporter with the earlier direct-export implementation. It omits chart-object activation and explicit Refresh, preserves the chart reference before export, and retains both a primary export error and any restoration error. PowerShell syntax was checked; the unchanged compiled binary is the runtime110 binary. The source and runtime snapshots are private and separate from maintained production files.
+
+Native batch2515, with no external acknowledger, completed all three comparisons:
+
+| Private comparison | Elapsed time | Result |
+| --- | ---: | --- |
+| Actual original/current SheetShrink Glassmeyer pair | 50.098 s | No differences; 29 charts and one worksheet capture per side |
+| Actual Cook16 pair | 34.066 s | No differences; no warning observations |
+| Synthetic Glassmeyer axis-title mutation | 48.101 s | One differing chart, Figure 4 / Chart 1 |
+
+The synthetic mutation changes only the title text in `xl/charts/chart20.xml`, leaving all numeric caches byte-equivalent at their parsed nodes. It is not a SheetShrink output or corpus regression. The original and mutated chart images were inspected: the changed axis label is visible. Both Glassmeyer comparisons retained exactly one known-warning acknowledgement per Excel side, including PID, process birth, dialog handle, exact message and timestamp. The report attaches those records separately to Figure 4 / Chart 1; they do not participate in geometry equality or suppress its pixel difference.
+
+`integrated-warning-native-pixel-proof-2517-20261205.json` independently decodes every retained pair as full RGBA images, without cropping or a tolerance. All 30 pairs in the unmodified Glassmeyer comparison are identical. The mutation has exactly one differing region, and its difference agrees with the native report. Native and retention receipts all have exit zero and zero active descendants.
+
+This establishes the concrete combined path, not production admission, a general proof of all cached-chart behaviour, complete corpus coverage or multi-day stability. A data-source mutation with deliberately stale chart caches remains useful before admitting the direct exporter: removal of explicit Refresh must not allow stale values to hide a real source change. No result has been labelled researcher-reviewed. The ordinary runtime109 lane resumed after the closed test boundary with 4,348 assignments remaining, while the other lane continued.
