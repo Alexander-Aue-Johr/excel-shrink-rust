@@ -7,3 +7,5 @@ The original has seven defined-name declarations. Two are named Print_Area; each
 No original or candidate bytes were changed. A diagnostic copy removing only the two exact redundant aliases could test the hypothesis, but it has not been created or executed here. Such a repaired-copy control would not by itself establish successful opening or visual equivalence of the untouched original. The actual workbook stays open for investigation.
 
 Evidence: `J:/deltasieve-work/post-icde2027/paper-aligned/bav-original-name-conflict-source-2941-20261205.json`, SHA-256 `099f6a51bf867a3a23b6e5c391aa6f8cedacbccfb9c03252323d8129274e7eaa`.
+
+Follow-up: [controlled alias-removal tests](bav-controlled-alias-removal-20261205.md) now document successful diagnostic-copy controls. The untouched original remains an open investigation.
