@@ -33,3 +33,22 @@ Base: `J:/deltasieve-work/post-icde2027/paper-aligned/`.
 - `current-native-property-integration-2785-20261205.json` — SHA-256 `60d0f60905a11c6a7b55346048f0c20170f082c7d955aa96e90732d4f742a4ac`.
 
 R42 matrix SHA-256: `7fab291797dd46a50559a6630a510bfe11f0dd15bf2f60c76fa868e27d767187`. All changes remain local.
+
+## Wide capture influence audit
+
+Fresh source inspection2811 found1137 stored cells in row605. Nonempty cells
+end at AS605, but1095 other cells use styles73/74. Both styles have visible thin
+bottom borders; style74 additionally has a thin right border. The existing
+visual extent to XFC is therefore not merely an inflated dimension attribute.
+There are no conditional-format ranges or drawing relationships in this sheet;
+its recorded merges are near the header and do not intersect row605.
+
+The row style change itself switches the default font/number format/alignment;
+local cell formats and possible inherited row baseline effects must be treated
+separately. Cropping to the last nonempty cell alone would ignore actual painted
+borders and is not an admitted optimization. The current complete plan and
+known-negative result remain unchanged. A future narrow plan needs an explicit
+proof for unchanged painted geometry as well as native row-font sensitivity,
+not a last-value-cell heuristic.
+
+- `row605-capture-influence-source-audit-2811-20261205.json`: `0dd849e72b6d6a6a2f112559a5614be5c1356b6dbc0de4ff0ff9706101833fa8`
