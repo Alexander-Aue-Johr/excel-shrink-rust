@@ -1,6 +1,6 @@
 # Scoped chart-warning monitor: private qualification
 
-Status: focused controls and combined direct-export native controls pass. Not admitted to production.
+Status: runtime110 admitted for local comparisons; lane 1 uses it while lane 2 remains on runtime109. Multi-day qualification remains open.
 
 The earlier external supervisor completed the Glassmeyer comparison with direct chart export. Integrating acknowledgement into the session requires a helper that can continue observing an owned Excel instance while synchronous COM work blocks the host's ordinary polling loop. The private candidate starts one lazy monitor per Excel session, activates observation only during owned chart operations, and accepts only the existing exact logarithmic-chart warning with one enabled OK button. Unknown dialogs remain errors. Warning observations are separate report metadata and do not alter geometry or pixel verdicts.
 
@@ -41,3 +41,25 @@ Fixture2519 changes only `TEP-AR L!C7` in the Cook16 candidate from `1.073437239
 Native comparison2520 completed with findings in 28.062 seconds using the combined direct exporter and integrated warning monitor. The saved original still has the old source value and first series cache value; the saved candidate has `9` in both places. The comparison reports differences in the worksheet region and in TEP-AR L / Chart 3. Both complete chart images were inspected: the first bar is taller in the mutation.
 
 Proof `chart-source-negative-native-proof-2521-20261205.json` independently decodes every retained image pair and verifies the saved cell and chart cache values. Native and retention jobs closed successfully with zero active descendants. The full rebuild updates this deliberately stale chart cache, and direct export then exposes its changed data. This concrete counterexample does not prove all external-link, formula or cache combinations. The ordinary runtime109 lane resumed after the test with 4,342 assignments remaining. Production admission and the corresponding paper update remain separate work.
+
+
+## Maintained-source integration
+
+Integration2532 transfers the monitor, scoped chart borrowing, direct exporter and separate warning report fields into the maintained local source. It saves exact prior bytes for every overwritten file. The existing three-argument application-borrow diagnostic and unrelated external-range handler remain intact; that existing handler is not admitted by this integration. The compiled chart module is identical, after line-ending normalization, to the private module with eight passing Rust tests. No complete build of the mixed maintained worktree is claimed.
+
+The embedded-chart fixture now explicitly refuses chart-object activation and Refresh, retains incomplete-PNG retry and view-restoration checks, and verifies that simultaneous export/restoration failures preserve both diagnoses. The monitor fixture executes the acknowledger's actual parsed birth-conversion assignment against six fractional-millisecond controls. The acquisition fixture initially failed because its isolated COM stand-in also entered the new real monitor boundary; the original failure is preserved. Its corrected stand-in isolates that boundary and asserts entry/exit balance for unavailable COM, success and workbook identity rejection. The independent real-helper lifecycle test remains unchanged apart from the added timestamp cases.
+
+Five owned control jobs in2534/2535 passed and closed with zero active descendants: embedded export, exact-warning matching, monitor lifecycle/identity/timestamps, COM acquisition, and native helper compilation/foreign-owner/HRESULT preservation. Proof `maintained-warning-source-test-proof-2536-20261205.json` binds all receipts, logs and nine source/test hashes. Current production still uses runtime109. Runtime admission, method registration, paper documentation and any switch of a lane require their own evidence; source integration does not assert those steps occurred.
+
+
+## Local admission, rollout and paper evidence
+
+Qualification2538 binds all 233 runtime files, four complete native controls, full-image verification, focused tests and forty malformed method controls. Its first harness2537 omitted the required rebuilt-comparison fact and failed closed before producing qualification; the corrected harness adds that fact without changing the validator or runtime. Admission2539 is local and comparison-only. Adapter2540 accepts the four new observations and three earlier runtime109 observations while rejecting twelve corrupt receipt/report/bundle bindings. Existing method adapters remain unchanged.
+
+At a closed lane boundary, preparation2541 retained 39 runtime109 attempts and resumed 4,303 unstarted assignments plus the explicitly bound failed Glassmeyer retry on runtime110. That regular retry, case034300, completed without differences in 44.126 seconds. Its earlier failed receipt remains preserved. The next ordinary finding remains review-required; no warning handling clears it. Lane 2 continues runtime109.
+
+Observer2542 starts a separate runtime110 48-hour clock. It does not erase the earlier observers, their attention flags or their elapsed time, and does not count earlier hours as a multi-day qualification of the new helper. The same four shared profiles, two-comparison limit and resource guards remain active.
+
+Both local manuscripts now include `papers/shared/log-chart-warning-recovery.tex`. The portable evidence packet contains five complete bundles, exact inputs, saved source-control states and selected failed attempts. Its independent verifier checks all 106 full RGBA image pairs and the stale-cache mutation. All 170 manifest entries were also checked against the Git index before the local paper commit `db245264`.
+
+Build2544 and render2545 jobs closed successfully. All 61 PDF pages were rendered; six contact sheets and the four affected full pages were inspected. The paragraph starts on SheetShrink page18 and DeltaSieve page15. Layout proof2546 records no new observed clipping or unresolved references; existing title/float warnings and the existing DeltaSieve bibliography overfull line remain. This is local documentation, not publication or a completion claim for the broader goal.
