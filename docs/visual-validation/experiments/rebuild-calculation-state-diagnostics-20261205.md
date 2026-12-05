@@ -63,3 +63,16 @@ Proof 2688 verifies that the two controls differ only in the worksheet part, bin
 Preparation 2689 separates these factors into two further diagnostic copies of the chain-free original: one changes only the four anchor function names from ExpVol to STDEV, retaining all shared-group and ca attributes; the other removes ca=1 only from the 230 actual ExpVol-group formula nodes, preserving their formulas and shared references. Both copies are prepared but not executed. These intentionally altered inputs cannot be treated as producer outputs or successful corpus validation.
 
 Regular lane1 resumed again on the unchanged admitted runtime111 as `production-v111-worker1-batch0004-resume-20261205`, containing 4021 unstarted assignments. The actual Enron case remains open; no timeout was shortened or waived.
+
+
+## Function expression versus its calculation flags (closed)
+
+Package 2690 completed both independently audited controls (source audit 2694, native proof 2695). Replacing only the four anchor function names ExpVol with STDEV, retaining all shared-group and ca metadata and original cached values, allowed the diagnostic opening/rebuild to complete in 30.0596 s. Removing ca=1 from only the 230 ExpVol-group formula nodes while retaining the function expressions did not: total attempt 197.8392 s, outer recalculate response timeout 180 s. This second attempt has **no late client response**; its final host metrics record Pending at 175526 ms, 4212 observations and maximum polling synchronization 45 ms. Do not invent a client error response for that attempt.
+
+This separates the two changes: replacing the function expression succeeds while deleting its group flags alone does not. It associates the timeout with evaluation of that expression and its dependencies in this environment, without proving a specific missing add-in or an exclusive explanation of every dependent formula. None of these altered originals validates the actual corpus file or earns paired visual/corpus credit. The actual Enron case remains open and no SheetShrink regression is inferred from this original-side rebuild problem.
+
+After both diagnostic jobs were closed, regular lane1 resumed on unchanged admitted runtime111 as `production-v111-worker1-batch0005-resume-20261205`, containing 4015 unstarted assignments; lane2 continued throughout.
+
+### Maintained diagnostic source integration
+
+Proof 2692 verifies that all four intended maintained files exactly matched frozen runtime111 before integration, saves their complete prior bytes, and then copies the exact tested candidate files. The locally integrated files are resident.js, targeted-diagnosis.js, targeted-diagnosis.test.js and capture_host/resident_telemetry.rs. They remain part of the mixed uncommitted functional worktree; unrelated edits are preserved. Maintained Node check 2693 passes all 18 tests; the four integrated files still match qualified candidate hashes, and the focused Git whitespace check passes. The host's ten selected tests and combined native heartbeat/control evidence remain independently bound. No full mixed-worktree build, regular-runtime rollout, producer/capture-selection change or Origin action is claimed.
