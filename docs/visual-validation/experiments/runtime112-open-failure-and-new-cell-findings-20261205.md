@@ -58,3 +58,16 @@ Two focused model tests passed using Node's test runner with name pattern
 these newer reports are already included in the older Atlas045 snapshot.
 
 - `three-enron-native-formula-diagnostics-audit-2809-20261205.json`: `63acd308deb8e42bdf0a10bdb8da46ef431b1b374791ece1416559203cf6ac5e`
+
+## Calculation-mode lead checked
+
+The three Enron timeout inputs5594,9211 and11949 already store
+`calcMode=manual`, identically in both inputs; the linked Data.gov input32136
+does not explicitly store a mode. All retain a calculation chain. This is not
+a differential cause: the comparison host intentionally stages disposable
+copies with manual calculation and explicitly dispatches fullRebuild for every
+case. Changing manual mode is therefore not justified by this observation.
+The unresolved function/evaluation and external-link cases still require native
+controls; no completion gate or deadline was changed.
+
+- `rebuild-pending-calculation-properties-2810-20261205.json`: `c6de8eafee0d438c252583d4724d25b1a7b1d53ed539f2fe56f4590288459d44`
