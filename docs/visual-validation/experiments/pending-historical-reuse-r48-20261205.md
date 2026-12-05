@@ -21,3 +21,22 @@ Under `J:/deltasieve-work/post-icde2027/paper-aligned/`:
 - `pending-historical-reuse-integration-2900-20261205.json` — SHA-256 `9f68203f4dc13635495c300c34125b0ac64c2f65e9b020d9245b8448f4e5c6ae`.
 
 R48 matrix SHA-256: `3d09ee4008d513fa90180994397cf09147f566653f976605316e21c6a2ab7aa0`.
+
+## Larger deferred candidates: R50
+
+The three candidates deferred only by the initial diagnostic size bound were examined separately under a bounded 128 MiB compressed / 1 GiB expanded limit. All three have direct observed/current ZIP-payload equality. Two also have independently admissible frozen complete-method bases and were integrated into R50: the Destatis vocational-training workbook without differences, and the Data.gov Bushland sunflower lysimeter workbook with two retained chart findings. Field_publication_Summary remains open because the selected historical ledgers provide no admissible frozen base. The separate LCOE diagnostic receipt still needs its own schema-aware cohort qualification or an ordinary native repeat; no unsupported status was assigned.
+
+Each of the two historical lysimeter chart findings has one changed pixel in an axis-label area, with channel deltas 32 and 28, equal 486 by 345 image dimensions and equal native chart geometry. Independent decoding confirmed these metrics. Their source and effective-format causes are not proven, and small pixel counts alone are not a waiver: the findings remain unclassified and Visual review required.
+
+The larger qualifier rejected two altered-original bindings; R50 integration rejected six altered certificate bindings. Both bounded jobs closed successfully. A further read-only search of 50 historical ledger files found no additional frozen base for the 72 previously unresolved matches. Native processing remains necessary unless additional independently frozen evidence can be recovered.
+
+Both authorized remote-desktop hostnames resolved again, but TCP 22 tests returned false for Computer-Susann 192.168.178.70 and The-Library 192.168.178.34. No laptop was contacted or remote job started. Local workers continue.
+
+Additional evidence under `J:/deltasieve-work/post-icde2027/paper-aligned/`:
+
+- `pending-historical-payload-audit-2907-20261205.json` — SHA-256 `f7b4dccf489b6906038af133e7b3db5a5e8be58e5e9f7be09fa6e0ceccbf8a34`.
+- `qualified-pending-historical-reuse-2910-20261205-state.json` — SHA-256 `34e2e9407bd112a1f5b759e4061c624446d7312775d81e590608e9087dd75072`.
+- `pending-historical-reuse-integration-2912-20261205.json` — SHA-256 `db893ce1d4df91cf7af99c9e1459b8fa8dc7a9c599aa63b7341aea377b06428d`.
+- `two-lysimeter-chart-pixel-audit-2914-20261205.json` — SHA-256 `91f1d8ed4edf647a1818b3ff40177635403e12e196c32895c3977f57b3442b4c`.
+
+R50 matrix SHA-256: `7ab74a566a09406a76af3b13c3d38ad49ef731bc63795b4a9ddb9b0deaa2e8ab`.
