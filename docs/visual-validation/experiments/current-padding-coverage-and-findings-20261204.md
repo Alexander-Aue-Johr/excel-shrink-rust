@@ -1218,3 +1218,18 @@ The unchanged regular lanes continue while file-only reconciliation runs under i
 - `J:\deltasieve-work\post-icde2027\paper-aligned\current-identity-snapshot-integration-2357-20261204.json` — SHA-256 `e502c3fbbcd85f92d30e978991db968bdda909f9e193de37a5c27bc62171ed22`
 - `J:\deltasieve-work\post-icde2027\paper-aligned\current-failed-attempt-history-2359-20261204.json` — SHA-256 `6d75c793478ffdf70f74539126404bb68621e43ff98821a8e2cba394d44a1b66`
 - `J:\deltasieve-work\post-icde2027\paper-aligned\coverage-matrix-border-padding-1919-20261204-r19.jsonl.gz` — SHA-256 `7ae65e1dc0c3cd0e273c0dc7bc6788267d708580d4e054ac80cdf15814e3f8ff`
+
+
+## R20–R23: fresh producer exclusions and runtime109 observations
+
+The actual current-producer replay reproduces all 494 missing-output namespace skips; R20 adds attempt provenance without changing visual status. R21 admits 183 further paired native observations (180 without differences, three with findings), qualified against each receipt's actual runtime108 or109 admission. Existing observations and histories are retained.
+
+The first identity integration2415 failed closed because its historical adapter did not register runtime109. No R22 matrix was admitted. A new versioned adapter2418 adds only that independently qualified runtime to the existing admission map; the old adapter and failure remain intact. Integration2419, run in owned job2420, admits 18 exact-input native Original rebuild controls after 270 fact mutations and 54 matrix-binding negative checks. Its receipt has exit0 and zero active processes. These controls do not assert paired image comparisons.
+
+The valid R23 matrix has 40,600 rows: 9,459 current and 5,576 payload-reused no-difference comparisons; 267 current and 319 reused finding-bearing comparisons; and 12,767 exact-input Original-rebuild controls. Thus 28,388 rows have admitted observations or identity evidence, with findings still subject to their recorded review requirements. Matrix SHA-256: `904511cd0e5b192f51314a77e5509be4415f0084f9931e734490b69da75313f9`. The remaining 12,212 rows, including 494 missing producer outputs, are not claimed complete.
+
+A new Cook16 case032974 retains three chart-region findings. Source audit2417 found byte-identical saved chart XML but twelve removed empty, formatted cells within direct chart references. Follow-up2421 confirms the removed cells use custom format `0.000`; the explicit chart numFmt elements are unchanged and have sourceLinked=0. This does not exhaust inherited or implicit chart formatting dependencies. Despite faint title-pixel changes in the six inspected images, the case remains **Visual review required**, unresolved, researcher_reviewed=false. It is not waived as rendering noise.
+
+The two runtime109 controllers and both stability observers were verified live by PID and creation time. Resource reserves remain unchanged. Actual multi-day qualification, remaining SheetShrink work, Check Performance and a refreshed offline Atlas remain open. Atlas043 still represents its frozen R11 data; no Origin or published artifact is changed.
+
+Local evidence: `current-native-property-integration-2411-20261205.json`, `current-identity-snapshot-controls-2413-20261205.json`, `current-identity-snapshot-integration-2419-20261205.json`, and `cook16-chart-format-review-2421-20261205.json` in the paper-aligned directory. Failed job2416 remains available separately.
