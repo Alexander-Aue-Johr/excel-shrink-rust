@@ -28,3 +28,20 @@ Base: `J:/deltasieve-work/post-icde2027/paper-aligned`.
 
 - `soil-pouches-external-links-audit-2802-20261205.json`: `8ecead0ee94751d4300fd9fb445f559c35a4630037b88fe56a4e2e04bb9f6194`
 - `three-enron-findings-pixels-2803-20261205.json`: `d6eefb138e0f59a12b9719a9d6d9c48decc73d8c2fad74530c906b3dd247f5d0`
+
+## File-context follow-up
+
+All six changed bands were inspected as full-resolution crops; the full Margins
+pair for case3058 was also viewed. Differences display native staging-directory
+identifiers. The original and SheetShrink CELL filename formulas and caches
+match exactly in all three workbooks. After rebuilding, the cached paths name
+the distinct native staging directories, retaining the same workbook and sheet
+suffixes. This supports a file-context explanation, with no producer formula
+change identified. It is not a general exclusive-cause or pixel-mask proof.
+
+Six report/sheet-bound `formula_suspected` assessments are prepared for a future
+Atlas version. **Visual review required** remains, with no researcher review,
+pixel suppression or modification to Atlas045.
+
+- `three-enron-file-context-source-2805-20261205.json`: `cad393ae03fea7e9c603a3ffdb1a1f7fdb5aeb480be56b6225f5a232e4b8b94b`
+- `atlas-next-file-context-assessments-2808-20261205.json`: `facdce216cbc63a3c687ceb861fa6b66f322bdc01ae89763e4ff6067f3e3fea8`
