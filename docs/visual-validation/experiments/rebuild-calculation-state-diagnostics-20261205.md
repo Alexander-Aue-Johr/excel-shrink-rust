@@ -52,3 +52,14 @@ Package 2671 completed all four attempts and every owned native/retention job cl
 The formula-group counterfactual failed during opening with `repair_required` after 10.02 seconds; no repair prompt was accepted. Inspection shows that it retained 230 calculation-chain references to the removed formula cells. This is a defect in the diagnostic fixture and establishes no explanation of the original timeout. Corrective preparation 2675 creates **two** separate controls: (A) the original with only calcChain plus its relationship/content-type registration removed; (B) the formula-group counterfactual with those same chain registrations removed. The pair separates a chain-related effect from the formula-group change. Both are prepared but not yet executed.
 
 Regular lane1 resumed on unchanged admitted runtime111 as `production-v111-worker1-batch0003-resume-20261205`, containing 4027 previously unstarted assignments. Lane2 continued throughout. The combined diagnostic runtime remains unadmitted for regular production and the original case remains open. Both known remote desktops still timed out on a one-second TCP port-22 check; the laptop was not used.
+
+
+## Chain-only versus formula-group isolation (closed)
+
+Package 2678 ran the two corrected controls with all owned processes subsequently closed. The chain-only copy still failed the rebuild budget: total attempt 198.1668 s; raw rebuild response 180060.6 ms; last periodic sample Pending at 175638 ms, 4206 observations and maximum polling sync 68 ms. The chain-free copy with the 230 ExpVol-group formula nodes replaced by their cached errors completed in 28.0599 s; the recalculate/save command completed in 102.3 ms.
+
+Proof 2688 verifies that the two controls differ only in the worksheet part, binds both input/receipt/response hashes, and explicitly grants **zero corpus credit**. The successful control uses an identical-input pair: only the original is rebuilt and the duplicate candidate is omitted. It is not a paired pixel comparison and does not validate the actual corpus file. The result isolates a contribution from these formula groups, including their calculation metadata; it does not yet distinguish the function expression from its metadata.
+
+Preparation 2689 separates these factors into two further diagnostic copies of the chain-free original: one changes only the four anchor function names from ExpVol to STDEV, retaining all shared-group and ca attributes; the other removes ca=1 only from the 230 actual ExpVol-group formula nodes, preserving their formulas and shared references. Both copies are prepared but not executed. These intentionally altered inputs cannot be treated as producer outputs or successful corpus validation.
+
+Regular lane1 resumed again on the unchanged admitted runtime111 as `production-v111-worker1-batch0004-resume-20261205`, containing 4021 unstarted assignments. The actual Enron case remains open; no timeout was shortened or waived.
