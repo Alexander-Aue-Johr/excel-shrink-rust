@@ -45,3 +45,16 @@ pixel suppression or modification to Atlas045.
 
 - `three-enron-file-context-source-2805-20261205.json`: `cad393ae03fea7e9c603a3ffdb1a1f7fdb5aeb480be56b6225f5a232e4b8b94b`
 - `atlas-next-file-context-assessments-2808-20261205.json`: `facdce216cbc63a3c687ceb861fa6b66f322bdc01ae89763e4ff6067f3e3fea8`
+
+## Existing automatic diagnostics verified
+
+All six actual native findings already carry `filename_environment_dependency`
+with complete saved-value tracing and `exclusive_cause_proven=false`. Their
+diagnostic sheet/range references match the still-different captured findings.
+The current Atlas source admits matching complete diagnostics as descriptive
+formula hints, preserves the difference verdict and requires visual review.
+Two focused model tests passed using Node's test runner with name pattern
+`formula|environment`. No source change was necessary. This does not claim that
+these newer reports are already included in the older Atlas045 snapshot.
+
+- `three-enron-native-formula-diagnostics-audit-2809-20261205.json`: `63acd308deb8e42bdf0a10bdb8da46ef431b1b374791ece1416559203cf6ac5e`
