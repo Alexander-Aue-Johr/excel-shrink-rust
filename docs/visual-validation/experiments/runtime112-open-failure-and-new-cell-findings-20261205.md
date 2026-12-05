@@ -71,3 +71,21 @@ The unresolved function/evaluation and external-link cases still require native
 controls; no completion gate or deadline was changed.
 
 - `rebuild-pending-calculation-properties-2810-20261205.json`: `c6de8eafee0d438c252583d4724d25b1a7b1d53ed539f2fe56f4590288459d44`
+
+## Mixed filename and clock case19518
+
+Enron `9b57a79e32c2286e5afda77ebe254b5971acf007c2b471e8f9ae97b5e7b0982e.xlsx`,
+Hotlist - Completed, A1:N65 has279 changed pixels in the footer path band,
+with equal native geometry. Both full images were viewed. Raw stored formulas
+and caches for CELL filename and NOW agree. Native saved-state diagnostics
+already trace the two changed values to one environment path and one time path.
+The CELL call has no reference argument; its saved worksheet suffix reflects
+active context and must not be assumed to name the formula's worksheet.
+The visible timestamp is minute-formatted, so a changed NOW cache does not by
+itself imply visible time pixels changed. The assessment remains
+`formula_suspected`, **Visual review required**, with no exclusive-cause claim
+or researcher review. New Atlas assessment2826 is pending integration.
+
+- `hotlist-mixed-context-pixels-2823-20261205.json`: `02517baabe36f985b2df5d513e89c583055fa4284f6d0a2e7e8c0a7cf54d90e6`
+- `hotlist-mixed-context-source-2825-20261205.json`: `2d5d6dfbe0fa858b65df14f197c4920991f2c219e443629bac8d70c266550399`
+- `atlas-next-hotlist-assessment-2826-20261205.json`: `48511c68c966ac8defd5d12783fba24c898a55a5112579bbbaaa6de4016c4cc9`
