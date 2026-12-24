@@ -39,11 +39,17 @@ whose scope is still unqualified. Completion does not mean regression freedom.
 Unresolved findings retain **Visual review required**. Researcher-review labels
 are assigned only after the actual researcher's review.
 
-The new private Atlas snapshot has its source reports and images staged locally.
-Its final derivation and independent link/asset audit are still pending. Native
-datasets, runtime directories and the offline site are not part of this source
-checkout. The paper repository retains the selected evidence packets and the
-local manuscript builds.
+The separate private Atlas084 snapshot contains the 1,763 selected workbook
+identities and 3,663 retained report observations. Independent checks verified
+report projections, image hashes, local links, module syntax and sampled HTTP
+responses. Actual browser interaction remains unverified. These checks do not
+close the remaining Check Performance scope or assign researcher reviews.
+
+The snapshot is available for local inspection and has not been published. Its
+roughly 3.08 GB logical export exceeds the existing single-site Pages budget.
+Native datasets, runtime directories and the offline site are not part of this
+source checkout. The paper repository retains the selected evidence packets and
+the development manuscript builds.
 
 ## Verification boundaries
 
