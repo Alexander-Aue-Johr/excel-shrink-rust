@@ -1,0 +1,175 @@
+{
+  "source_events_sha256": "2af6a57115676042e3e96bc6a2c98e48f79239f2cb438230eb5f94060c741f4c",
+  "producer_revision": "e7b91538",
+  "threshold_bytes": 16777216,
+  "events": [
+    {
+      "version": 1,
+      "sequence": 4743,
+      "elapsed_millis": 14069,
+      "elapsed_micros": 14069249,
+      "operation": "sheet-shrink",
+      "event_type": "job.started",
+      "workbook_id": "workbook-971",
+      "worker_index": null,
+      "payload": {
+        "name": "statistischer-bericht-seeschifffahrt-2080500231045.xlsx"
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 4750,
+      "elapsed_millis": 14100,
+      "elapsed_micros": 14100123,
+      "operation": "sheet-shrink",
+      "event_type": "work.started",
+      "workbook_id": "workbook-971",
+      "worker_index": 9,
+      "payload": {
+        "chunk_count": 1,
+        "chunk_index": null,
+        "phase": "initial",
+        "range": null,
+        "sheet": "xl/worksheets/sheet16.xml",
+        "task_id": 2342
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 4802,
+      "elapsed_millis": 14425,
+      "elapsed_micros": 14425945,
+      "operation": "sheet-shrink",
+      "event_type": "work.started",
+      "workbook_id": "workbook-971",
+      "worker_index": 9,
+      "payload": {
+        "chunk_count": 3,
+        "chunk_index": 0,
+        "phase": "chunk",
+        "range": "cells_range",
+        "sheet": "xl/worksheets/sheet16.xml",
+        "task_id": 2367
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 4804,
+      "elapsed_millis": 14429,
+      "elapsed_micros": 14429579,
+      "operation": "sheet-shrink",
+      "event_type": "work.started",
+      "workbook_id": "workbook-971",
+      "worker_index": 8,
+      "payload": {
+        "chunk_count": 3,
+        "chunk_index": 1,
+        "phase": "chunk",
+        "range": "cells_range",
+        "sheet": "xl/worksheets/sheet16.xml",
+        "task_id": 2368
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 4805,
+      "elapsed_millis": 14429,
+      "elapsed_micros": 14429700,
+      "operation": "sheet-shrink",
+      "event_type": "work.started",
+      "workbook_id": "workbook-971",
+      "worker_index": 5,
+      "payload": {
+        "chunk_count": 3,
+        "chunk_index": 2,
+        "phase": "chunk",
+        "range": "cells_range",
+        "sheet": "xl/worksheets/sheet16.xml",
+        "task_id": 2369
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 4818,
+      "elapsed_millis": 14465,
+      "elapsed_micros": 14465224,
+      "operation": "sheet-shrink",
+      "event_type": "work.finished",
+      "workbook_id": "workbook-971",
+      "worker_index": 5,
+      "payload": {
+        "task_id": 2369
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 4906,
+      "elapsed_millis": 14677,
+      "elapsed_micros": 14677861,
+      "operation": "sheet-shrink",
+      "event_type": "work.finished",
+      "workbook_id": "workbook-971",
+      "worker_index": 9,
+      "payload": {
+        "task_id": 2367
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 4919,
+      "elapsed_millis": 14704,
+      "elapsed_micros": 14704205,
+      "operation": "sheet-shrink",
+      "event_type": "work.finished",
+      "workbook_id": "workbook-971",
+      "worker_index": 8,
+      "payload": {
+        "task_id": 2368
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 7781,
+      "elapsed_millis": 29112,
+      "elapsed_micros": 29112623,
+      "operation": "sheet-shrink",
+      "event_type": "work.finished",
+      "workbook_id": "workbook-971",
+      "worker_index": 9,
+      "payload": {
+        "task_id": 2342
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 7782,
+      "elapsed_millis": 29112,
+      "elapsed_micros": 29112681,
+      "operation": "sheet-shrink",
+      "event_type": "work.started",
+      "workbook_id": "workbook-971",
+      "worker_index": 9,
+      "payload": {
+        "chunk_count": 1,
+        "chunk_index": null,
+        "phase": "finalize",
+        "range": null,
+        "sheet": "xl/worksheets/sheet16.xml",
+        "task_id": 3843
+      }
+    },
+    {
+      "version": 1,
+      "sequence": 7874,
+      "elapsed_millis": 29367,
+      "elapsed_micros": 29367027,
+      "operation": "sheet-shrink",
+      "event_type": "work.finished",
+      "workbook_id": "workbook-971",
+      "worker_index": 9,
+      "payload": {
+        "task_id": 3843
+      }
+    }
+  ]
+}

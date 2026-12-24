@@ -1,0 +1,7 @@
+# Native startup side reversal: Enron case18639
+
+Two closed paired attempts do not support a consistently original-side failure. In the first runtime80 attempt the original never reports add-in readiness or a heartbeat; the SheetShrink side becomes ready in7.441seconds and sends33heartbeats. In the runtime83 retry the original becomes ready in9.338seconds and sends33heartbeats, while the SheetShrink side never reports readiness or a heartbeat. Both close after the paired180second opening budget; all owned jobs are closed.
+
+The first failed side uses pooled profile slot002; the second failed side uses slot003. Thus neither role nor a single profile slot consistently explains the two failures. Independent unmodified-input full-rebuild diagnostics448 successfully opened both inputs. These observations do not identify a root cause or prove that either input is unsupported. In particular, a repeated180second failure must not be summarized as another original-only startup failure.
+
+Evidence: local hash-bound `case18639-startup-side-reversal-audit-514-20261203.json`, with both attempts' retained metrics and launcher-event streams. No input changed, dialog accepted, lease cleared, successful coverage credited or researcher review assigned. Next investigation should isolate individual add-in startup and inspect native taskpane launch state before another paired retry; do not extend the timeout blindly.

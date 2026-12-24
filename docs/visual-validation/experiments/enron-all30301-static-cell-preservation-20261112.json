@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "scope": "Full frozen prepared Enron population. Converted-original XLSX versus direct SheetShrink output, before the additional Excel full rebuild.",
+  "workbooks": 30301,
+  "equal_saved_cell_contents": 30301,
+  "differences": 0,
+  "policy": "Strict saved cell values and formula XML. Empty layout-only cells are ignored. No volatile or environment-dependent changes are suppressed.",
+  "identity_ledger_sha256": "e4186a4c3c49c1a10fd0de8f639ede99307bdb66d03cae9c032acdc708f9a5df",
+  "manifest_sha256": "2558f45dcd04579c487533b3112a0c05fb2488f90a02cb42d1d3dda402e3f8b4",
+  "execution": "Preserved 16611 successful reports from the earlier bounded attempt and completed the remaining 13690 with the corrected sort-map reader. The original failed sort-map report remains retained.",
+  "limits": "This is static saved-content preservation. It does not establish completed full recalculation, rendered equivalence or successful opening of every workbook."
+}

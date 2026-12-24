@@ -1233,3 +1233,52 @@ A new Cook16 case032974 retains three chart-region findings. Source audit2417 fo
 The two runtime109 controllers and both stability observers were verified live by PID and creation time. Resource reserves remain unchanged. Actual multi-day qualification, remaining SheetShrink work, Check Performance and a refreshed offline Atlas remain open. Atlas043 still represents its frozen R11 data; no Origin or published artifact is changed.
 
 Local evidence: `current-native-property-integration-2411-20261205.json`, `current-identity-snapshot-controls-2413-20261205.json`, `current-identity-snapshot-integration-2419-20261205.json`, and `cook16-chart-format-review-2421-20261205.json` in the paper-aligned directory. Failed job2416 remains available separately.
+
+
+## R24–R26 incremental coverage
+
+A new explicitly assigned runtime109 snapshot qualifies130 additional paired observations, all without recorded pixel differences, plus two exact-input Original rebuild controls. Private diagnostic packages are excluded. R24 attaches the130 observations and two direct-declaration scopes after six invalid input-binding controls. R25 admits the two identities after30 fact mutations and six foreign-binding/false-pixel controls. Existing observations, findings and prior identity evidence remain intact.
+
+R26 preserves the ordinary Glassmeyer case034300 processing failure after two foreign-input controls. The row changes from payload reuse pending to native attempt requiring investigation; no completed evidence is downgraded or invented. The failure-proof basename `current-failed-attempt-history-2462-20261204.json` retains its template date; the bound actual receipt is the5December attempt. Diagnostic results remain separately documented.
+
+The40600-row matrix now has9589 current and5576 payload-reused no-difference comparisons,267 current and319 reused finding-bearing results, and12769 native Original rebuild identity controls: **28520 admitted observation/identity rows**, with findings still subject to review. The12080 remaining obligations include494 missing producer outputs,22 processing investigations,48 opening investigations, five identity-path failures, two extent reviews,51 scope qualifications,5667 payload admissions,3489 changed-output repeats and2302 awaiting-evidence rows. Matrix SHA-256: `5b0f5749baf8158f0bee7875c7522a64bd94cdb5a56e0bb1bdf76286a689cb0a`. Atlas043 remains its frozen R11 snapshot; no global completion, human-review or48-hour stability claim is added.
+
+Evidence: qualification2453; property integration2456; identity controls2458 and integration2460; ordinary failure history2462. All run under closed owned file jobs2454/2457/2459/2461/2463. No new native execution is created by reconciliation and no Origin or public artifact changes.
+
+
+## Runtime109 duration census
+
+Read-only census2467 freezes235 closed ordinary runtime109 attempts, excluding private diagnostics. Every recorded native job, and every present retention job, reports zero active processes. The longest closed attempt is66.43seconds: Data.gov `usda-ars-colorado-maize-water-productivity-dataset-2012-2013-f9f68__e22ed3cd-8a8a-4834-a312-acbc627ee607_90cdefe84e4c.xlsx`, case039925,35worksheet captures per side, no differences. The next is52.14seconds with21captures per side. These observations reveal no new multi-hour closed-case fallback in this snapshot; they do not prove every pending workbook is fast or correctly planned.
+
+Two newer findings are documented in the linked-image/alpha-pixel assessment2466 and remain open. R26 and Atlas043 are frozen earlier snapshots. The actual corrected profile observation is only about3.2hours at this point, not48hours. Its runtime-transition flags and the companion's private-runtime owner warnings remain raw and require retrospective audit; no raw attention count is silently zeroed.
+
+
+## R27-R28: further closed runtime109 comparisons
+
+Qualification2523 checks fourteen explicit production packages against current producer1919 inputs and excludes private diagnostics. It retains 206 already-admitted observations, verifies 333 additional paired native observations, and separately qualifies eleven exact-input Original rebuild controls. One ordinary failed attempt remains separate. Owned file job2524 exited zero with zero active descendants.
+
+R27 integrates the 333 observations, two declaration scopes and six negative input-binding checks. R28 then admits the eleven identities after 165 fact mutations and 33 foreign-binding/false-pixel controls. The integration jobs2526 and2530 both exited zero with zero active descendants. These updates preserve previous observations, findings and failure histories; identities do not assert paired image comparisons.
+
+The 40,600-row R28 matrix contains 9,903 current and 5,576 payload-reused no-difference results; 286 current and 319 reused finding-bearing results; and 12,780 native Original rebuild identity controls. This totals 28,864 rows with admitted observation or identity evidence, with findings still subject to review. The other 11,736 rows remain open, including the 494 missing producer outputs. Matrix SHA-256: `70f82b99525bf2f93ed8c7383139425f95deaa6020c8329802723759cc8d2e57`.
+
+Evidence: `qualified-current-runtime109-incremental-2523-20261205-summary.json`, `current-native-property-integration-2525-20261205.json`, `current-identity-snapshot-controls-2527-20261205.json`, and `current-identity-snapshot-integration-2529-20261205.json`. Runtime109 native lanes remain active. Atlas043 still represents frozen R11; the newer matrix does not imply a refreshed Atlas, completed corpus, completed 48-hour observation or researcher review. No Origin or public artifact changed.
+
+
+## R29-R30: admitted runtime110 and explicit new failures
+
+Qualification2551 checks an explicit mixed runtime109/runtime110 production snapshot and preserves the exact admission for each receipt. It adds 116 qualified paired observations; five exact-input Original rebuild observations remain deferred to the identity adapter. The artifact basename retains runtime109 from its template, but the bound helper is native_method_v110 and both actual runtime admissions are checked. Private qualification cases are excluded. The real Glassmeyer queue retry is included and clears its current processing-investigation status without deleting its failed history.
+
+Integration2553 attaches those observations and three declaration scopes. Preservation2555 adds the actual closed original-opening failure for Destatis `einkommenskombinationen-2030217209005.xlsx` and rebuild-pending failure for Data.gov `CBS-MPC_e64a3be11fa5.xlsx`, after four foreign-input controls. Audit2550 records the raw name-conflict signal and print-area aliases in the former and three external-link parts in both inputs of the latter. Neither input is declared unsupported or visually verified.
+
+R30 has 40,600 rows: 10,016 current and 5,576 payload-reused no-difference results, 289 current and 319 reused finding-bearing results, and 12,780 exact-input native Original rebuild controls. Thus 28,980 rows have admitted observation or identity evidence, with findings still subject to review; 11,620 remain open. Five freshly qualified identities have not been added to this count. Matrix SHA-256: `43bd77fc347959db2637550fa42ca156523ffb4db0083b87288484293ec4bbc5`.
+
+Both integration/preservation jobs2554/2556 exited zero with zero active descendants. Both regular lanes now use admitted runtime110 after closed boundaries; lane2 preserved its 369 closed attempts and resumed 4,138 remaining assignments. The separate runtime110 observer is live without attention flags in its early samples; this is not 48-hour qualification. Atlas043 remains its frozen R11 state, and no Origin or public artifact changes.
+
+
+## R31 and fresh Atlas storage preflight
+
+The identity adapter2557 registers runtime110 while preserving earlier admitted identities. Qualifier2558 verifies five actual exact-input Original rebuild observations and rejects 75 corrupted fact combinations; integration2560 rejects fifteen foreign-binding/false-pixel controls and preserves all previous observations and failure histories. Owned jobs2559/2561 close successfully. R31 adds five identity controls and no paired pixel comparisons: 12,785 native Original rebuild identities, 28,985 rows with admitted observation or identity evidence, and 11,615 remaining obligations. Matrix SHA-256: `428179a236f09f9f264d98393c2b45a88431915917aab1a50e31e8813a77339d`.
+
+Read-only Atlas preflight2562, in closed owned job2563, inventories all 40,600 rows and 16,310 retained current-method observations, including multiple observations where present. These observation counts are not counts of distinct workbooks. A fresh complete package copy plus metadata/derived allowances would require about45.1 GiB; neither I nor E can provide that while retaining the existing reserves. The native source packages alone total43.8 GiB. The largest package has two compressed XML-change audits of about358 MiB each and no large image payload. Frontier2568 records the storage constraint. No Atlas044 tree, evidence deletion or relocation was performed. Existing Atlas043 remains frozen; shared read-only evidence or content deduplication requires explicit path/dependency verification before use.
+
+Duration census2564 covers61 closed ordinary runtime110 attempts:58 without differences and three with findings, median30.08 seconds and maximum58.21 seconds. All recorded native/retention jobs are closed. It excludes private controls and does not predict every pending case. New chart assessment2567 records two additional title-pixel suspicions, with explicit drawing-to-chart-part mapping2566; both remain Visual review required and no researcher review is inferred.

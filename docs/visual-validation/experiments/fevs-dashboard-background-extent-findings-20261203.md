@@ -1,0 +1,15 @@
+# FEVS dashboard: large plan and uniform-background extent findings
+
+Status: actual native attempt19403 closed; no new capture exemption or producer fix admitted.
+
+Data.gov `2016_fevs_aes_us_international_trade_commission_875f5d570ebf.xlsx` completed259 worksheet captures per side plus4 chart captures per side. The whole attempt including retention took130.233seconds; the named capture-selection-and-transport operation took108.531seconds. These are completed observations, not interrupted-run projections.
+
+DASHBOARD accounts for256 selected capture regions. Its content coverage retains the full-grid envelope because object qualification fails; this does not mean every worksheet cell was captured. The recorded line-family error is `Unsupported line namespace`. The actual worksheet drawing contains ordinary spreadsheetDrawing pictures as well as other shapes. The closed line reader maps unsupported `pic` to its generic main-namespace branch, so the message alone does not establish a malformed namespace or justify allowing unfamiliar objects. Any future picture-family bounds proof must cover its relationships, effects and geometry rather than merely suppress the message.
+
+There are255 DASHBOARD findings with native geometry differences and no changed saved values reported in those contexts. Original row195 has fixed12pt height, row196 is hidden; both rows are absent from the current SheetShrink output. Native rows195 and196 become12.75pt. The retained content region above them is a separate obligation. The first affected capture has equal top1566pt and width3919.5pt but height1618.5 versus1632pt.
+
+All255 changed image pairs have equal horizontal color profiles and repeat those profiles exactly on every scanline below the first. Only4 unique retained image files represent them. They contain white image-edge pixels and solid RGB(89,89,89) background. A native common-coordinate crop was inspected. This supports a background/extent explanation, not a whole-worksheet or unknown-object harmlessness proof. Hidden-row and fixed-height changes are not relabeled as random rendering artifacts.
+
+Evidence: local `fevs-dashboard-long-plan-input-preservation-558-20261203.json` binds eight stable saved-state/plan files; `fevs-dashboard-object-structure-audit-559-20261203.json` records actual worksheet drawing anchors; `fevs-dashboard-closed-plan-and-image-profile-audit-561-20261203.json` rechecks all17retained bundle artifacts and closed native/retention jobs. All raw geometry and pixel flags remain. Pending Atlas annotation562 is `empty_clip_suspected` with Visual review required; no researcher review or verified-regression verdict is inferred.
+
+Next: inspect the producer's trailing-layout-only-row contract and all object dependencies before deciding whether the tail can be proved visually invariant or requires preservation. A new exemption needs positive and negative controls and native repetition; the present evidence does not authorize a blanket colored-tail, fixed-height or hidden-row omission.

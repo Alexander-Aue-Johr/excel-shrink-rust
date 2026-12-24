@@ -76,3 +76,115 @@ After both diagnostic jobs were closed, regular lane1 resumed on unchanged admit
 ### Maintained diagnostic source integration
 
 Proof 2692 verifies that all four intended maintained files exactly matched frozen runtime111 before integration, saves their complete prior bytes, and then copies the exact tested candidate files. The locally integrated files are resident.js, targeted-diagnosis.js, targeted-diagnosis.test.js and capture_host/resident_telemetry.rs. They remain part of the mixed uncommitted functional worktree; unrelated edits are preserved. Maintained Node check 2693 passes all 18 tests; the four integrated files still match qualified candidate hashes, and the focused Git whitespace check passes. The host's ten selected tests and combined native heartbeat/control evidence remain independently bound. No full mixed-worktree build, regular-runtime rollout, producer/capture-selection change or Origin action is claimed.
+
+
+## Additional AGC/ASN Original timeout, 6 December
+
+Regular runtime113 case 014585, Enron
+`70efdcdc8bc6330d24053c673e37979ed45c5fdfa656a48766a5672b081db2c5.xlsx`,
+failed at the Original full rebuild before captures. The 180-second outer
+response timeout closed all owned processes. The original source has 224
+AGC and four ASN XLL formula calls, all 228 with cached #NAME? errors and
+ca=1. These lexical/source facts alone do not prove a missing add-in or
+explain the timeout.
+
+Private attempt 3217 first added new progress-stage names to a copy of
+runtime113, with 19 passing JavaScript tests. The frozen host accepts only
+its four established stage names, so these extra markers were filtered
+out. This attempt reproduced the timeout but provided no calculation-state
+observations. It is not admitted, and the absence of its metrics must not
+be interpreted as a blocked Office.js query. This repeats the documented
+host/pane contract limitation rather than establishing a new mechanism.
+
+Attempt 3219 reused the existing combined diagnostic runtime2667 after
+freshly verifying its complete file manifest. Its actual host telemetry
+retained repeated Pending observations: the final periodic observation
+records 4,201 queries over 175,624 ms, latest synchronization 23 ms and
+maximum 71 ms. The outer timeout again occurred at 180 seconds, and all
+owned processes closed. This distinguishes repeated Pending from one
+blocked state query for this attempt; it still does not identify exclusive
+formula causation. Proof 3225 binds both closed receipts and the complete
+retained event-file hashes. No corpus evidence or unsupported-input
+classification is added.
+
+Preparation 3221 stopped before creating any workbook: its diagnostic
+regex could span from a self-closing shared follower into a later formula,
+and an explicit precondition rejected the match. The corrected preparation
+3223 excludes self-closing starts and independently checks the parsed cell
+changes. It creates two private controls: replace only the 228 named
+function identifiers with SUM while preserving arguments/flags/cached
+values, or remove only ca=1 from those 228 nodes while preserving their
+expressions and cached values. Every other ZIP part payload is identical.
+These altered originals are not SheetShrink outputs. Both sequential
+native controls 3224 are now closed: function-name substitution timed out
+in a 194.280 s whole native attempt, while flag-only removal timed out in
+196.271 s. Both reached repeated Pending and the unchanged 180-second
+outer response deadline. Their final periodic observations each recorded
+4,206 state queries, with maximum polling synchronization durations 150 ms
+and 102 ms respectively. Proof 3228 independently binds the outcomes and
+retained event files. Neither isolated change fixes this Original. Unlike
+the earlier ExpVol control, function-name substitution alone does not
+succeed here. An interaction between factors or another dependency remains
+possible; these negative controls do not establish an exclusive cause.
+
+The regular worker continues with unchanged admitted runtime113. These
+private diagnostics share the guarded four-slot profile pool temporarily;
+they do not establish an uninterrupted admitted-runtime 48-hour window or
+change capture planning, timeout policy or scientific pixel verdicts.
+
+
+## Combined AGC controls and preserved native inputs
+
+Read-only census 3263 resolves the workbook's Chart1 and Asian sheet IDs.
+All 310 calculation-chain entries point to existing explicit formula
+cells, without duplicate references or unknown sheet IDs. The input's
+calcPr contains only calcId; it does not explicitly select manual mode.
+There are 273 ca=1 formula nodes: the 228 named-function cells and 45
+others, including a shared group. This is not a complete schema or
+calculation-dependency proof.
+
+Private preparation 3264 makes two further exact controls: replace the
+228 function identifiers and remove their flags together, or replace the
+same function identifiers and remove all 273 flags. Per-cell checks retain
+cached values and all other children, shared references and every other
+ZIP part payload. Both native attempts 3265 still fail at the unchanged
+180-second recalculate deadline. Whole native attempts take 194.280 s and
+194.279 s. Both jobs close with zero owned processes. Their final periodic
+samples report Pending after 4,199 and 4,198 observations respectively.
+Outcome proof 3278 binds the closed attempts and retained telemetry.
+
+Saved-payload audit 3276 verifies that the intended private bytes were
+used before saving. Excel retains zero XLL references and, in the all-flag
+control, zero ca=1 flags after saving. Only ten SUM formula bodies are
+serialized after shared-formula compaction; independent group-membership
+inspection still counts all 228 SUM formula cells. Do not describe that
+serialization change as loss of 218 formulas. Neither combined change
+resolves this Original-side problem; a sole missing-function or flag
+explanation is not established.
+
+View-state census 3277 shows that the actually saved original already
+selects Asian (activeTab1), unlike the input's selected Chart1. It does not
+prove the live active sheet at the later command, but provides no basis
+for assuming that this attempt remained on the chartsheet. No additional
+view-only native test was launched from that assumption. The real workbook
+remains open for investigation; no input is classified unsupported or
+credited from an altered control.
+
+## Independent COM control on the actual AGC Original
+
+Diagnostic 3320 uses the existing native `excel-rebuild.exe` helper, with
+one worker, an 8-GiB RAM/commit reserve and a 12-GiB owned-job limit. It
+copies the actual Original (SHA-256 `bbcfd4a3577d77f67391ba0ca16ee6f9fb0dd33e1ce593c5149fe0480c7b2368`)
+without modifying its XML. The helper exits 1: the full calculation rebuild
+returns, but Excel remains `xlPending` for the helper's 30-second check.
+The final event reports zero prepared workbooks. The whole owned job takes
+36.059 seconds and closes with zero owned processes. The input hash remains
+unchanged. Proof 3322 binds the events, failure record and job receipt.
+
+This reproduces incomplete calculation through an independent native COM
+pathway; it does not establish a formula-level cause, classify the workbook
+as unsupported or replace the missing paired visual result. Earlier
+diagnostic 3317 was stopped by its overly sensitive single-sample pressure
+guard after eight seconds, before a result. It is an aborted diagnostic,
+not an additional workbook failure. Diagnostic 3320 uses the regular
+watcher's sustained-pressure rule and records the actual root exit code.

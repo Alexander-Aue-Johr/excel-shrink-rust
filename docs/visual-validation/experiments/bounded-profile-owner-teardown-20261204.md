@@ -85,3 +85,12 @@ Both PDFs and their main.pdf aliases are committed locally. QA2307 renders all
 (SheetShrink16--17, DeltaSieve25). No new visible layout defect or undefined
 reference appears. The pre-existing 4.09782pt bibliography URL warning remains.
 No researcher review of scientific visual findings or publication is implied.
+
+
+## Frozen runtime-identity warning audit, 5 December
+
+Audit2468 freezes exact compressed prefixes from both live observers, preserving the original bytes and source size/mtime. The original prefix has198samples and65 runtime-transition warning events; the companion has67samples and12 events carrying runtime-transition/unconfirmed-runtime warnings. All flagged events have recorded matching owner births, an explicitly inventoried checksum-bound executable, four profile slots and at most two sampled owner identities. No other warning kind occurs in these frozen prefixes.
+
+The audit verifies ten exact runtime manifests and every listed asset. Private variants retain the qualified109binary, the complete asset inventory, and all assets except the two explicitly changed capture/COM helper files. The process-job ownership portion of CaptureProcesses.cs is unchanged. The bounded profile-recovery helper and its admission are independently pinned. These checks explain the warning detector's path/version mismatch; they do not admit the failed private capture methods or certify every cleanup path.
+
+Proof: `profile-runtime-transition-prefix-audit-2468-20261205.json`; frozen raw bytes: `profile-observer-prefix-2468-1-20261205.jsonl.gz` and `profile-observer-prefix-2468-2-20261205.jsonl.gz`, all in the local paper-aligned directory. Both original observers continue unchanged. Raw warning counts are not edited, clocks are not reset, and future flags require fresh audit. Actual elapsed observation is only about3.3hours; stability_qualified remains false and the48-hour requirement remains open.

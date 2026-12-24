@@ -236,15 +236,25 @@ When selected, the launch receipt binds the pool to
 receipts explicitly clear an inherited pool environment setting. The checkbox
 prefills from a supplied study configuration and never starts the run by itself.
 
-The pool retains at most 128 slot directories. An `in-use` marker survives an
+The allocator defaults to two slots for one paired comparison. Set
+`EXCEL_SHRINK_WEBVIEW_PROFILE_CAPACITY` to twice the number of concurrent paired
+workers sharing a pool (2 through 128). All processes sharing that root must use
+the same capacity. The study launcher records twice its configured comparison
+group count. Changing that count requires a matching capacity when restarting.
+The limit is enforced before creating another slot: locked and quarantined slots
+consume capacity, so an unconfirmed abort cannot silently allocate replacement
+caches up to the former 128-slot limit. Existing excess slots are preserved, not
+deleted or automatically admitted. An `in-use` marker survives an
 interrupted lease. Such a slot is quarantined even after its file lock is
 released by process death. Normal close clears the marker only after native
 cleanup terminates the owned Windows Job and confirms zero active members while
 still holding its Job handle. Excel PID exit alone cannot authorize reuse.
 Failure to obtain that confirmation fails the pooled close and retains the
-marker. Automatic recovery or deletion of quarantined profiles is not provided.
-Only inspect or remove them after independently confirming all relevant native
-processes have ended. Pool exhaustion is an explicit error.
+marker. Recovery requires a matching terminal resident receipt or a durable
+owned-job-exit receipt bound to the exact process birth, lease token, session
+and profile. An unlocked slot or dead PID alone is insufficient. Unproven slots
+remain quarantined; no cache is deleted automatically. Pool exhaustion is an
+explicit queue-stopping infrastructure error.
 
 Measurements retain `webview_profile_policy` as `fresh-isolated` or
 `pooled-isolated`. Pooled runs can have warm browser caches. They still start a

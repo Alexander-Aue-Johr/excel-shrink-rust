@@ -1,5 +1,31 @@
 # Excel diagnostic log ownership
 
+## Current native applications
+
+`excel-automation::diagnostics::remove_closed_logs` removes disposable
+`Additional*.log`, `Primary*.log` and corresponding `.etl` files below the
+application's temporary `Diagnostics/EXCEL` directory. It uses exclusive
+Windows handles with delete-on-close, skips reparse points and retains files
+held by any process. A missing writer header no longer prevents removal of
+these closed diagnostic files. No backup or archive is created.
+
+The converter pool runs cleanup every 30 seconds during reconciliation and
+after stopping an owned worker. Resident visual comparisons run it when the
+capture owner is dropped after group cleanup. The targeted comparison host also
+runs cleanup after its private host exits, covering targeted and explicit-reference
+comparison entry points. Locked files remain available for a subsequent pass.
+Cleanup errors are reported separately from comparison
+results. The Windows regression test includes a live handle that permits
+delete sharing, verifies its protection, then verifies removal after closing.
+
+## Historical corpus launcher helper
+
+The separate PowerShell helper below predates native application cleanup.
+Its stricter header requirement retained blank preallocated logs even after
+their writers exited. Its default root also missed application-specific TEMP
+directories unless configured explicitly. Keeping that helper's policy alone
+was insufficient to bound storage across converters and validators.
+
 The corpus launcher periodically cleans `%LOCALAPPDATA%\Temp\Diagnostics\EXCEL`.
 Age alone never permits deletion. A log must be exclusively open throughout
 inspection and deletion, and its known owner must have exited. This also protects

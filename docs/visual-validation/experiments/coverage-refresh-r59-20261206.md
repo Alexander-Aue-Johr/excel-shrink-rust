@@ -1,0 +1,15 @@
+# Coverage refresh through R59
+
+R57 admits196 newly qualified paired observations from a frozen list of closed native/retention receipts, including closed cases within the still-running controller. Each case independently proves complete owned-job exit. Three failed attempts remain separately recorded; two exact-input controls were deferred to their identity adapter. The196 observations initially advanced195 workbook outcomes because an obsolete declaration binding left one book unresolved.
+
+The affected Enron book `ddcf2b002…` has an unbound, veryHidden `PrintMacro` declaration. Its old property record referred to an earlier candidate and obsolete producer-audit lineage. Existing exact-current-input Office.js observations successfully qualified the empty veryHidden properties. R58 refreshes that scope, preserves the old record in declaration history and retains both raw pixel findings and the Visual review required obligation. Six foreign-scope controls were rejected.
+
+The future incremental integration template `integrate-native-property-refresh-control-3034-20261206.py` selects a new property observation when the existing declaration scope is unresolved, rather than only when no record exists. It preserves any replaced scope as history. Replaying all196 observations from R56 reproduces R58 across all40600 rows, apart from one redundant effective-candidate hash equal to the exact candidate hash. No unrelated field, raw finding or history changes. The controlled replay adds27 binding rejections. Earlier frozen scripts and native runtime112 remain unchanged; use this qualified template for future incremental merges.
+
+R59 additionally admits the two closed exact-input Original-opening/full-rebuild controls after30 fact mutations and10 binding mutations. They add no paired pixel observation. All relevant bounded jobs closed with return code0 and zero active owned processes.
+
+The accepted coverage is32361 of40600 inventoried books. Open or exceptional entries remain separate, including494 without supported producer output. This is not completed-corpus or human-review evidence. Atlas047 is deliberately frozen at R54 and must not be described as R59 coverage.
+
+Evidence under `J:/deltasieve-work/post-icde2027/paper-aligned/`: `current-native-property-integration-3024-20261206.json`, `current-printmacro-integration-3030-20261206.json`, `current-identity-snapshot-integration-3032-20261206.json`, `native-property-refresh-equivalence-3036-20261206.json`. Canonical R59 matrix: `E:/deltasieve-work/post-icde2027/coverage-ledgers/coverage-matrix-border-padding-1919-20261206-r59.jsonl.gz`, SHA-256 `2f74872f1bc5e6230accf9c9c6e8ede2f90735fa6a61901399961abdf0b37d1d`.
+
+A newer Ladd2016 chart observation has three low-amplitude pixel differences. Full-pair inspection and unchanged chart contents after diagnostic removal of generated unique IDs support a rendering suspicion, not exclusive causation or a researcher waiver. Packets3037,3038 and3039 retain this distinction for the next Atlas. No capture suppression or source workbook change was made. Nothing was published.

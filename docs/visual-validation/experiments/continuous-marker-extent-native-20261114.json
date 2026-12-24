@@ -1,0 +1,131 @@
+{
+  "created": 1794684841.9862812,
+  "name": "1be2c0f34adacee07fbc6a395f3662db1dc4dd1a733de74aadf0f10253748113.xlsx",
+  "sheet": "Power East P&L",
+  "source_original_sha256": "7f4c0d9078208144f3bc546ff174a9ddccd3f3303d58aae836fac5ee1a971416",
+  "source_candidate_sha256": "79c28fce03f91a5bdb25c0e77e58688689e5e87d1b5360e08b8acb54a8ec2826",
+  "baseline_seconds": 276.1140992641449,
+  "selected_regions": 650,
+  "raw_pixel_differences": 3,
+  "raw_geometry_differences": 7,
+  "assessment": "no_regression_suspected",
+  "cause": "continuous_vertical_marker_extent",
+  "researcher_reviewed": false,
+  "affected_rows": {
+    "start": 233,
+    "end": 539,
+    "before_height_points": 27,
+    "after_height_points": 12.75
+  },
+  "evidence_report": "G:\\deltasieve-retained\\post-icde2027\\power-east-marker-retained-267\\report.json",
+  "regions": [
+    {
+      "sheet": "Power East P&L",
+      "range": "A1217:P1504",
+      "pixels_differ": false,
+      "geometry_differs": true,
+      "pattern_assessment": {
+        "assessment": "no_regression_suspected",
+        "basis": "The complete first rows match exactly. Every remaining row in both captures has the same exact RGBA profile.",
+        "cause": "continuous_vertical_marker_extent",
+        "raw_pixel_verdict_preserved": true,
+        "researcher_reviewed": false,
+        "row_profile_sha256": "24668849eb85de46e1ab30812c8c014d04eb8252dd5c9482569da7efe19aa26b",
+        "scope": "Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+      }
+    },
+    {
+      "sheet": "Power East P&L",
+      "range": "A1505:P1792",
+      "pixels_differ": false,
+      "geometry_differs": true,
+      "pattern_assessment": {
+        "assessment": "no_regression_suspected",
+        "basis": "The complete first rows match exactly. Every remaining row in both captures has the same exact RGBA profile.",
+        "cause": "continuous_vertical_marker_extent",
+        "raw_pixel_verdict_preserved": true,
+        "researcher_reviewed": false,
+        "row_profile_sha256": "24668849eb85de46e1ab30812c8c014d04eb8252dd5c9482569da7efe19aa26b",
+        "scope": "Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+      }
+    },
+    {
+      "sheet": "Power East P&L",
+      "range": "A257:P384",
+      "pixels_differ": true,
+      "geometry_differs": true,
+      "pattern_assessment": {
+        "assessment": "no_regression_suspected",
+        "basis": "The complete first rows match exactly. Every remaining row in both captures has the same exact RGBA profile.",
+        "cause": "continuous_vertical_marker_extent",
+        "raw_pixel_verdict_preserved": true,
+        "researcher_reviewed": false,
+        "row_profile_sha256": "24668849eb85de46e1ab30812c8c014d04eb8252dd5c9482569da7efe19aa26b",
+        "scope": "Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+      }
+    },
+    {
+      "sheet": "Power East P&L",
+      "range": "A385:P512",
+      "pixels_differ": true,
+      "geometry_differs": true,
+      "pattern_assessment": {
+        "assessment": "no_regression_suspected",
+        "basis": "The complete first rows match exactly. Every remaining row in both captures has the same exact RGBA profile.",
+        "cause": "continuous_vertical_marker_extent",
+        "raw_pixel_verdict_preserved": true,
+        "researcher_reviewed": false,
+        "row_profile_sha256": "24668849eb85de46e1ab30812c8c014d04eb8252dd5c9482569da7efe19aa26b",
+        "scope": "Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+      }
+    },
+    {
+      "sheet": "Power East P&L",
+      "range": "A513:AF640",
+      "pixels_differ": true,
+      "geometry_differs": true,
+      "pattern_assessment": {
+        "assessment": "no_regression_suspected",
+        "basis": "The complete first rows match exactly. Every remaining row in both captures has the same exact RGBA profile.",
+        "cause": "continuous_vertical_marker_extent",
+        "raw_pixel_verdict_preserved": true,
+        "researcher_reviewed": false,
+        "row_profile_sha256": "60d0c5c607d59a4d6ebf060971dfbd79793b98d84e6433d6bb8db708d915d752",
+        "scope": "Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+      }
+    },
+    {
+      "sheet": "Power East P&L",
+      "range": "A641:P928",
+      "pixels_differ": false,
+      "geometry_differs": true,
+      "pattern_assessment": {
+        "assessment": "no_regression_suspected",
+        "basis": "The complete first rows match exactly. Every remaining row in both captures has the same exact RGBA profile.",
+        "cause": "continuous_vertical_marker_extent",
+        "raw_pixel_verdict_preserved": true,
+        "researcher_reviewed": false,
+        "row_profile_sha256": "24668849eb85de46e1ab30812c8c014d04eb8252dd5c9482569da7efe19aa26b",
+        "scope": "Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+      }
+    },
+    {
+      "sheet": "Power East P&L",
+      "range": "A929:P1216",
+      "pixels_differ": false,
+      "geometry_differs": true,
+      "pattern_assessment": {
+        "assessment": "no_regression_suspected",
+        "basis": "The complete first rows match exactly. Every remaining row in both captures has the same exact RGBA profile.",
+        "cause": "continuous_vertical_marker_extent",
+        "raw_pixel_verdict_preserved": true,
+        "researcher_reviewed": false,
+        "row_profile_sha256": "24668849eb85de46e1ab30812c8c014d04eb8252dd5c9482569da7efe19aa26b",
+        "scope": "Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+      }
+    }
+  ],
+  "planning_cause": "Unsupported worksheet AlternateContent containing legacy form controls leaves the background envelope at the full grid. Native row-height differences therefore select wide regions.",
+  "planning_optimization_status": "open_closed_control_bounds_proof_required",
+  "scope": "All seven reported differences have exact repeated-raster evidence. Raw geometry/pixel flags are preserved; wider unseen contexts are outside this observation."
+}

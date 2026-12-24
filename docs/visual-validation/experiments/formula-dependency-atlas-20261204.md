@@ -1,0 +1,28 @@
+# Report-bound formula and environment suspicion in the Atlas
+
+Status: isolated offline Atlas build and retained-native-report qualification completed; private and full039 browser displays inspected. Snapshot039 subsequently received the qualified offline renderer and neutral template. No native comparison runtime or producer was changed, and runtime100 is not admitted for native production comparisons.
+
+The comparison reports already retain optional saved-value dependency diagnostics. Previously these did not automatically become the Atlas's existing `formula_suspected` appearance. The local adapter now adds a per-sheet descriptive counter only for version1 saved-compared-state diagnostics with complete traces of positive changed-value counts. The changed, examined, volatile and environment counts must agree without overflow, and the closed classification must match those counts. The indexed comparison, worksheet and range must match an actual pixel-different cell capture. Source-cache examples, geometry/rendering differences, charts, missing indices and an exclusive-cause claim reject the hint.
+
+The client uses the violet dotted suspicion only when valid counters cover every recorded difference across the selected complete observations. Partial coverage cannot classify unrelated findings. Raw difference outcomes remain, the label is **Suspected formula or environment variation**, and **Visual review required** remains visible. Existing supported researcher classifications retain priority. No pixel tolerance or capture-selection rule changes.
+
+Isolated runtime100 is frozen over runtime99 with only the Atlas adapter, model and model tests changed. Two Rust formula-adapter tests include malformed versions, counts, associations, source-cache examples, geometry and exclusive-claim controls; the two existing background-adapter tests and all 34 model tests pass. Each owned test/build job closed with zero active descendants. The comparison lanes retain runtime97 and their four shared profiles.
+
+Four actual retained packages form a separate private preview: Enron `5890b8c0…` (`Exec Summ`), Enron `394ab37e…` (four `NNG` worksheets), the Data.gov ATB `LCOE Range` chart, and an Enron `Deal Sheet` row-geometry finding. The five filename-associated cell findings receive the expected counters. The chart and geometry controls do not. Original reports, dependency diagnostics and raw flags are unchanged; this display replay adds no native execution or corpus credit.
+
+The first packager finished all CLI jobs but then failed its last source-hash audit by passing a string to a Path-only helper. The call was corrected, and a separate read-only audit requalified the existing package without rerunning retention or Atlas generation. The original failure remains recorded.
+
+Browser inspection found that the old shared legend said “Explained formula variation.” The checkout template now uses neutral “Formula/environment variation.” The private preview HTML was regenerated from that template and reloaded; frozen runtime100 HTML remains unchanged. A future complete renderer build must include this template change. In the browser all four NNG tiles show the suspicion and pending review, the native comparison opens both context images and enlarged details, and `LCOE Range` still shows an unclassified finding requiring review.
+
+Evidence in the local validation directory:
+
+- `formula-dependency-atlas-build-proof-1490-20261204.json`: frozen source, tests, executable/assets and closed jobs.
+- `formula-atlas-preview-qualification-1493-20261204.json`: retained native records and both negative controls.
+- `formula-atlas-neutral-legend-1494-20261204.json`: source-template and regenerated-preview bindings.
+- `formula-atlas-browser-qualification-1495-20261204.json`: assistant browser observations and screenshot binding.
+
+The private preview is `http://127.0.0.1:24836/preview-formula-1491/` on the existing local server. It is not published. Both local manuscripts now describe the display and distinguish dependency evidence, a suspected visual explanation and researcher review. Their final PDF build/layout checks are tracked separately. Random/time and mixed records have adapter controls; these native display examples concern filename functions, not a new random/time causal experiment.
+
+Both final PDFs were built under owned job1498 and inspected through render1499: SheetShrink pages16–17 and DeltaSieve pages13–15, including the full-width native-comparison screenshot. The final association wording avoids an exclusive causal claim. Evidence and all four named/main PDF files are included in local paper commit `3069b1c9` (`Document report-bound formula suspicion`). Nothing was pushed. At that initial qualification point, full039 still used its frozen runtime94 renderer.
+
+The subsequent explicit refresh1511 updates only the derived full039 display. It verifies25,370raw report/bundle and metadata files unchanged, preserves all40,600cohort members, observation and difference counts, and adds dependency counters to900sheet observations. This is not a count of900newly validated or reviewed worksheets. The post-refresh link audit1512 checks180,412local targets with no missing or escaping paths. Browser proof1516 confirms all three collection counts,49-per-page navigation, the Destatis>95filter and99slider, and the EnronMonteCarlo native comparison with pending review. The separate URL is `http://127.0.0.1:24836/preview-039/`; existing038 and the public Atlas remain unchanged. Its coverage remains the frozenR9snapshot, independently of later live validation andR11declaration qualification.
