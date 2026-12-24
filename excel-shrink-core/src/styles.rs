@@ -126,6 +126,9 @@ fn parse_xf(chunk: &[u8], visibility: &StyleVisibility<'_>) -> Xf {
         .and_then(|tag| extract_attr_value(tag.raw, b"horizontal"));
     let centers_across_selection = horizontal_alignment == Some(b"centerContinuous");
     let fills_across_selection = horizontal_alignment == Some(b"fill");
+    let has_non_bottom_vertical_alignment = find_next_tag(chunk, b"alignment", 0)
+        .and_then(|tag| extract_attr_value(tag.raw, b"vertical"))
+        .is_some_and(|value| value != b"bottom");
     let has_visible_fill = visibility.fill_is_visible(fill_id);
     let has_visible_border = visibility.border_is_visible(border_id);
     let has_fill_or_border = has_visible_fill || has_visible_border;
@@ -147,6 +150,7 @@ fn parse_xf(chunk: &[u8], visibility: &StyleVisibility<'_>) -> Xf {
         .apply_fill(apply_fill)
         .centers_across_selection(centers_across_selection)
         .fills_across_selection(fills_across_selection)
+        .has_non_bottom_vertical_alignment(has_non_bottom_vertical_alignment)
         .has_visible_fill(has_visible_fill)
         .has_visible_border(has_visible_border)
         .has_fill_or_border(has_fill_or_border)

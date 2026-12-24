@@ -14,6 +14,93 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use zip::write::FileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+#[test]
+fn original_font_usage_preserves_only_the_needed_cross_sheet_witness() {
+    let root = batch_test_directory("original-font-usage");
+    std::fs::create_dir_all(&root).unwrap();
+    for later_content in [false, true] {
+        let input = root.join(format!("font-{later_content}.xlsx"));
+        let mut writer = ZipWriter::new(File::create(&input).unwrap());
+        let cdata = br#"<worksheet><sheetData><row r="1"><c r="A1" s="1" t="inlineStr"><is><t><![CDATA[<row>&text]]></t></is></c></row></sheetData></worksheet>"#;
+        let first = br#"<worksheet><sheetData><row r="1"><c r="A1" s="0"><v>1</v></c></row><row r="7" ht="20" customHeight="1"><c r="B7" s="1"/><c r="C7" s="1"/></row></sheetData></worksheet>"#;
+        let second = if later_content {
+            br#"<worksheet><sheetData><row r="1"><c r="A1" s="1"><v>2</v></c></row></sheetData></worksheet>"#.as_slice()
+        } else {
+            br#"<worksheet><sheetData><row r="1"><c r="A1" s="1"/></row></sheetData></worksheet>"#
+                .as_slice()
+        };
+        for (part, bytes) in [
+            ("xl/workbook.xml", br#"<workbook><sheets><sheet name="First" sheetId="1" r:id="rId1"/><sheet name="Second" sheetId="2" r:id="rId2"/></sheets></workbook>"#.as_slice()),
+            ("xl/styles.xml", br#"<styleSheet><fonts count="2"><font><name val="Calibri"/><sz val="11"/></font><font><name val="ExternalFont"/><sz val="12"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellXfs count="2"><xf fontId="0" fillId="0" borderId="0"/><xf fontId="1" fillId="0" borderId="0"/></cellXfs></styleSheet>"#),
+            ("xl/worksheets/sheet1.xml", first.as_slice()),
+            ("xl/worksheets/sheet2.xml", second),
+            ("xl/worksheets/sheet3.xml", cdata.as_slice()),
+        ] {
+            writer.start_file(part, FileOptions::default()).unwrap();
+            writer.write_all(bytes).unwrap();
+        }
+        writer.finish().unwrap();
+        let mut outputs = Vec::new();
+        for parallel in [false, true] {
+            let mut cli = cli_with_analysis_flags(false, None);
+            cli.output = root.join(format!("output-{later_content}-{parallel}"));
+            cli.disable_multiprocessing = !parallel;
+            cli.keep_unreferenced_hidden_content_cells = true;
+            cli.preprocess_empty_cells = true;
+            cli.chunk_size = 32;
+            cli.parallel_range_chunk_size = 64;
+            cli.writer_workers = Some(1);
+            process_files(vec![input.clone()], &cli).unwrap();
+            let mut archive =
+                ZipArchive::new(File::open(cli.output.join(input.file_name().unwrap())).unwrap())
+                    .unwrap();
+            let mut first_output = String::new();
+            let mut preserved_cdata = Vec::new();
+            archive
+                .by_name("xl/worksheets/sheet3.xml")
+                .unwrap()
+                .read_to_end(&mut preserved_cdata)
+                .unwrap();
+            assert_eq!(preserved_cdata, cdata);
+            archive
+                .by_name("xl/worksheets/sheet1.xml")
+                .unwrap()
+                .read_to_string(&mut first_output)
+                .unwrap();
+            assert_eq!(
+                first_output.contains(r#"<c r="B7" s="1"/>"#),
+                !later_content,
+                "{first_output}"
+            );
+            assert!(!first_output.contains("C7"), "{first_output}");
+            let mut second_output = String::new();
+            archive
+                .by_name("xl/worksheets/sheet2.xml")
+                .unwrap()
+                .read_to_string(&mut second_output)
+                .unwrap();
+            if !later_content {
+                assert!(!second_output.contains("<c "), "{second_output}");
+            }
+            outputs.push((first_output, second_output));
+        }
+        assert_eq!(outputs[0], outputs[1]);
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn chart_series_anchors_resolve_xml_escaped_workbook_sheet_names() {
+    let workbook = br#"<workbook><sheets><sheet name="Payoffs &amp; MR Analysis" sheetId="1" r:id="rId1"/></sheets></workbook>"#;
+    let relationships = br#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>"#;
+    let (names, order) = build_sheet_name_to_file_map(workbook, relationships);
+    let scanner = PreparedReferenceScanner::new(&[], Some(&names), Some(&order));
+    let anchors = scanner.scan_chart_format_anchors(
+        br#"<c:f>'Payoffs &amp; MR Analysis'!$E$4:$E$263</c:f>"#,
+    );
+    assert!(anchors.contains("xl/worksheets/sheet1.xml", 5, 4));
+}
+
 pub(super) fn cli_with_analysis_flags(analysis_mode: bool, analysis_csv: Option<PathBuf>) -> Cli {
     Cli {
         trace_file: None,
@@ -550,7 +637,7 @@ fn default_sheet_params() -> CleanSheetParameters {
             whitespace_indices: None,
         },
         advanced_cleanup: None,
-        chart_format_anchors: Default::default(),
+        format_source_anchors: Default::default(),
         preprocess: SheetPreprocessConfig::default(),
         cleanup: Default::default(),
         collect_cleanup_stats: false,
@@ -1249,6 +1336,40 @@ fn pipeline_preserves_hidden_empty_rows_from_streamed_sheet_entry() {
     assert!(sheet.contains(r#"r="307908""#));
 
     let _ = std::fs::remove_dir_all(temp_root);
+}
+
+#[test]
+fn calc_chain_preserves_entries_for_ambiguous_sheet_ids() {
+    let workbook_xml = br#"<workbook><sheets><sheet name="Swap" sheetId="109" r:id="rId1"/><sheet name="Front" sheetId="109" r:id="rId2"/><sheet name="Other" sheetId="7" r:id="rId3"/><sheet name="Third duplicate" sheetId="109" r:id="rId4"/></sheets></workbook>"#;
+    let relationships = br#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Target="worksheets/sheet4.xml"/></Relationships>"#;
+    let sheet_files = build_sheet_id_to_file_map(workbook_xml, relationships);
+    assert!(!sheet_files.contains_key("109"));
+    assert_eq!(sheet_files.get("7").unwrap(), "xl/worksheets/sheet3.xml");
+
+    let known_cells = [
+        (
+            "xl/worksheets/sheet1.xml".to_string(),
+            [b"AO9".to_vec()].into_iter().collect(),
+        ),
+        ("xl/worksheets/sheet2.xml".to_string(), HashSet::new()),
+        (
+            "xl/worksheets/sheet3.xml".to_string(),
+            [b"A1".to_vec()].into_iter().collect(),
+        ),
+        ("xl/worksheets/sheet4.xml".to_string(), HashSet::new()),
+    ]
+    .into_iter()
+    .collect();
+    let cleaned = clean_calc_chain(
+        br#"<calcChain><c r="AO9" i="109"/><c r="AP9"/><c r="A1" i="7"/><c r="B1"/></calcChain>"#
+            .to_vec(),
+        &sheet_files,
+        &known_cells,
+    );
+    assert_eq!(
+        cleaned,
+        br#"<calcChain><c r="AO9" i="109"/><c r="AP9"/><c r="A1" i="7"/></calcChain>"#
+    );
 }
 
 #[test]

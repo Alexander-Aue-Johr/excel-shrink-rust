@@ -7,6 +7,8 @@ use std::sync::OnceLock;
 mod object_references;
 mod shared_formulas;
 
+pub use object_references::decode_entities as decode_xml_entities;
+
 static UNSAFE_FUNCTIONS: OnceLock<Regex> = OnceLock::new();
 static FORMULA_PATTERN: OnceLock<Regex> = OnceLock::new();
 static DEFINED_NAME_PATTERN: OnceLock<Regex> = OnceLock::new();

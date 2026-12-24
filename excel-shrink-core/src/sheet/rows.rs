@@ -111,6 +111,103 @@ struct ParsedCellBlock<'a> {
     attr: &'a [u8],
 }
 
+/// Observe explicit cell-font references using the same cell parser as cleanup.
+/// This read-only prepass must finish before sheets are cleaned concurrently.
+/// Row/column inheritance is deliberately not treated as a surviving witness.
+pub fn record_original_font_usage(
+    xml: &[u8],
+    sheet: &str,
+    patterns: &crate::models::WorkbookSpecificPatterns,
+    usage: &mut crate::font_usage::OriginalFontUsage,
+) -> Result<(), &'static str> {
+    let mut position = 0;
+    let mut in_sheet_data = false;
+    while let Some(offset) = find_bytes(&xml[position..], b"<") {
+        let start = position + offset;
+        let tail = &xml[start..];
+        if tail.starts_with(b"<!--") {
+            position = start + find_bytes(tail, b"-->").ok_or("Unclosed XML comment")? + 3;
+            continue;
+        }
+        if tail.starts_with(b"<![CDATA[") {
+            return Err("CDATA font usage is unsupported");
+        }
+        if tail.starts_with(b"</sheetData>") {
+            in_sheet_data = false;
+        } else if tail.starts_with(b"<sheetData")
+            && tail
+                .get(10)
+                .is_some_and(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
+        {
+            let end = find_byte_from(xml, b'>', start).ok_or("Unclosed sheetData tag")?;
+            in_sheet_data = xml[end - 1] != b'/';
+        } else if in_sheet_data && is_cell_tag_start(xml, start) {
+            let block = parse_cell_block(xml, start).ok_or("Unclosed cell")?;
+            let mut explicit_style = None;
+            let mut has_reference = false;
+            // Bound column arithmetic before entering the shared cell parser.
+            for attribute in Attributes::new(block.attr) {
+                let attribute = attribute.map_err(|_| "Invalid cell attribute")?;
+                if attribute.name == b"s" {
+                    explicit_style = Some(
+                        crate::utils::parse_unsigned_bytes::<u32>(attribute.value)
+                            .ok_or("Invalid explicit style")?,
+                    );
+                }
+                if attribute.name == b"r" {
+                    has_reference = true;
+                    let letters = attribute
+                        .value
+                        .iter()
+                        .take_while(|byte| byte.is_ascii_alphabetic())
+                        .count();
+                    if !(1..=3).contains(&letters) {
+                        return Err("Invalid cell column");
+                    }
+                }
+            }
+            // Unstyled cells cannot contribute an explicit font witness. Their
+            // coordinates may be implicit; cleanup already preserves such cells.
+            let Some(style) = explicit_style else {
+                position = block.end;
+                continue;
+            };
+            let font = patterns.xfs_by_index.get(&style).and_then(|xf| xf.font_id);
+            // A valued cell contributes a font reference independently of its
+            // address. Empty cells need coordinates for a preservation anchor.
+            if block.has_content && !has_reference {
+                if let Some(font) = font {
+                    usage.record_content(font);
+                }
+                position = block.end;
+                continue;
+            }
+            let cell =
+                parse_cell_from_parts(block.raw, block.attr).ok_or("Invalid cell reference")?;
+            let row = crate::utils::parse_unsigned_bytes::<u32>(cell.row)
+                .filter(|row| (1..=1_048_576).contains(row))
+                .ok_or("Invalid cell row")?;
+            if !(1..=16_384).contains(&cell.col_num) {
+                return Err("Invalid cell column");
+            }
+            if let Some(font) = font {
+                if block.has_content {
+                    usage.record_content(font);
+                } else {
+                    usage.record_empty(font, sheet, cell.col_num, row);
+                }
+            }
+            position = block.end;
+            continue;
+        }
+        position = find_byte_from(xml, b'>', start).ok_or("Unclosed XML tag")? + 1;
+    }
+    if in_sheet_data {
+        return Err("Unclosed sheetData");
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Copy)]
 struct EmptyStyleRepresentativeDecision {
     keep_font_only: bool,
@@ -443,6 +540,11 @@ fn choose_promoted_row_style(
         }
     }
     let row_num = row.number?;
+    if params.format_source_anchors.intersects_row(
+        &params.zip_info_filename, row_num, 1, 16_384,
+    ) {
+        return None;
+    }
     let row_has_merge = metrics
         .merge_cell_ranges
         .iter()
@@ -502,6 +604,11 @@ fn choose_promoted_row_style(
         return None;
     }
     let xf = params.patterns.xfs_by_index.get(&dominant)?;
+    // Even fixed-height rows use their original default font for baselines.
+    // Promoting a different font changes that default before Excel opens it.
+    if xf.font_identity() != params.patterns.xfs_by_index.get(&0)?.font_identity() {
+        return None;
+    }
     // Dense promotion needs applyFont on this XF. Sparse promotion can also
     // use its existing font-only representative, whose applyFont is checked below.
     if !xf.apply_font && xf.row_font_style_id.is_none() {
@@ -819,6 +926,64 @@ fn parse_cell_block(row_content: &[u8], cell_start: usize) -> Option<ParsedCellB
     })
 }
 
+/// Keep only required empty format sources from an otherwise removable tail.
+/// Unknown markup or coordinates leave the caller's original tail untouched.
+pub(super) fn sparse_format_source_cells(
+    content: &[u8],
+    row: u32,
+    params: &CleanSheetParameters,
+) -> Option<Vec<u8>> {
+    let mut output = Vec::new();
+    let mut position = 0;
+    while position < content.len() {
+        if content[position].is_ascii_whitespace() {
+            position += 1;
+            continue;
+        }
+        if content[position..].starts_with(b"<!--") {
+            position += find_bytes(&content[position..], b"-->")? + 3;
+            continue;
+        }
+        if !content[position..].starts_with(b"<c") || !is_cell_tag_start(content, position) {
+            return None;
+        }
+        let block = parse_cell_block(content, position)?;
+        // Bound column conversion before calling the shared fast cell parser.
+        let mut reference = None;
+        for attribute in Attributes::new(block.attr) {
+            let attribute = attribute.ok()?;
+            match attribute.name {
+                b"r" => reference = Some(attribute.value),
+                b"s" => {
+                    crate::utils::parse_unsigned_bytes::<u32>(attribute.value)?;
+                }
+                _ => {}
+            }
+        }
+        let reference = reference?;
+        if !(1..=3).contains(&reference.iter().take_while(|b| b.is_ascii_uppercase()).count()) {
+            return None;
+        }
+        let cell = parse_cell_from_parts(block.raw, block.attr)?;
+        if block.has_content
+            || cell.col_num == 0
+            || cell.col_num > 16_384
+            || crate::utils::parse_unsigned_bytes::<u32>(cell.row)? != row
+        {
+            return None;
+        }
+        if params.format_source_anchors.contains(
+            &params.zip_info_filename,
+            cell.col_num,
+            row,
+        ) {
+            output.extend_from_slice(block.raw);
+        }
+        position = block.end;
+    }
+    Some(output)
+}
+
 /// Inspect markup until the closing cell or the first content marker. After a
 /// marker is known, only the closing-cell search remains necessary.
 fn scan_cell_content(bytes: &[u8], mut position: usize) -> Option<(usize, bool)> {
@@ -1078,7 +1243,29 @@ fn select_empty_style_representative(
     let merged_font_representative = !has_cell_content
         && policy.keep_font_styles
         && merged_font.is_some_and(|key| !state.kept_merged_fonts.contains(&key));
-    let keep_font_only = merged_font_representative
+    // Fixed row height does not fix text baselines. Local font and alignment
+    // contributions can matter even when that font already has a representative.
+    // The existing tentative-cell pass drops these on rows without content.
+    let keep_fixed_height_baseline_style = !has_cell_content
+        && policy.keep_font_styles
+        && cell.row_view.is_some_and(|row| row.has_height && row.has_custom_height)
+        && cell.style_id
+            .and_then(|id| params.patterns.xfs_by_index.get(&id))
+            .is_some_and(|style| {
+                let inherited_font = cell.row_view.and_then(|row| row.style)
+                    .or_else(|| params.patterns.xfs_by_index.get(&0))
+                    .map(Xf::font_identity);
+                let changes_font = inherited_font.is_some_and(|font| {
+                    style.font_identity() != font
+                });
+                changes_font || (style.has_non_bottom_vertical_alignment
+                    && !cell.row_view.and_then(|row| row.style).is_some_and(|row_style| {
+                        style.non_font_style_id.is_some()
+                            && style.non_font_style_id == row_style.non_font_style_id
+                    }))
+            });
+    let keep_font_only = keep_fixed_height_baseline_style
+        || merged_font_representative
         || hidden_font_representative
         || (!hidden_auto_height
             && policy.keep_font_styles
@@ -1095,7 +1282,7 @@ fn select_empty_style_representative(
     let has_required_style =
         parsed_empty_cell_has_effective_fill_or_border(cell, params, metrics, has_cell_content)
         || empty_cell_overrides_row_font(cell, params, has_cell_content)
-        || params.chart_format_anchors.contains(
+        || params.format_source_anchors.contains(
             &params.zip_info_filename,
             cell.col_num,
             digits_byte_string_to_integer(cell.row),

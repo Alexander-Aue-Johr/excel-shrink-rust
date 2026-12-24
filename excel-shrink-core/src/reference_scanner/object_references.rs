@@ -154,7 +154,8 @@ impl PreparedReferenceScanner<'_> {
     }
 }
 
-pub(super) fn decode_entities(value: &[u8]) -> Cow<'_, [u8]> {
+/// Decode XML character references once, preserving unrecognized references.
+pub fn decode_entities(value: &[u8]) -> Cow<'_, [u8]> {
     if !value.contains(&b'&') {
         return Cow::Borrowed(value);
     }
@@ -197,6 +198,18 @@ pub(super) fn decode_entities(value: &[u8]) -> Cow<'_, [u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chart_format_anchors_keep_each_series_first_cell() {
+        let names = HashMap::from([("Payoffs & MR Analysis".into(), "sheet1".into())]);
+        let scanner = PreparedReferenceScanner::new(&[], Some(&names), None);
+        let anchors = scanner.scan_chart_format_anchors(
+            br#"<c:f>'Payoffs &amp; MR Analysis'!$D$4:$D$263</c:f><c:f>'Payoffs &amp; MR Analysis'!$E$4:$E$263</c:f><c:f>'Payoffs &amp; MR Analysis'!$F$4:$F$263</c:f>"#,
+        );
+        for column in [4, 5, 6] {
+            assert!(anchors.contains("sheet1", column, 4));
+        }
+    }
 
     #[test]
     fn chart_format_anchors_keep_only_the_first_source_cell() {

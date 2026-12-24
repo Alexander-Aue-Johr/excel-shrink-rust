@@ -56,7 +56,8 @@ pub fn build_clean_sheet_xml_with_progress(
     let drawing_anchor_bounds = prepare_sheet_metrics(&mut preprocessed, params, progress);
     let initial_max_merge_row = get_max_merge_cells_row_index(&preprocessed.clean_sheet_metrics);
     let conditional_row = super::conditional_layout::boundary(&preprocessed);
-    let layout_boundary = initial_max_merge_row.into_iter().chain(conditional_row).max();
+    let visible_row = super::row_visibility::boundary(&preprocessed);
+    let layout_boundary = initial_max_merge_row.into_iter().chain(conditional_row).chain(visible_row).max();
     let preserve_through_row =
         tail_boundary_row(&preprocessed.clean_sheet_metrics, layout_boundary);
 
@@ -93,7 +94,7 @@ pub fn build_clean_sheet_xml_with_progress(
         final_sheet_data,
         params,
         &mut preprocessed.clean_sheet_metrics,
-        bounds.max_merge_row.into_iter().chain(conditional_row).max(),
+        bounds.max_merge_row.into_iter().chain(conditional_row).chain(visible_row).max(),
         "trim_trailing_layout_only_rows_after_bounds",
         progress,
     );
@@ -108,6 +109,9 @@ pub fn build_clean_sheet_xml_with_progress(
         progress,
     );
 
+    // All decisions using the original cells are complete. Release their copy
+    // before allocating the final worksheet XML.
+    preprocessed.sheet_data = Vec::new();
     progress("assemble_clean_sheet_xml");
     let assembled = assemble_clean_sheet_xml(&preprocessed, &columns, &final_sheet_data);
 
@@ -424,7 +428,21 @@ fn assemble_clean_sheet_xml(
     columns: &[u8],
     sheet_data: &[u8],
 ) -> AssembledSheetXml {
-    let mut xml = Vec::new();
+    // Reserving the entire result avoids doubling a multi-GiB buffer merely
+    // to append closing tags or worksheet metadata.
+    let total_len = [
+        preprocessed.until_worksheet_start_output_chunks.len(),
+        preprocessed.before_cols_node_output_chunks.len(),
+        columns.len(),
+        preprocessed.before_sheet_data_node_output_chunks.len(),
+        sheet_data.len(),
+        preprocessed.before_merge_cells_node_output_chunks.len(),
+        preprocessed.in_merge_cells_node_output_chunks.len(),
+        preprocessed.until_worksheet_end_output_chunks.len(),
+    ]
+    .into_iter()
+    .sum();
+    let mut xml = Vec::with_capacity(total_len);
     xml.extend_from_slice(&preprocessed.until_worksheet_start_output_chunks);
     xml.extend_from_slice(&preprocessed.before_cols_node_output_chunks);
     xml.extend_from_slice(columns);
@@ -565,8 +583,9 @@ fn trim_trailing_layout_only_rows_preserving_rows_through(
         return copy_without_range(sheet_data, removal_range);
     }
 
-    let end = trailing_layout_only_rows_cutoff(sheet_data, params, metrics, boundary_row);
-    sheet_data[..end].to_vec()
+    trim_trailing_layout_only_rows_vec_preserving_rows_through(
+        sheet_data.to_vec(), params, metrics, preserve_through_row,
+    )
 }
 
 pub fn trim_trailing_layout_only_rows_vec(
@@ -591,9 +610,71 @@ fn trim_trailing_layout_only_rows_vec_preserving_rows_through(
         return sheet_data;
     }
 
+    let stats_before = metrics.cleanup_stats.clone();
     let end = trailing_layout_only_rows_cutoff(&sheet_data, params, metrics, boundary_row);
+    let Some(sparse_tail) = retain_tail_format_sources(&sheet_data[end..], params) else {
+        metrics.cleanup_stats = stats_before;
+        return sheet_data;
+    };
+    if !sparse_tail.is_empty() {
+        // The cutoff counts the entire suffix. Report the actual net removal
+        // after preserving its required cells and their existing row headers.
+        metrics.cleanup_stats = stats_before;
+        metrics.cleanup_stats.record_delta(
+            CleanupCause::TrailingLayoutOnlyRows,
+            sheet_data.len(),
+            end + sparse_tail.len(),
+        );
+    }
     sheet_data.truncate(end);
+    sheet_data.extend_from_slice(&sparse_tail);
     sheet_data
+}
+
+/// A required empty format is a sparse dependency, not a visual tail boundary.
+/// Content, borders, merges and drawing bounds still determine the normal cutoff.
+fn retain_tail_format_sources(
+    tail: &[u8],
+    params: &CleanSheetParameters,
+) -> Option<Vec<u8>> {
+    let anchors = &params.format_source_anchors;
+    if !anchors.by_sheet.contains_key(&params.zip_info_filename)
+        && anchors.global_or_unknown.cells.is_empty()
+        && anchors.global_or_unknown.ranges.is_empty()
+    {
+        return Some(Vec::new());
+    }
+    let mut output = Vec::new();
+    let mut position = 0;
+    while position < tail.len() {
+        while position < tail.len() && tail[position].is_ascii_whitespace() {
+            position += 1;
+        }
+        if position == tail.len() {
+            break;
+        }
+        let (row, end) = next_row_after_cutoff(tail, position)?;
+        let number = row_number(row)?;
+        if anchors.intersects_row(&params.zip_info_filename, number, 1, 16_384) {
+            let open_end = find_byte_from(row, b'>', 0)? + 1;
+            if !row[..open_end].ends_with(b"/>") {
+                let close_start = row.len().checked_sub(b"</row>".len())?;
+                if &row[close_start..] != b"</row>" {
+                    return None;
+                }
+                let cells = super::rows::sparse_format_source_cells(
+                    &row[open_end..close_start], number, params,
+                )?;
+                if !cells.is_empty() {
+                    output.extend_from_slice(&row[..open_end]);
+                    output.extend_from_slice(&cells);
+                    output.extend_from_slice(b"</row>");
+                }
+            }
+        }
+        position = end;
+    }
+    Some(output)
 }
 
 fn unbounded_hidden_tail_removal_range(
@@ -741,7 +822,7 @@ fn cutoff_after_row_boundary(
             scan_cutoff_after_row_boundary(sheet_data, max_row, params, &metrics.column_definitions)
         });
 
-    if metrics.column_definitions.has_visible_column_borders() {
+    if metrics.column_definitions.has_borders_or_nonuniform_column_fills() {
         let mut position = cutoff;
         while let Some((row, end)) = next_row_after_cutoff(sheet_data, position) {
             if !trailing_row_is_layout_only(row, params, &metrics.column_definitions) {
@@ -1039,13 +1120,13 @@ fn trailing_row_is_layout_only(
 ) -> bool {
     !row_has_visible_cell_anchor(row, params, columns)
         && (row_is_hidden(row)
-            || (!row_has_inherited_border_height(row, columns)
+            || (!row_has_inherited_paint_height(row, columns)
                 && !row_has_visible_style(row, params, columns)))
 }
 
-/// Removing a stored height can move horizontal borders inherited from columns.
-fn row_has_inherited_border_height(row: &[u8], columns: &ColumnRangeMap) -> bool {
-    if !columns.has_visible_column_borders() {
+/// Keep the measured extent of inherited column fills and borders.
+fn row_has_inherited_paint_height(row: &[u8], columns: &ColumnRangeMap) -> bool {
+    if !columns.has_borders_or_nonuniform_column_fills() {
         return false;
     }
     let Some(end) = find_byte_from(row, b'>', 0) else {
@@ -1113,6 +1194,11 @@ fn self_closing_cell_is_anchor(
     params: &CleanSheetParameters,
     columns: &ColumnRangeMap,
 ) -> bool {
+    if extract_attribute_value(attributes, b"s=\"")
+        .is_some_and(|value| crate::utils::parse_unsigned_bytes::<u32>(value).is_none())
+    {
+        return true;
+    }
     match extract_style_id(attributes) {
         Some(style_id) => params
             .patterns
@@ -1151,14 +1237,25 @@ fn row_has_visible_style(
     params: &CleanSheetParameters,
     columns: &ColumnRangeMap,
 ) -> bool {
-    let Some(style_id) = extract_style_id(row) else {
-        return false;
-    };
-
     let Some(end) = find_byte_from(row, b'>', 0) else {
         return true;
     };
     let attributes = &row[4..end - usize::from(row.get(end.wrapping_sub(1)) == Some(&b'/'))];
+    if extract_attribute_value(attributes, b"s=\"")
+        .is_some_and(|value| crate::utils::parse_unsigned_bytes::<u32>(value).is_none())
+    {
+        return true;
+    }
+    let Some(style_id) = extract_style_id(row) else {
+        // customFormat without s is still an explicit row format using XF 0.
+        // Reuse the cell pass's row interpretation so tail trimming cannot
+        // expose column borders or fills that this row deliberately masks.
+        return crate::sheet::row_view::RowView::parse(attributes, params).is_none_or(|row| {
+            row.style.is_some_and(|style| {
+                columns.row_style_has_tail_visual_effect(style, attributes)
+            })
+        });
+    };
     params
         .patterns
         .xfs_by_index
@@ -1185,7 +1282,7 @@ fn extract_style_id(tag: &[u8]) -> Option<u32> {
     let end_rel = tag[start..].iter().position(|byte| *byte == b'"')?;
     let value = &tag[start..start + end_rel];
 
-    Some(crate::utils::digits_byte_string_to_integer(value))
+    crate::utils::parse_unsigned_bytes::<u32>(value)
 }
 
 fn worksheet_has_enabled_sheet_protection(preprocessed: &PreprocessedSheetXml) -> bool {
@@ -1253,16 +1350,16 @@ fn parse_cell_reference(reference: &[u8]) -> Option<(u32, u32)> {
     let column = &reference[..split];
     let row = &reference[split..];
 
-    if !column.iter().all(|byte| byte.is_ascii_uppercase())
+    if !(1..=3).contains(&column.len())
+        || !column.iter().all(|byte| byte.is_ascii_uppercase())
         || !row.iter().all(|byte| byte.is_ascii_digit())
     {
         return None;
     }
 
-    Some((
-        crate::utils::letters_byte_string_to_integer(column),
-        crate::utils::digits_byte_string_to_integer(row),
-    ))
+    let column = crate::utils::letters_byte_string_to_integer(column);
+    let row = crate::utils::parse_unsigned_bytes::<u32>(row)?;
+    (column <= 16_384 && (1..=1_048_576).contains(&row)).then_some((column, row))
 }
 
 #[cfg(test)]
@@ -1292,7 +1389,7 @@ mod tests {
                 whitespace_indices: None,
             },
             advanced_cleanup: None,
-            chart_format_anchors: Default::default(),
+            format_source_anchors: Default::default(),
             preprocess: SheetPreprocessConfig::default(),
             cleanup: Default::default(),
             collect_cleanup_stats: false,
@@ -1340,6 +1437,63 @@ mod tests {
             .border_id(Some(0))
             .has_no_empty_cell_visible_style(true)
             .build_xf()
+    }
+
+    #[test]
+    fn sparse_tail_keeps_required_cells_and_existing_row_header_only() {
+        let mut params = params_with_styles(&[(0, font_only_style())]);
+        std::sync::Arc::make_mut(&mut params.format_source_anchors)
+            .refs_for_sheet_mut(&params.zip_info_filename)
+            .insert_cell(2, 9);
+        let data = br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="8" ht="12"><c r="A8" s="0"/></row><row r="9" ht="20" customHeight="1"><!-- <c r="B9" s="999"/> --><c r="A9" s="0"/><c r='B9' s='0'/><c r="C9" s="0"/></row>"#;
+        let mut metrics = CleanSheetMetrics {
+            tail_anchor_max_row: Some(1),
+            cleanup_stats: crate::models::CleanupStats::enabled(),
+            ..Default::default()
+        };
+        let trimmed = super::trim_trailing_layout_only_rows(data, &params, &mut metrics);
+        let expected = br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="9" ht="20" customHeight="1"><c r='B9' s='0'/></row>"#;
+        assert_eq!(trimmed, expected);
+        assert_eq!(metrics.cleanup_stats.removed_bytes_by_cause[&CleanupCause::TrailingLayoutOnlyRows], data.len() - expected.len());
+    }
+
+    #[test]
+    fn uncertain_sparse_tail_preserves_input_and_does_not_report_removal() {
+        let mut params = params_with_styles(&[(0, font_only_style())]);
+        std::sync::Arc::make_mut(&mut params.format_source_anchors)
+            .refs_for_sheet_mut(&params.zip_info_filename)
+            .insert_cell(2, 9);
+        for content in [
+            r#"<x r="B9"/>"#,
+            r#"<c r="ABCDEFGHI9"/>"#,
+            r#"<c r="B9" s="99999999999999999999999999999"/>"#,
+            r#"<c r="B8"/>"#,
+            r#"<extLst/><c r="B9" s="0"/>"#,
+        ] {
+            let data = format!(r#"<row r="1"><c r="A1"><v>1</v></c></row><row r="9">{content}</row>"#);
+            let mut metrics = CleanSheetMetrics {
+                tail_anchor_max_row: Some(1),
+                cleanup_stats: crate::models::CleanupStats::enabled(),
+                ..Default::default()
+            };
+            let trimmed = super::trim_trailing_layout_only_rows(data.as_bytes(), &params, &mut metrics);
+            assert_eq!(trimmed, data.as_bytes(), "{content}");
+            assert!(metrics.cleanup_stats.removed_bytes_by_cause.is_empty());
+        }
+    }
+
+    #[test]
+    fn sparse_format_source_does_not_shorten_a_real_layout_boundary() {
+        let mut params = params_with_styles(&[(0, font_only_style())]);
+        std::sync::Arc::make_mut(&mut params.format_source_anchors)
+            .refs_for_sheet_mut(&params.zip_info_filename)
+            .insert_cell(2, 9);
+        let data = br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="8" ht="12"><c r="A8" s="0"/></row><row r="9" ht="20"><c r="A9" s="0"/><c r="B9" s="0"/></row>"#;
+        let mut metrics = CleanSheetMetrics::default();
+        let trimmed = super::trim_trailing_layout_only_rows_vec_preserving_rows_through(
+            data.to_vec(), &params, &mut metrics, Some(9),
+        );
+        assert_eq!(trimmed, data);
     }
 
     fn visible_fill_style() -> Xf {
@@ -1506,7 +1660,7 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
     }
 
     #[test]
-    fn col_definitions_do_not_extend_max_column_when_sheet_has_no_cells_or_merges() {
+    fn empty_sheet_preserves_distinct_column_widths() {
         let params = default_params();
 
         let preprocessed = PreprocessedSheetXml {
@@ -1524,9 +1678,9 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
         let cleaned = build_clean_sheet_xml(preprocessed, &params, false).unwrap();
         let xml = String::from_utf8_lossy(&cleaned.xml);
 
-        assert!(xml.contains(r#"<col min="1" max="25" width="9.5"/>"#));
-        assert!(!xml.contains(r#"<col min="1" max="12" width="8.43"/>"#));
-        assert!(!xml.contains(r#"<col min="13" max="17" width="10.0"/>"#));
+        assert!(xml.contains(r#"<col min="18" max="25" width="9.5"/>"#));
+        assert!(xml.contains(r#"<col min="1" max="12" width="8.43"/>"#));
+        assert!(xml.contains(r#"<col min="13" max="17" width="10.0"/>"#));
     }
 
     #[test]
@@ -1564,7 +1718,7 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
             .has_apply_fill_or_border(true)
             .build_xf();
         let params = params_with_styles(&[(39, visible_column_style)]);
-        let cols = br#"<col min="1" max="20" width="5.21875" style="39" customWidth="1"/><col min="21" max="239" width="8.77734375" style="39" customWidth="1"/><col min="240" max="16148" width="11.5546875" style="39" customWidth="1"/><col min="16149" max="16384" width="8.77734375" style="39" customWidth="1"/>"#;
+        let cols = br#"<col min="1" max="20" width="5.21875" style="39" customWidth="1"/><col min="21" max="239" width="8.77734375" style="39" customWidth="1"/><col min="240" max="16148" width="8.77734375" style="39" customWidth="1"/><col min="16149" max="16384" width="8.77734375" style="39" customWidth="1"/>"#;
         let mut metrics = CleanSheetMetrics::default();
         metrics.column_definitions = crate::sheet::cols::process_cols_node(cols, &params);
 
@@ -1646,7 +1800,7 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
             .build_xf();
         let mut params = params_with_styles(&[(39, visible_column_style)]);
         params.collect_cleanup_stats = true;
-        let cols = br#"<col min="1" max="20" width="5.21875" style="39" customWidth="1"/><col min="21" max="239" width="8.77734375" style="39" customWidth="1"/><col min="240" max="16148" width="11.5546875" style="39" customWidth="1"/><col min="16149" max="16384" width="8.77734375" style="39" customWidth="1"/>"#;
+        let cols = br#"<col min="1" max="20" width="5.21875" style="39" customWidth="1"/><col min="21" max="239" width="8.77734375" style="39" customWidth="1"/><col min="240" max="16148" width="8.77734375" style="39" customWidth="1"/><col min="16149" max="16384" width="8.77734375" style="39" customWidth="1"/>"#;
         let collapsed_cols = br#"<col min="1" max="20" width="5.21875" style="39" customWidth="1"/><col min="21" max="16384" width="8.77734375" style="39" customWidth="1"/>"#;
         let mut metrics = CleanSheetMetrics::default();
         metrics.column_definitions = crate::sheet::cols::process_cols_node(cols, &params);
@@ -2098,6 +2252,34 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
     }
 
     #[test]
+    fn build_clean_sheet_keeps_empty_tail_heights_with_column_fill() {
+        let fill = Xf::builder()
+            .fill_id(Some(2))
+            .apply_fill(true)
+            .has_visible_fill(true)
+            .has_fill_or_border(true)
+            .has_apply_fill_or_border(true)
+            .build_xf();
+        let params = params_with_styles(&[(1, fill)]);
+        for (columns, retained) in [
+            (br#"<col min="2" max="2" style="1"/>"#.as_slice(), true),
+            (br#"<col min="2" max="2" width="12"/>"#.as_slice(), false),
+        ] {
+            let mut sheet = preprocessed_with_sheet_data(
+                br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="277" ht="15" customHeight="1"/><row r="278"/>"#,
+                None,
+            );
+            sheet.in_cols_node_output_chunks = columns.to_vec();
+            sheet.clean_sheet_metrics.column_definitions =
+                crate::sheet::cols::process_cols_node(columns, &params);
+            let cleaned = build_clean_sheet_xml(sheet, &params, false).unwrap();
+            let output = String::from_utf8_lossy(&cleaned.xml);
+            assert_eq!(output.contains(r#"<row r="277" ht="15" customHeight="1"/>"#), retained, "{output}");
+            assert!(!output.contains(r#"r="278""#), "{output}");
+        }
+    }
+
+    #[test]
     fn build_clean_sheet_keeps_tail_height_with_inherited_column_borders() {
         let border = Xf::builder()
             .border_id(Some(1))
@@ -2114,6 +2296,46 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
         sheet.in_cols_node_output_chunks = br#"<col min="1" max="16384" style="1"/>"#.to_vec();
         let cleaned = build_clean_sheet_xml(sheet, &params, false).unwrap();
         assert!(String::from_utf8_lossy(&cleaned.xml).contains(r#"r="14""#));
+    }
+
+    #[test]
+    fn build_clean_sheet_keeps_empty_tail_border_padding() {
+        let params = params_with_styles(&[]);
+        for flag in ["thickTop", "thickBot"] {
+            let rows = format!(
+                r#"<row r="1"><c r="A1"><v>1</v></c></row><row r="34" ht="13.5" {flag}="1"/><row r="35"/>"#
+            );
+            let sheet = preprocessed_with_sheet_data(rows.as_bytes(), None);
+            let cleaned = build_clean_sheet_xml(sheet, &params, false).unwrap();
+            let output = String::from_utf8_lossy(&cleaned.xml);
+            assert!(output.contains(r#"<row r="34" ht="13.5""#), "{output}");
+            assert!(output.contains(&format!(r#"{flag}="1""#)), "{output}");
+            assert!(!output.contains(r#"r="35""#), "{output}");
+        }
+    }
+
+    #[test]
+    fn build_clean_sheet_keeps_cell_free_tail_height_with_column_borders() {
+        let border = Xf::builder()
+            .border_id(Some(10))
+            .apply_border(true)
+            .has_visible_border(true)
+            .has_fill_or_border(true)
+            .has_apply_fill_or_border(true)
+            .build_xf();
+        let params = params_with_styles(&[(1, border)]);
+        let mut sheet = preprocessed_with_sheet_data(
+            br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="1190" ht="22.5" customHeight="1"/><row r="1191"/>"#,
+            None,
+        );
+        sheet.in_cols_node_output_chunks = br#"<col min="1" max="16384" style="1"/>"#.to_vec();
+        sheet.clean_sheet_metrics.column_definitions = crate::sheet::cols::process_cols_node(
+            &sheet.in_cols_node_output_chunks, &params,
+        );
+        let cleaned = build_clean_sheet_xml(sheet, &params, false).unwrap();
+        let output = String::from_utf8_lossy(&cleaned.xml);
+        assert!(output.contains(r#"<row r="1190" ht="22.5" customHeight="1"/>"#), "{output}");
+        assert!(!output.contains(r#"r="1191""#), "{output}");
     }
 
     #[test]
@@ -2136,6 +2358,33 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
             &params,
         );
         let xml = br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="2" s="2" customFormat="1"/><row r="3" s="2" customFormat="1"/><row r="4"/>"#;
+        let cleaned = super::trim_trailing_layout_only_rows(xml, &params, &mut metrics);
+        let cleaned = String::from_utf8_lossy(&cleaned);
+        assert!(cleaned.contains(r#"r="2""#));
+        assert!(cleaned.contains(r#"r="3""#));
+        assert!(!cleaned.contains(r#"r="4""#));
+    }
+
+    #[test]
+    fn content_boundary_keeps_implicit_default_row_format_masking_column_borders() {
+        let border = Xf::builder()
+            .border_id(Some(1))
+            .apply_border(true)
+            .has_visible_border(true)
+            .has_fill_or_border(true)
+            .has_apply_fill_or_border(true)
+            .build_xf();
+        let default = Xf::builder().border_id(Some(0)).build_xf();
+        let params = params_with_styles(&[(0, default), (1, border)]);
+        let mut metrics = CleanSheetMetrics {
+            tail_anchor_max_row: Some(1),
+            ..Default::default()
+        };
+        metrics.column_definitions = crate::sheet::cols::process_cols_node(
+            br#"<col min="10" max="11" style="1"/>"#,
+            &params,
+        );
+        let xml = br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="2" customFormat="1"/><row r="3" customFormat="true"/><row r="4"/>"#;
         let cleaned = super::trim_trailing_layout_only_rows(xml, &params, &mut metrics);
         let cleaned = String::from_utf8_lossy(&cleaned);
         assert!(cleaned.contains(r#"r="2""#));
@@ -2259,5 +2508,27 @@ r="A2"><v>42</v></c></row><row r="3"><c	r="A3"><f>1+1</f></c></row><row r="4"><c
         assert!(cleaned.contains(r#"r="2""#));
         assert!(cleaned.contains(r#"r="3""#));
         assert!(cleaned.contains(r#"r="4""#));
+    }
+}
+
+
+#[cfg(test)]
+mod assembly_capacity_tests {
+    use super::{assemble_clean_sheet_xml, PreprocessedSheetXml};
+
+    #[test]
+    fn closing_tags_do_not_double_large_worksheet_capacity() {
+        let mut preprocessed = PreprocessedSheetXml::default();
+        preprocessed.until_worksheet_start_output_chunks = b"<worksheet>".to_vec();
+        preprocessed.before_sheet_data_node_output_chunks = b"<sheetData>".to_vec();
+        preprocessed.until_worksheet_end_output_chunks = b"</sheetData></worksheet>".to_vec();
+        let cells = vec![b'x'; 16 * 1024 * 1024];
+
+        let assembled = assemble_clean_sheet_xml(&preprocessed, &[], &cells);
+
+        assert!(assembled.xml.capacity() <= assembled.xml.len() + 1024);
+        assert_eq!(&assembled.xml[assembled.sheet_data_range.clone()], &cells);
+        assert_eq!(&assembled.xml[..assembled.sheet_data_range.start], b"<worksheet><sheetData>");
+        assert_eq!(&assembled.xml[assembled.sheet_data_range.end..], b"</sheetData></worksheet>");
     }
 }

@@ -135,7 +135,7 @@ fn params_with_styles(styles: &[(u32, Xf)]) -> CleanSheetParameters {
             whitespace_indices: None,
         },
         advanced_cleanup: None,
-        chart_format_anchors: Default::default(),
+        format_source_anchors: Default::default(),
         preprocess: SheetPreprocessConfig::default(),
         cleanup: Default::default(),
         collect_cleanup_stats: false,
@@ -545,6 +545,40 @@ fn keeps_empty_row_after_cell_range_even_without_height() {
     let cleaned = replace_single_empty_row_after_cell_range(row_xml, &params);
 
     assert_eq!(cleaned, br#"<row r="16"/>"#);
+}
+
+#[test]
+fn fixed_height_preserves_each_vertically_aligned_blank_cell() {
+    let styles = crate::styles::parse_xfs(
+        br#"<cellXfs><xf fontId="1"/><xf fontId="0" applyAlignment="1"><alignment vertical="center"/></xf></cellXfs>"#,
+    ).unwrap();
+    let params = params_with_styles(&[(0, styles[0].clone()), (1, styles[1].clone())]);
+    // Destatis Z2 / A2 uses another font. Keeping only F2 changes its baseline.
+    let row = br#"<row r="2" ht="20.1" customHeight="1"><c r="A2" s="0" t="inlineStr"><is><t>Millionen EUR</t></is></c><c r="F2" s="1"/><c r="G2" s="1"/><c r="H2" s="1"/><c r="I2" s="1"/><c r="J2" s="1"/><c r="K2" s="1"/></row>"#;
+    assert_eq!(replace_single_row(row, &params), row);
+}
+
+#[test]
+fn fixed_height_preserves_repeated_local_fonts_on_text_rows() {
+    let params = params_with_styles(&[
+        (0, apply_font_only_style(0)),
+        (93, apply_font_only_style(8)),
+    ]);
+    // Hydropower row 508 shifts text when the second and third Arial blanks
+    // disappear, despite a fixed height and the first Arial blank remaining.
+    let row = br#"<row r="508" ht="14.25" customHeight="1"><c r="C508" t="inlineStr"><is><t>Hydropower</t></is></c><c r="BI508" s="93"/><c r="BQ508" s="93"/><c r="CI508" s="93"/></row>"#;
+    assert_eq!(replace_single_row(row, &params), row);
+}
+
+#[test]
+fn fixed_height_vertical_alignment_does_not_preserve_contentless_rows() {
+    let styles = crate::styles::parse_xfs(
+        br#"<cellXfs><xf fontId="0" applyAlignment="1"><alignment vertical="center"/></xf></cellXfs>"#,
+    ).unwrap();
+    let params = params_with_styles(&[(0, styles[0].clone())]);
+    let row = br#"<row r="2" ht="20.1" customHeight="1"><c r="F2" s="0"/><c r="G2" s="0"/></row>"#;
+    let cleaned = replace_single_row(row, &params);
+    assert!(!cleaned.windows(2).any(|bytes| bytes == b"<c"));
 }
 
 #[test]
@@ -1030,7 +1064,7 @@ fn benchmark_fused_cell_scan() {
 
 fn promotion_params() -> CleanSheetParameters {
     let xml = br#"<styleSheet><cellXfs count="4">
-      <xf fontId="0" fillId="0" borderId="0" numFmtId="0" xfId="0"/>
+      <xf fontId="8" fillId="0" borderId="0" numFmtId="0" xfId="0"/>
       <xf fontId="8" fillId="0" borderId="0" numFmtId="0" xfId="0" applyFont="1"/>
       <xf fontId="8" fillId="0" borderId="0" numFmtId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>
       <xf fontId="4" fillId="0" borderId="0" numFmtId="0" xfId="0" applyFont="1"/>
@@ -1063,6 +1097,18 @@ fn promotion_columns(
 const PROMOTION_ROW: &[u8] = br#"<row r="1" ht="9" customHeight="1"><c r="A1" s="2"><v>unchanged text</v></c><c r="B1" s="2"/><c r="C1" s="2"/><c r="D1" s="2"/></row>"#;
 
 #[test]
+fn fixed_height_row_promotion_preserves_the_original_default_font() {
+    let mut params = promotion_params();
+    params.patterns.xfs_by_index.get_mut(&0).unwrap().font_id = Some(0);
+    let result = replace_single_row_with_metrics(
+        PROMOTION_ROW,
+        &params,
+        &mut promotion_columns(&params, true),
+    );
+    assert_eq!(result, PROMOTION_ROW);
+}
+
+#[test]
 fn explicit_row_font_keeps_cell_overrides_even_without_content_or_automatic_height() {
     let params = promotion_params();
     for height in ["", " ht=\"9\" customHeight=\"1\""] {
@@ -1076,13 +1122,14 @@ fn explicit_row_font_keeps_cell_overrides_even_without_content_or_automatic_heig
 }
 
 #[test]
-fn row_font_promotion_reuses_existing_font_xf_and_preserves_text() {
+fn row_font_promotion_preserves_text_and_local_vertical_alignment() {
     let params = promotion_params();
     assert_eq!(params.patterns.xfs_by_index[&2].row_font_style_id, Some(1));
     let mut metrics = promotion_columns(&params, true);
     let result = replace_single_row_with_metrics(PROMOTION_ROW, &params, &mut metrics);
-    assert_eq!(result, br#"<row r="1" ht="9" customHeight="1" s="1" customFormat="1"><c r="A1" s="2"><v>unchanged text</v></c></row>"#);
-    assert_eq!(metrics.deleted_cell_count, 3);
+    // A font-only row XF cannot replace the blank cells' vertical alignment.
+    assert_eq!(result, br#"<row r="1" ht="9" customHeight="1" s="1" customFormat="1"><c r="A1" s="2"><v>unchanged text</v></c><c r="B1" s="2"/><c r="C1" s="2"/><c r="D1" s="2"/></row>"#);
+    assert_eq!(metrics.deleted_cell_count, 0);
     let second =
         replace_single_row_with_metrics(&result, &params, &mut promotion_columns(&params, true));
     assert_eq!(result, second);
@@ -1232,12 +1279,14 @@ fn dense_row_preserves_internal_and_trailing_column_styles_on_repeat_cleanup() {
 }
 
 #[test]
-fn dense_empty_row_retains_default_font_exceptions_without_column_definitions() {
-    let params = promotion_params();
+fn dense_empty_row_does_not_promote_a_different_default_font() {
+    let mut params = promotion_params();
+    params.patterns.xfs_by_index.get_mut(&0).unwrap().font_id = Some(0);
     let input = dense_row_with_missing_cells(&[16384], false);
     let cleaned = replace_single_row_with_metrics(
         &input, &params, &mut CleanSheetMetrics::default());
-    assert_eq!(cleaned, br#"<row r="1" ht="9" customHeight="1" s="2" customFormat="1"><c r="XFD1" s="0"/></row>"#);
+    // Keep the original row default instead of promoting a different font.
+    assert_eq!(cleaned, br#"<row r="1" ht="9" customHeight="1"/>"#);
     let second = replace_single_row_with_metrics(
         &cleaned, &params, &mut CleanSheetMetrics::default());
     assert_eq!(cleaned, second);
@@ -1247,7 +1296,7 @@ fn dense_empty_row_retains_default_font_exceptions_without_column_definitions() 
 fn dense_row_restores_full_column_format_including_fill_and_alignment() {
     let mut params = promotion_params();
     let xml = br#"<styleSheet><cellXfs>
-      <xf fontId="0" fillId="0" borderId="0"/>
+      <xf fontId="8" fillId="0" borderId="0"/>
       <xf fontId="8" fillId="0" borderId="0" applyFont="1"/>
       <xf fontId="8" fillId="0" borderId="0" applyFont="1"><alignment vertical="center"/></xf>
       <xf fontId="4" fillId="4" borderId="0" numFmtId="49" applyFill="1" applyFont="1"><alignment horizontal="right"/></xf>
@@ -1280,7 +1329,13 @@ fn dense_row_does_not_restore_unknown_or_ambiguous_column_formats() {
         });
         metrics.column_definitions.finalize();
         let cleaned = replace_single_row_with_metrics(&input, &params, &mut metrics);
-        assert!(!String::from_utf8(cleaned).unwrap().contains("customFormat"));
+        let text = String::from_utf8(cleaned).unwrap();
+        let header = text.split_once('>').unwrap().0;
+        // The identical default font may promote alone. Unknown column
+        // components must never acquire the dominant cell's full style.
+        if header.contains("customFormat") {
+            assert!(header.contains(" s=\"1\""));
+        }
     }
 }
 
@@ -1390,9 +1445,9 @@ fn preceding_visible_content_represents_hidden_font() {
 }
 
 #[test]
-fn removes_repeated_empty_cells_when_column_font_records_are_identical() {
+fn automatic_height_removes_repeated_cells_with_identical_column_fonts() {
     let params = duplicate_column_font_params(false);
-    for height in ["", " ht=\"12.75\"", " ht=\"12.75\" customHeight=\"1\""] {
+    for height in ["", " ht=\"12.75\""] {
         let mut metrics = duplicate_column_font_metrics(&params);
         let row = format!("<row r=\"1\"{height}><c r=\"A1\" s=\"1\"><v>7</v></c><c r=\"B1\" s=\"1\"/><c r=\"C1\" s=\"1\"/></row>");
         let cleaned = replace_single_row_with_metrics(row.as_bytes(), &params, &mut metrics);
@@ -1456,7 +1511,7 @@ fn uniform_fill_promotion_params() -> CleanSheetParameters {
       </fills>
       <borders count="2"><border/><border><bottom style="thin"/></border></borders>
       <cellXfs count="5">
-        <xf fontId="0" fillId="0" borderId="0"/>
+        <xf fontId="8" fillId="0" borderId="0"/>
         <xf fontId="8" fillId="2" borderId="0" applyFont="1" applyFill="1"/>
         <xf fontId="4" fillId="2" borderId="0" applyFont="1" applyFill="1"/>
         <xf fontId="4" fillId="3" borderId="0" applyFont="1" applyFill="1"/>
@@ -1580,7 +1635,7 @@ fn content_scan_accepts_xml_whitespace_and_rejects_longer_tag_names() {
 #[test]
 fn chart_format_anchor_survives_empty_row_representative_pruning() {
     let mut params = params_with_styles(&[(427, font_only_style())]);
-    let anchors = std::sync::Arc::make_mut(&mut params.chart_format_anchors);
+    let anchors = std::sync::Arc::make_mut(&mut params.format_source_anchors);
     anchors
         .refs_for_sheet_mut(&params.zip_info_filename)
         .insert_cell(3, 7);
@@ -1593,7 +1648,8 @@ fn chart_format_anchor_survives_empty_row_representative_pruning() {
 /// Automatic-height rows may mask an implicit default-font gap locally.
 #[test]
 fn automatic_row_preserves_masks_without_retaining_redundant_font_bloat() {
-    let params = promotion_params();
+    let mut params = promotion_params();
+    params.patterns.xfs_by_index.get_mut(&0).unwrap().font_id = Some(0);
     let mut metrics = promotion_columns(&params, false);
     // A:B and E:XFD inherit font 8. C:D are the only default-font columns,
     // and their explicit font-8 cells mask that larger implicit font.
@@ -1717,12 +1773,12 @@ fn row_font_promotion_accepts_standard_attributes_in_any_order() {
         );
         let expected = format!(
             "<row r=\"1\" ht=\"9\" customHeight=\"1\" s=\"1\" customFormat=\"1\">\
-             {first_cell}</row>"
+             {first_cell}<c r=\"B1\" s=\"2\"/><c r=\"C1\" s=\"2\"/><c r=\"D1\" s=\"2\"/></row>"
         );
         let mut metrics = promotion_columns(&params, true);
         let cleaned = replace_single_row_with_metrics(input.as_bytes(), &params, &mut metrics);
         assert_eq!(cleaned, expected.as_bytes());
-        assert_eq!(metrics.deleted_cell_count, 3);
+        assert_eq!(metrics.deleted_cell_count, 0);
     }
 }
 
@@ -1789,25 +1845,27 @@ fn sparse_promotion_style_for_test(
 
 #[test]
 fn row_font_promotion_does_not_substitute_a_promotable_minority_style() {
-    let params = promotion_params();
+    let mut params = promotion_params();
+    params.patterns.xfs_by_index.insert(4, params.patterns.xfs_by_index[&1].clone());
     let metrics = promotion_columns(&params, true);
-    // Style 0 cannot promote; style 1 could cover the trailing gap, but loses 3:2.
-    let content = br#"<c r="A1" s="0"/><c r="B1" s="0"/><c r="C1" s="0"/><c r="D1" s="1"/><c r="E1" s="1"/>"#;
+    // Style 3 changes the default font; eligible style 4 loses the count 3:2.
+    let content = br#"<c r="A1" s="3"/><c r="B1" s="3"/><c r="C1" s="3"/><c r="D1" s="4"/><c r="E1" s="4"/>"#;
     assert_eq!(sparse_promotion_style_for_test(content, &params, &metrics), None);
     // Removing the competing majority changes the answer: the fixture contains
     // a real promotable alternative, rather than a row that fails every guard.
-    let eligible = br#"<c r="A1" s="1"/><c r="B1" s="1"/><c r="C1" s="1"/><c r="D1" s="1"/><c r="E1" s="1"/>"#;
+    let eligible = br#"<c r="A1" s="4"/><c r="B1" s="4"/><c r="C1" s="4"/><c r="D1" s="4"/><c r="E1" s="4"/>"#;
     assert_eq!(sparse_promotion_style_for_test(eligible, &params, &metrics), Some(1));
 }
 
 #[test]
 fn row_font_promotion_ties_keep_the_lower_style_id_even_when_unsuitable() {
-    let params = promotion_params();
+    let mut params = promotion_params();
+    params.patterns.xfs_by_index.insert(4, params.patterns.xfs_by_index[&1].clone());
     let metrics = promotion_columns(&params, true);
     // The lower ID wins, irrespective of encounter order or target suitability.
     for content in [
-        br#"<c r="A1" s="1"/><c r="B1" s="0"/><c r="C1" s="1"/><c r="D1" s="0"/>"#.as_slice(),
-        br#"<c r="A1" s="0"/><c r="B1" s="1"/><c r="C1" s="0"/><c r="D1" s="1"/>"#.as_slice(),
+        br#"<c r="A1" s="4"/><c r="B1" s="3"/><c r="C1" s="4"/><c r="D1" s="3"/>"#.as_slice(),
+        br#"<c r="A1" s="3"/><c r="B1" s="4"/><c r="C1" s="3"/><c r="D1" s="4"/>"#.as_slice(),
     ] {
         assert_eq!(sparse_promotion_style_for_test(content, &params, &metrics), None);
     }

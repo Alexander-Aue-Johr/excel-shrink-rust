@@ -8,6 +8,7 @@ pub mod output;
 pub mod patterns;
 pub mod ranges;
 pub mod row_view;
+mod row_visibility;
 pub mod rows;
 pub mod sheet_data;
 pub mod streaming;

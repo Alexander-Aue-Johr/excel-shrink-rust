@@ -366,6 +366,9 @@ fn collapse_tail_preserving_fonts(
 ) -> Option<Vec<u8>> {
     let first = tail.first()?;
     let last = tail.last()?;
+    if !tail_preserves_column_geometry(tail, replacement) {
+        return None;
+    }
     let sentinels = tail_font_sentinels(tail, replacement, params)?;
     let mut out = Vec::with_capacity(cols_content.len());
     out.extend_from_slice(&cols_content[..first.start]);
@@ -382,6 +385,30 @@ fn collapse_tail_preserving_fonts(
     }
     out.extend_from_slice(&cols_content[last.end..]);
     Some(out)
+}
+
+/// Collapsing empty columns must not move objects or change their native widths.
+/// Missing definitions inherit sheet defaults, so explicit geometry cannot fill gaps.
+fn tail_preserves_column_geometry(
+    tail: &[ParsedColumnTag<'_>],
+    replacement: &ParsedColumnTag<'_>,
+) -> bool {
+    const GEOMETRY_ATTRIBUTES: &[&[u8]] = &[
+        b"width", b"customWidth", b"bestFit", b"outlineLevel", b"collapsed",
+    ];
+    let mut next_column = tail[0].min;
+    for column in tail {
+        for attribute in GEOMETRY_ATTRIBUTES {
+            let target = extract_attr_value(replacement.tag, attribute);
+            if extract_attr_value(column.tag, attribute) != target
+                || (column.min != next_column && target.is_some())
+            {
+                return false;
+            }
+        }
+        next_column = column.max + 1;
+    }
+    true
 }
 
 /// Select the first empty source column for each font absent from the replacement.
@@ -512,11 +539,29 @@ mod tests {
                 whitespace_indices: None,
             },
             advanced_cleanup: None,
-            chart_format_anchors: Default::default(),
+            format_source_anchors: Default::default(),
             preprocess: SheetPreprocessConfig::default(),
             cleanup: Default::default(),
             collect_cleanup_stats: false,
         }
+    }
+
+    #[test]
+    fn preserves_distinct_empty_column_widths() {
+        let cols = br#"<col min="8" max="8" width="18.7109375" customWidth="1"/><col min="9" max="16384" width="9.140625"/>"#;
+        assert_eq!(merge_extraneous_columns_with_styles(cols, 7, &default_params(), true), cols);
+    }
+
+    #[test]
+    fn does_not_extend_explicit_width_over_an_inherited_gap() {
+        let cols = br#"<col min="8" max="8" width="9.14"/><col min="10" max="16384" width="9.14"/>"#;
+        assert_eq!(merge_extraneous_columns_with_styles(cols, 7, &default_params(), true), cols);
+    }
+
+    #[test]
+    fn still_combines_contiguous_equal_widths() {
+        let cols = br#"<col min="8" max="8" width="9.14"/><col min="9" max="16384" width="9.14"/>"#;
+        assert_eq!(merge_extraneous_columns_with_styles(cols, 7, &default_params(), true), br#"<col min="8" max="16384" width="9.14"/>"#);
     }
 
     fn params_with_styles(styles: &[(u32, Xf)]) -> CleanSheetParameters {
@@ -559,9 +604,9 @@ mod tests {
     #[test]
     fn keeps_one_default_font_column_before_a_different_font_tail() {
         let params = params_with_styles(&[(10, Xf::builder().font_id(Some(19)).build_xf())]);
-        let cols = br#"<col min="1" max="44" style="10"/><col min="45" max="45" width="10.71"/><col min="47" max="16384" style="10"/>"#;
+        let cols = br#"<col min="1" max="44" style="10"/><col min="45" max="45"/><col min="47" max="16384" style="10"/>"#;
         let merged = merge_extraneous_columns_with_styles(cols, 44, &params, true);
-        assert_eq!(merged, br#"<col min="1" max="44" style="10"/><col min="45" max="45" width="10.71"/><col min="46" max="16384" style="10"/>"#);
+        assert_eq!(merged, br#"<col min="1" max="44" style="10"/><col min="45" max="45"/><col min="46" max="16384" style="10"/>"#);
     }
 
     #[test]
@@ -680,16 +725,13 @@ mod tests {
     }
 
     #[test]
-    fn collapses_visible_equal_fill_column_tail_with_no_borders() {
+    fn preserves_distinct_widths_even_with_equal_fill() {
         let params = params_with_styles(&[(39, visible_fill_style(2))]);
         let cols = br#"<col min="1" max="20" width="5.21875" style="39" customWidth="1"/><col min="21" max="239" width="8.77734375" style="39" customWidth="1"/><col min="240" max="16148" width="11.5546875" style="39" customWidth="1"/><col min="16149" max="16384" width="8.77734375" style="39" customWidth="1"/>"#;
 
         let merged = merge_extraneous_columns_with_styles(cols, 20, &params, true);
 
-        assert_eq!(
-            merged,
-            br#"<col min="1" max="20" width="5.21875" style="39" customWidth="1"/><col min="21" max="16384" width="8.77734375" style="39" customWidth="1"/>"#
-        );
+        assert_eq!(merged, cols);
     }
 
     #[test]

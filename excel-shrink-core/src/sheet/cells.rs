@@ -200,9 +200,9 @@ pub(crate) fn replace_parsed_cell_with_empty_style_policy<'a, 'r>(
         ),
     };
 
-    // Chart axes and PivotChart labels can inherit formats from blank source cells.
-    // The scanner supplies first-cell anchors or sparse PivotChart source ranges.
-    if !has_cell_content && params.chart_format_anchors.contains(
+    // Chart sources and fonts with no surviving content witness depend on these
+    // explicit empty formats. Preserve the original cell rather than a substitute.
+    if !has_cell_content && params.format_source_anchors.contains(
         &params.zip_info_filename,
         cell.col_num,
         digits_byte_string_to_integer(cell.row),
@@ -589,6 +589,8 @@ fn kept_cell_is_tail_anchor(
     if has_cell_content {
         return true;
     }
+    // Explicit format sources survive independently in the sparse tail pass.
+    // Their presence alone does not make intervening empty layout visible.
     if metrics.centered_text_span.ends_at(digits_byte_string_to_integer(cell.row), cell.col_num) {
         return true;
     }
@@ -869,13 +871,8 @@ fn empty_cell_has_column_font_style_override(
     if empty_cell_overrides_row_font(cell, params, has_cell_content) {
         return true;
     }
-    let cell_font_id = cell_style.font_id.unwrap_or(0);
     let row_uses_auto_height =
         row_attributes.is_some_and(|row| !(row.has_height && row.has_custom_height));
-
-    if cell_font_id == 0 && !cell_style.apply_font && !row_uses_auto_height {
-        return false;
-    }
 
     let Some(column_style) = cell
         .column(metrics)

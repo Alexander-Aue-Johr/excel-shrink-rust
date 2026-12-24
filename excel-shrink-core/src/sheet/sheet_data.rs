@@ -76,6 +76,14 @@ pub fn pre_process_sheet_data_chunk<'a>(
     if !params.cleanup.preprocess_empty_self_closing_cells {
         return Ok(Cow::Borrowed(chunk));
     }
+    // The fast preprocessing pass has no cell-coordinate context across chunks.
+    // Let ordinary row cleanup preserve this sheet's sparse format witnesses.
+    if params.format_source_anchors.by_sheet.contains_key(&params.zip_info_filename)
+        || !params.format_source_anchors.global_or_unknown.cells.is_empty()
+        || !params.format_source_anchors.global_or_unknown.ranges.is_empty()
+    {
+        return Ok(Cow::Borrowed(chunk));
+    }
 
     let skip_cleanup = {
         let _span = profiling::phase("preprocess_check_style_risk", "", "");
@@ -753,7 +761,8 @@ where
 fn extend_without_large_growth(out: &mut Vec<u8>, bytes: &[u8]) {
     let spare = out.capacity().saturating_sub(out.len());
     if spare < bytes.len() {
-        out.reserve_exact((bytes.len() - spare).max(16 * 1024 * 1024));
+        // reserve_exact counts additional bytes from len, not from capacity.
+        out.reserve_exact(bytes.len().max(16 * 1024 * 1024));
     }
     out.extend_from_slice(bytes);
 }
@@ -953,7 +962,7 @@ mod tests {
                 whitespace_indices: None,
             },
             advanced_cleanup: None,
-            chart_format_anchors: Default::default(),
+            format_source_anchors: Default::default(),
             preprocess: SheetPreprocessConfig::default(),
             cleanup: CleanupSwitches::default(),
             collect_cleanup_stats: false,
@@ -1224,5 +1233,26 @@ mod allocation_regressions {
         ] {
             assert!(!state.row_style_id_has_non_default_fill_or_border(id));
         }
+    }
+}
+
+
+#[cfg(test)]
+mod bounded_growth_tests {
+    use super::extend_without_large_growth;
+
+    #[test]
+    fn large_append_uses_required_length_instead_of_doubling_capacity() {
+        const MIB: usize = 1024 * 1024;
+        let mut output = Vec::with_capacity(48 * MIB);
+        output.resize(16 * MIB, 0xa5);
+        let suffix = vec![0x5a; 40 * MIB];
+
+        extend_without_large_growth(&mut output, &suffix);
+
+        assert_eq!(output.len(), 56 * MIB);
+        assert!(output.capacity() <= output.len() + 16 * MIB);
+        assert!(output[..16 * MIB].iter().all(|byte| *byte == 0xa5));
+        assert!(output[16 * MIB..].iter().all(|byte| *byte == 0x5a));
     }
 }

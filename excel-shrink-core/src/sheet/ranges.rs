@@ -205,8 +205,41 @@ pub fn find_last_fill_or_border_or_protection_style_or_hidden_attribute(
     if let Some(style_pos) = rfind_relevant_style_attribute(sheet_data, params, start, columns) {
         last_pos = Some(last_pos.map_or(style_pos, |old| old.max(style_pos)));
     }
+    // Painted columns also expose the height of empty rows. Retain those headers
+    // before splitting the tail; the later output pass cannot recover pruned rows.
+    if columns.has_borders_or_nonuniform_column_fills() || params.patterns.xfs_by_index.get(&0)
+        .is_some_and(|style| columns.row_style_masks_column_format(style))
+    {
+        if let Some(position) = rfind_visible_tail_row_header(sheet_data, params, start, columns) {
+            last_pos = Some(last_pos.map_or(position, |old| old.max(position)));
+        }
+    }
 
     last_pos
+}
+
+fn rfind_visible_tail_row_header(
+    sheet_data: &[u8],
+    params: &CleanSheetParameters,
+    start: usize,
+    columns: &ColumnRangeMap,
+) -> Option<usize> {
+    let mut end = sheet_data.len();
+    while let Some(relative) = rfind_bytes(&sheet_data[start..end], b"<row") {
+        let row_start = start + relative;
+        let header_end = find_tag_open_end(sheet_data, row_start)?;
+        let attributes_end = header_end - 1 - usize::from(sheet_data[header_end - 2] == b'/');
+        let attributes = &sheet_data[row_start + 4..attributes_end];
+        let row = crate::sheet::row_view::RowView::parse(attributes, params);
+        if row.is_none_or(|row| {
+            (!row.hidden && row.has_height && columns.has_borders_or_nonuniform_column_fills())
+                || row.style.is_some_and(|style| columns.row_style_masks_column_format(style))
+        }) {
+            return Some(row_start + 4);
+        }
+        end = row_start;
+    }
+    None
 }
 
 fn rfind_relevant_style_attribute(

@@ -1,6 +1,7 @@
 #[cfg(feature = "cell-tracing")]
 pub mod cleaning_trace;
 pub mod error;
+pub mod font_usage;
 pub mod models;
 pub mod profiling;
 pub mod reference_scanner;

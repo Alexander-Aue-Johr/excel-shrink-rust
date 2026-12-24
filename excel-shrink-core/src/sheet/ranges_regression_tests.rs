@@ -32,10 +32,65 @@ fn params_with_relevant_style(style_id: u32) -> CleanSheetParameters {
             whitespace_indices: None,
         },
         advanced_cleanup: None,
-        chart_format_anchors: Default::default(),
+        format_source_anchors: Default::default(),
         preprocess: SheetPreprocessConfig::default(),
         cleanup: Default::default(),
         collect_cleanup_stats: false,
+    }
+}
+
+#[test]
+fn column_borders_keep_empty_tail_height_before_range_splitting() {
+    let params = params_with_relevant_style(1);
+    let columns = crate::sheet::cols::process_cols_node(
+        br#"<col min="1" max="16384" style="1"/>"#,
+        &params,
+    );
+    for (tail, retained) in [
+        (r#"<row r="1190" ht="22.5" customHeight="1"/>"#, true),
+        (r#"<row r="1190" ht="22.5"/>"#, true),
+        (r#"<row r="1190" hidden="1" ht="22.5"/>"#, true),
+        (r#"<row r="1190"/>"#, false),
+    ] {
+        let xml = format!(r#"<row r="1"><c r="A1"><v>1</v></c></row>{tail}"#);
+        let ranges = retrieve_sheet_data_range_containing_cells(
+            xml.as_bytes(), &params, false, None, &columns,
+        );
+        assert_eq!(!ranges.rows_range.is_empty(), retained, "{tail}");
+    }
+    let xml = br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="1190" ht="22.5"/>"#;
+    let ranges = retrieve_sheet_data_range_containing_cells(
+        xml, &params, false, None, &ColumnRangeMap::default(),
+    );
+    assert!(ranges.rows_range.is_empty());
+}
+
+#[test]
+fn column_fill_keeps_empty_tail_height_before_range_splitting() {
+    let fill = Xf::builder()
+        .fill_id(Some(2))
+        .apply_fill(true)
+        .has_visible_fill(true)
+        .has_fill_or_border(true)
+        .has_apply_fill_or_border(true)
+        .build_xf();
+    let mut params = params_with_relevant_style(1);
+    params.patterns.xfs_by_index.insert(1, fill);
+    let columns = crate::sheet::cols::process_cols_node(
+        br#"<col min="2" max="2" style="1"/>"#,
+        &params,
+    );
+    assert!(!columns.has_visible_column_borders());
+    for (tail, retained) in [
+        (r#"<row r="277" ht="15" customHeight="1"/>"#, true),
+        (r#"<row r="277" ht="15"/>"#, true),
+        (r#"<row r="277"/>"#, false),
+    ] {
+        let xml = format!(r#"<row r="1"><c r="A1"><v>1</v></c></row>{tail}"#);
+        let ranges = retrieve_sheet_data_range_containing_cells(
+            xml.as_bytes(), &params, false, None, &columns,
+        );
+        assert_eq!(!ranges.rows_range.is_empty(), retained, "{tail}");
     }
 }
 

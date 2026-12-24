@@ -72,8 +72,9 @@ fn unfilled_borderless_headers_survive_initial_tail_range_selection() {
             );
             assert!(String::from_utf8_lossy(&result.xml)
                 .contains(r#"<row r="2" s="7" customFormat="1"/>"#));
-            let unbordered = clean(rows, WHITE_COLUMNS, maximum, disabled);
-            assert!(!String::from_utf8_lossy(&unbordered.xml).contains(r#"r="2""#));
+            // Without an inherited fill or border there is nothing to mask.
+            let unformatted = clean(rows, b"", maximum, disabled);
+            assert!(!String::from_utf8_lossy(&unformatted.xml).contains(r#"r="2""#));
         }
     }
 }
@@ -355,5 +356,86 @@ fn masking_cells_and_unknown_styles_remain_anchors() {
         rows.extend_from_slice(row);
         let result = clean(&rows, columns, false, false);
         assert!(String::from_utf8_lossy(&result.xml).contains("r=\"2\""));
+    }
+}
+
+/// Enron 4ec499 loses its default-format row mask before the normal row pass
+/// unless the initial range boundary recognizes customFormat without s.
+#[test]
+fn implicit_default_headers_survive_full_cleanup_when_masking_column_borders() {
+    let rows = br#"<row r="1"><c r="A1"><v>1</v></c></row><row r="2" customFormat="1"/><row r="3" customFormat="true"/><row r="4"/>"#;
+    for maximum in [false, true] {
+        for splitting_disabled in [false, true] {
+            let result = clean(rows, br#"<col min="10" max="11" style="4"/>"#, maximum, splitting_disabled);
+            let xml = String::from_utf8_lossy(&result.xml);
+            assert!(xml.contains(r#"r="2" customFormat="1""#), "{xml}");
+            assert!(xml.contains(r#"r="3" customFormat="true""#), "{xml}");
+            assert!(!xml.contains(r#"r="4""#), "{xml}");
+            let unformatted = clean(rows, b"", maximum, splitting_disabled);
+            assert!(!String::from_utf8_lossy(&unformatted.xml).contains(r#"r="2""#));
+        }
+    }
+}
+
+/// An empty stored row is a visible exception when unstored rows default to hidden.
+#[test]
+fn hidden_default_preserves_explicit_empty_row_visibility() {
+    for flag in ["1", "true", "0", "false"] {
+        let xml = format!(r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetFormatPr defaultRowHeight="15.75" zeroHeight="{flag}"/><sheetData><row r="1"><c r="A1"><v>7</v></c></row><row r="5"/><row r="8"/><row r="9" hidden="1"/></sheetData></worksheet>"#);
+        for chunk_size in [1, 7, 4096] {
+            for disabled in [false, true] {
+                for parallel_size in [0, 16] {
+                    let result = crate::sheet::clean_sheet_data_streamwise_with_progress(
+                        std::io::Cursor::new(xml.as_bytes()), &params(false), chunk_size,
+                        disabled, parallel_size, &mut |_| {},
+                    ).unwrap();
+                    let output = String::from_utf8(result.xml).unwrap();
+                    let expected = matches!(flag, "1" | "true");
+                    if expected {
+                        assert!(output.contains(r#"<row r="8""#), "{output}");
+                        assert!(output.contains(r#"<row r="5""#), "{output}");
+                    } else {
+                        assert!(output.contains(r#"<row r="9" hidden="1""#),
+                                "flag={flag} chunk={chunk_size} disabled={disabled} parallel={parallel_size}: {output}");
+                    }
+                    assert!(output.contains("<v>7</v>"), "{output}");
+                }
+            }
+        }
+    }
+}
+
+/// Govt Aff Dump clears colored columns with XF 0, even though its row XF
+/// omits applyFill. Removing those empty row headers exposes the column fill.
+#[test]
+fn default_row_formats_clear_column_fills_without_apply_fill() {
+    for attributes in [
+        r#"customFormat="1""#,
+        r#"customFormat="true""#,
+        r#"s="0" customFormat="1""#,
+    ] {
+        for child in ["", r#"<c r="H2" s="0"/>"#] {
+            let rows = format!(
+                r#"<row r="1"><c r="A1"><v>1</v></c></row><row r="2" {attributes}>{child}</row><row r="3"/>"#
+            );
+            for maximum in [false, true] {
+                for disabled in [false, true] {
+                    for columns in [
+                        br#"<col min="1" max="6" style="3"/>"#.as_slice(),
+                        WHITE_COLUMNS,
+                    ] {
+                        let result = clean(rows.as_bytes(), columns, maximum, disabled);
+                        let xml = String::from_utf8_lossy(&result.xml);
+                        assert!(xml.contains(r#"r="2""#), "{attributes}: {xml}");
+                        assert!(!xml.contains(r#"r="3""#), "{attributes}: {xml}");
+                    }
+                    let plain = clean(rows.as_bytes(), b"", maximum, disabled);
+                    assert!(
+                        !String::from_utf8_lossy(&plain.xml).contains(r#"r="2""#),
+                        "An empty row without an inherited fill or border is removable"
+                    );
+                }
+            }
+        }
     }
 }

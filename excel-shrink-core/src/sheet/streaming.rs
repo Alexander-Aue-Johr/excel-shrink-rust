@@ -426,7 +426,8 @@ fn progress_label(state: SheetStreamingState) -> &'static str {
 fn extend_without_large_growth(out: &mut Vec<u8>, bytes: &[u8]) {
     let spare = out.capacity().saturating_sub(out.len());
     if spare < bytes.len() {
-        out.reserve_exact((bytes.len() - spare).max(16 * 1024 * 1024));
+        // reserve_exact counts additional bytes from len, not from capacity.
+        out.reserve_exact(bytes.len().max(16 * 1024 * 1024));
     }
     out.extend_from_slice(bytes);
 }
@@ -450,5 +451,26 @@ mod cdata_tests {
         let mut marker = CdataMarker::default();
         assert!(!marker.found(b"<worksheet><!-- <![CDATA"));
         assert!(!marker.found(b" --></worksheet>"));
+    }
+}
+
+
+#[cfg(test)]
+mod bounded_growth_tests {
+    use super::extend_without_large_growth;
+
+    #[test]
+    fn large_append_uses_required_length_instead_of_doubling_capacity() {
+        const MIB: usize = 1024 * 1024;
+        let mut output = Vec::with_capacity(48 * MIB);
+        output.resize(16 * MIB, 0xa5);
+        let suffix = vec![0x5a; 40 * MIB];
+
+        extend_without_large_growth(&mut output, &suffix);
+
+        assert_eq!(output.len(), 56 * MIB);
+        assert!(output.capacity() <= output.len() + 16 * MIB);
+        assert!(output[..16 * MIB].iter().all(|byte| *byte == 0xa5));
+        assert!(output[16 * MIB..].iter().all(|byte| *byte == 0x5a));
     }
 }

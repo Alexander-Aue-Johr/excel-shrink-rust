@@ -26,7 +26,7 @@ fn default_params() -> CleanSheetParameters {
             whitespace_indices: None,
         },
         advanced_cleanup: None,
-        chart_format_anchors: Default::default(),
+        format_source_anchors: Default::default(),
         preprocess: SheetPreprocessConfig::default(),
         cleanup: Default::default(),
         collect_cleanup_stats: false,
@@ -64,7 +64,7 @@ fn params_with_styles(styles: &[(u32, Xf)]) -> CleanSheetParameters {
             whitespace_indices: None,
         },
         advanced_cleanup: None,
-        chart_format_anchors: Default::default(),
+        format_source_anchors: Default::default(),
         preprocess: SheetPreprocessConfig::default(),
         cleanup: Default::default(),
         collect_cleanup_stats: false,
@@ -557,7 +557,7 @@ fn removes_empty_cell_when_apply_font_matches_column_font_without_column_apply_f
 }
 
 #[test]
-fn removes_empty_cell_when_default_font_differs_from_column_without_cell_apply_font() {
+fn preserves_empty_default_font_override_without_cell_apply_font() {
     let column_style = apply_font_only_style(4);
     let cell_style = font_only_style();
     let params = params_with_styles(&[(4, column_style.clone()), (8, cell_style)]);
@@ -576,9 +576,9 @@ fn removes_empty_cell_when_default_font_differs_from_column_without_cell_apply_f
 
     let cleaned = replace_parsed_cell(&cell, &params, &mut metrics);
 
-    assert!(cleaned.is_empty());
-    assert_eq!(metrics.kept_cell_states.len(), 0);
-    assert_eq!(metrics.deleted_cell_count, 1);
+    assert_eq!(cleaned.as_ref(), cell_xml);
+    assert_eq!(metrics.kept_cell_states.len(), 1);
+    assert_eq!(metrics.deleted_cell_count, 0);
 }
 
 #[test]
@@ -669,7 +669,7 @@ fn keeps_empty_cell_in_auto_height_row_when_column_font_matches_cell_but_row_fon
 }
 
 #[test]
-fn removes_empty_cell_when_default_font_and_same_fill_do_not_apply_font() {
+fn preserves_empty_default_font_override_with_matching_fill() {
     let column_style = apply_font_and_fill_style(117, 5);
     let cell_style = font_and_apply_fill_style(5);
     let params = params_with_styles(&[(4, column_style.clone()), (8, cell_style)]);
@@ -688,9 +688,9 @@ fn removes_empty_cell_when_default_font_and_same_fill_do_not_apply_font() {
 
     let cleaned = replace_parsed_cell(&cell, &params, &mut metrics);
 
-    assert!(cleaned.is_empty());
-    assert_eq!(metrics.kept_cell_states.len(), 0);
-    assert_eq!(metrics.deleted_cell_count, 1);
+    assert_eq!(cleaned.as_ref(), cell_xml);
+    assert_eq!(metrics.kept_cell_states.len(), 1);
+    assert_eq!(metrics.deleted_cell_count, 0);
 }
 
 #[test]
@@ -1208,7 +1208,7 @@ fn keeps_unstyled_empty_cells_that_mask_a_colored_column() {
 /// CAPs Acrolein Supplemental Table S1 row 46 changes from 12.75 to 15 points
 /// when either of its local default-font masks is removed from a larger-font column.
 #[test]
-fn styleless_cells_preserve_local_column_font_overrides_on_auto_height_rows() {
+fn styleless_cells_preserve_local_column_font_overrides_at_any_height() {
     let default = empty_style_without_visible_parts();
     let larger_font = Xf::builder().font_id(Some(1)).apply_font(true).build_xf();
     let params = params_with_styles(&[(0, default), (1, larger_font.clone())]);
@@ -1237,6 +1237,11 @@ fn styleless_cells_preserve_local_column_font_overrides_on_auto_height_rows() {
     let automatic = RowView::parse(br#" r="3""#, &params).unwrap();
     let mut cell = parsed_a3_cell(xml, br#" r="A3""#, None);
     cell.row_view = Some(&automatic);
+    assert_eq!(replace_parsed_cell(&cell, &params, &mut metrics).as_ref(), xml);
+    // NREL Distributed Wind R10/R11 mask the column's Arial font with the
+    // default Calibri font. Their fixed height still permits a baseline shift.
+    let fixed = RowView::parse(br#" r="3" ht="14.25" customHeight="1""#, &params).unwrap();
+    cell.row_view = Some(&fixed);
     assert_eq!(replace_parsed_cell(&cell, &params, &mut metrics).as_ref(), xml);
 }
 

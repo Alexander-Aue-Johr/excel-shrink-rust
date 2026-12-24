@@ -20,6 +20,8 @@ pub struct Xf {
     pub centers_across_selection: bool,
     /// Empty cells continue the repeated text of a preceding fill-aligned value.
     pub fills_across_selection: bool,
+    /// Blank cells can affect neighboring text baselines through vertical alignment.
+    pub has_non_bottom_vertical_alignment: bool,
 
     pub has_visible_fill: bool,
     pub has_visible_border: bool,
@@ -340,10 +342,10 @@ impl ColumnRangeMap {
     /// A row can visibly clear inherited column borders or fills without
     /// introducing a visible border or fill of its own.
     pub(crate) fn row_style_masks_column_format(&self, style: &Xf) -> bool {
-        // Excel's explicit row format clears column borders even when its XF
-        // omits applyBorder. Cell-level override rules remain separate.
+        // Explicit row formats clear inherited borders and fills even without
+        // applyBorder/applyFill. Cell-level override rules remain separate.
         (style.border_id == Some(0) && self.has_visible_column_border)
-            || (style.applies_default_fill_override() && self.has_visible_column_fill)
+            || (style.fill_id == Some(0) && self.has_visible_column_fill)
     }
 
     pub(crate) fn row_style_has_tail_visual_effect(&self, style: &Xf, attributes: &[u8]) -> bool {
@@ -458,6 +460,13 @@ impl ColumnRangeMap {
     /// Column borders make explicit row heights visible even in otherwise empty rows.
     pub fn has_visible_column_borders(&self) -> bool {
         self.has_visible_column_border
+    }
+
+    /// Keep tail extents for column borders or distinct painted column bands.
+    /// A uniform full-width fill retains its existing redundant-tail rule.
+    pub fn has_borders_or_nonuniform_column_fills(&self) -> bool {
+        self.has_visible_column_border
+            || (self.has_visible_column_fill && self.uniform_fill_id.is_none())
     }
 }
 
@@ -785,8 +794,8 @@ pub struct CleanSheetParameters {
     pub compress_method: zip::CompressionMethod,
     pub patterns: WorkbookSpecificPatterns,
     pub advanced_cleanup: Option<std::sync::Arc<AdvancedCleanupConfig>>,
-    /// Sparse first-source cells whose explicit format can control chart axes.
-    pub chart_format_anchors: std::sync::Arc<ProtectedWorkbookRefs>,
+    /// Sparse explicit-format witnesses for chart sources and original font usage.
+    pub format_source_anchors: std::sync::Arc<ProtectedWorkbookRefs>,
     pub preprocess: SheetPreprocessConfig,
     pub cleanup: CleanupSwitches,
     pub collect_cleanup_stats: bool,

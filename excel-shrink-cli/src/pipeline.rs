@@ -681,7 +681,8 @@ fn extract_sheet_name_and_rid_in_order(workbook_xml: &[u8]) -> Vec<(String, Stri
             continue;
         };
 
-        let Ok(name) = std::str::from_utf8(name_bytes) else {
+        let decoded_name = excel_shrink_core::reference_scanner::decode_xml_entities(name_bytes);
+        let Ok(name) = std::str::from_utf8(&decoded_name) else {
             continue;
         };
         let Ok(rid) = std::str::from_utf8(rid_bytes) else {
@@ -705,14 +706,18 @@ pub(crate) fn extract_sheet_id_name_and_rid_in_order(
         let Some(sheet_id) = extract_attr_string(sheet, b"sheetId") else {
             continue;
         };
-        let Some(name) = extract_attr_string(sheet, b"name") else {
+        let Some(name_bytes) = extract_attr_bytes(sheet, b"name") else {
+            continue;
+        };
+        let decoded_name = excel_shrink_core::reference_scanner::decode_xml_entities(name_bytes);
+        let Ok(name) = std::str::from_utf8(&decoded_name) else {
             continue;
         };
         let Some(rid) = extract_attr_string(sheet, b"r:id") else {
             continue;
         };
 
-        triples.push((sheet_id, name, rid));
+        triples.push((sheet_id, name.to_owned(), rid));
     }
 
     triples
@@ -803,7 +808,14 @@ fn build_sheet_id_to_file_map(
     let rid_to_target = extract_rid_to_target(workbook_rels_xml);
 
     let mut map = HashMap::new();
+    let mut seen_sheet_ids = HashSet::new();
     for (sheet_id, _name, rid) in sheet_id_name_rid_triples {
+        // Some Excel-openable workbooks reuse sheet IDs. Their calculation-chain
+        // entries cannot be assigned safely to either sheet, so preserve them.
+        if !seen_sheet_ids.insert(sheet_id.clone()) {
+            map.remove(&sheet_id);
+            continue;
+        }
         if let Some(target) = rid_to_target.get(&rid) {
             map.insert(sheet_id, target.clone());
         }
@@ -2304,7 +2316,7 @@ fn build_sheet_task(
             compress_method: compression,
             patterns: context.patterns.clone(),
             advanced_cleanup: None,
-            chart_format_anchors: Default::default(),
+            format_source_anchors: Default::default(),
             preprocess: SheetPreprocessConfig {
                 remove_empty_cells: context.cli.preprocess_empty_cells,
             },
@@ -3150,6 +3162,52 @@ fn sheet_task_size_summary(sheet_tasks: &[SheetTask]) -> (usize, usize) {
     (total, largest)
 }
 
+fn collect_original_font_anchors<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    tasks: &[SheetTask],
+    advanced_cleanup: AdvancedCleanupSelection,
+) -> Result<ProtectedWorkbookRefs, String> {
+    let default_font = tasks
+        .first()
+        .and_then(|task| task.params.patterns.xfs_by_index.get(&0))
+        .and_then(|style| style.font_id);
+    let mut usage = default_font
+        .map(excel_shrink_core::font_usage::OriginalFontUsage::with_default_font)
+        .unwrap_or_default();
+    let mut ordered: Vec<_> = tasks.iter().collect();
+    ordered.sort_by_key(|task| &task.params.zip_info_filename);
+    for task in ordered {
+        let part = &task.params.zip_info_filename;
+        let _span = profiling::phase(
+            "scan_original_font_usage",
+            &task.params.xlsx_file_path,
+            part,
+        );
+        let bytes = read_zip_entry(archive, part)
+            .ok_or_else(|| format!("Cannot read original font usage in {part}"))?;
+        // The streaming cleaner copies CDATA-containing worksheets unchanged.
+        // Their font references therefore cannot be removed. Do not parse them
+        // here or count them as witnesses that justify deleting another cell.
+        if find_bytes(&bytes, b"<![CDATA[").is_some() {
+            info!(event = "original_font_usage_cdata_passthrough", sheet = %part,
+                "Leaving CDATA worksheet to the unchanged-part cleanup path");
+            continue;
+        }
+        excel_shrink_core::sheet::rows::record_original_font_usage(
+            &bytes,
+            part,
+            &task.params.patterns,
+            &mut usage,
+        )
+        .map_err(|error| format!("Cannot establish original font usage in {part}: {error}"))?;
+    }
+    Ok(if advanced_cleanup.enabled() {
+        usage.all_empty_anchors()
+    } else {
+        usage.anchors_without_content_witnesses()
+    })
+}
+
 fn process_initial_sheets(
     sheet_tasks: Vec<SheetTask>,
     source_zip_bytes: Arc<Vec<u8>>,
@@ -3402,6 +3460,20 @@ fn process_file(
     let Some(archive_plan) = plan_archive(&mut archive, &planning_context) else {
         return;
     };
+    let mut format_source_anchors = match collect_original_font_anchors(
+        &mut archive, &archive_plan.sheet_tasks, advanced_cleanup,
+    ) {
+        Ok(anchors) => anchors,
+        Err(reason) => {
+            error!(event = "original_font_usage_failed", xlsx = %input_display, error = %reason,
+                "Original font usage could not be established; discarding partial output");
+            send_write_job(&tx, WriteJob::Abort {
+                filename: reason,
+                unsupported_namespace: false,
+            }, &input_display);
+            return;
+        }
+    };
     profiling::drop_value("workbook.archive", archive);
 
     let ArchivePlan {
@@ -3447,20 +3519,19 @@ fn process_file(
         Some(&complete_names),
         Some(&reference_map.files_in_workbook_order),
     );
-    let mut chart_format_anchors = ProtectedWorkbookRefs::default();
     for (part, xml) in &object_references {
         if part.starts_with("xl/charts/") {
             let anchors = scanner.scan_chart_format_anchors(xml);
             for (sheet, references) in anchors.by_sheet {
-                let target = chart_format_anchors.refs_for_sheet_mut(&sheet);
+                let target = format_source_anchors.refs_for_sheet_mut(&sheet);
                 target.cells.extend(references.cells);
                 target.ranges.extend(references.ranges);
             }
         }
     }
-    let chart_format_anchors = Arc::new(chart_format_anchors);
+    let format_source_anchors = Arc::new(format_source_anchors);
     for task in &mut sheet_tasks {
-        task.params.chart_format_anchors = chart_format_anchors.clone();
+        task.params.format_source_anchors = format_source_anchors.clone();
     }
     let accumulated = Mutex::new((ProtectedWorkbookRefs::default(), true));
     let empty_refs = ProtectedWorkbookRefs::default();
