@@ -12,8 +12,13 @@ function Invoke-WorkerPerformance {
     $previousInteractive = $Excel.Interactive
     try {
         $env:EXCEL_SHRINK_EXPECTED_DESKTOP = $Desktop
-        $Excel.Visible = $true
-        $Excel.Interactive = $true
+        if (-not $Excel.Visible) {
+            $Excel.Visible = $true
+        }
+        # A redundant assignment can fail even when this property is already true.
+        if (-not $Excel.Interactive) {
+            $Excel.Interactive = $true
+        }
         $Workbook.CheckCompatibility = $false
         $working = Join-Path $Request.directory 'performance-working.xlsx'
         $Workbook.SaveAs($working, 51, [Type]::Missing, [Type]::Missing, $false, $false, 3)
@@ -32,8 +37,12 @@ function Invoke-WorkerPerformance {
         Copy-Item -LiteralPath $working -Destination (Join-Path $Request.output 'after-optimization.xlsx')
         return $native
     } finally {
-        $Excel.Visible = $previousVisible
-        $Excel.Interactive = $previousInteractive
+        if ($Excel.Visible -ne $previousVisible) {
+            $Excel.Visible = $previousVisible
+        }
+        if ($Excel.Interactive -ne $previousInteractive) {
+            $Excel.Interactive = $previousInteractive
+        }
         if ($null -eq $previousDesktop) {
             Remove-Item Env:\EXCEL_SHRINK_EXPECTED_DESKTOP -ErrorAction SilentlyContinue
         } else {

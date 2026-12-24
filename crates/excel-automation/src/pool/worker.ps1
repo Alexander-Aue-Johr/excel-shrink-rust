@@ -11,6 +11,10 @@ if ($performanceWorker) { Add-Type -Path (Join-Path $PSScriptRoot 'ExcelProcessI
 Import-Module (Join-Path $PSScriptRoot 'CaptureSetup.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'ExcelConversionErrors.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'WorkerPerformance.psm1') -Force
+$captureSheetInventory = $env:EXCEL_CAPTURE_SHEET_INVENTORY -eq '1'
+if ($captureSheetInventory) {
+    Import-Module (Join-Path $PSScriptRoot 'NativeSheetInventory.psm1') -Force
+}
 
 # PowerShell can create hidden windows before the script starts, preventing
 # SetThreadDesktop. Start one persistent helper on the owned desktop instead.
@@ -71,7 +75,9 @@ try {
     if ($null -eq $checking) { throw 'Excel native automation window did not become ready.' }
     $excel = $checking.GetOwnedApplication()
     $excel.Visible = $false
-    $excel.Interactive = $false
+    # CP needs its native pane. Some workbooks reject changing Interactive after
+    # opening, so establish the dedicated performance worker's state beforehand.
+    $excel.Interactive = $performanceWorker
     $excel.DisplayAlerts = $false
     $excel.AskToUpdateLinks = $false
     $excel.AutomationSecurity = 3
@@ -140,6 +146,9 @@ try {
             $workbook = $excel.Workbooks.Open($request.input, 0, $true, $missing, '', '', $true)
             $openSeconds = $phaseClock.Elapsed.TotalSeconds
             $phaseTimes[$phase] = $openSeconds
+            if ($captureSheetInventory) {
+                Write-Receipt (Join-Path $request.directory 'native-sheets-opened.json') (Get-NativeWorkbookSheetInventory $workbook)
+            }
             $workbook.EnableAutoRecover = $false
             $process.Refresh()
             $metrics = [ordered]@{
@@ -205,6 +214,9 @@ try {
                 $workbook.SaveAs($pendingOutput, 51, $missing, $missing, $false, $false, $exclusiveAccess)
             }
             $phaseTimes[$phase] = $phaseClock.Elapsed.TotalSeconds
+            if ($captureSheetInventory) {
+                Write-Receipt (Join-Path $request.directory 'native-sheets-saved.json') (Get-NativeWorkbookSheetInventory $workbook)
+            }
             $phase = 'closing workbook'
             Set-Phase $request.directory $phase
             $phaseClock.Restart()

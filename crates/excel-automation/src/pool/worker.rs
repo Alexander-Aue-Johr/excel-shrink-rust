@@ -198,8 +198,24 @@ impl Worker {
         if let Some((handle, started_ms)) = self.excel {
             stop_excel(handle, started_ms).context("stop conversion Excel handle")?;
         }
+        if self.excel.is_some() {
+            let processed = crate::recovery::remove_closed_worker_values(&self.directory)
+                .context("remove closed conversion worker recovery values")?;
+            corpus_runner::artifacts::atomic_write(
+                &self.directory.join("recovery-cleanup.json"),
+                &serde_json::to_vec_pretty(&json!({
+                    "status":"completed", "matching_values_processed":processed,
+                    "scope":"Retained identity-checked Excel handle exited; only exact private-worker recovery values considered."
+                }))?,
+            )?;
+        }
         fs::write(self.directory.join("stopped"), b"")?;
         self.stopped = true;
+        if let Some(root) = self.directory.parent() {
+            if let Err(error) = crate::diagnostics::remove_closed_logs(&root.join("temp")) {
+                eprintln!("Conversion diagnostic cleanup failed: {error}");
+            }
+        }
         Ok(())
     }
 }

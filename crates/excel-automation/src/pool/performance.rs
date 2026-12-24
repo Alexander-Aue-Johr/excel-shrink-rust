@@ -424,6 +424,7 @@ fn run_inputs(args: Args, inputs: Vec<Input>, context: RunContext, mode: Mode) -
         Ok(())
     });
     drop(pool);
+    let pool_result = pool_result.and_then(|()| verify_pool_shutdown(&pool_root));
     let mut outcomes = outcomes
         .into_inner()
         .map_err(|_| anyhow::anyhow!("Preparation outcomes poisoned"))?;
@@ -494,6 +495,20 @@ fn run_inputs(args: Args, inputs: Vec<Input>, context: RunContext, mode: Mode) -
         failed == 0,
         "{failed} {} preparations failed; inspect preparation.json",
         mode.name()
+    );
+    Ok(())
+}
+
+/// A completed preparation also requires the pool's final shutdown acknowledgement.
+fn verify_pool_shutdown(root: &Path) -> Result<()> {
+    let path = root.join("status.json");
+    let bytes = fs::read(&path).with_context(|| format!("Read pool shutdown status {}", path.display()))?;
+    let status: Value = serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode pool shutdown status {}", path.display()))?;
+    anyhow::ensure!(
+        status["stopped"] == true && status["processes"].as_u64() == Some(0),
+        "Excel pool shutdown was not confirmed; inspect {}",
+        path.display()
     );
     Ok(())
 }
@@ -679,6 +694,27 @@ fn generation_recipe(root: &Path) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shutdown_requires_an_explicit_zero_process_acknowledgement() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("pool-shutdown-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root)?;
+        assert!(verify_pool_shutdown(&root).is_err());
+        for invalid in [
+            "not json",
+            "{}",
+            r#"{"stopped":false,"processes":0}"#,
+            r#"{"stopped":true,"processes":1}"#,
+            r#"{"stopped":true,"processes":"0"}"#,
+        ] {
+            fs::write(root.join("status.json"), invalid)?;
+            assert!(verify_pool_shutdown(&root).is_err(), "accepted {invalid}");
+        }
+        fs::write(root.join("status.json"), r#"{"stopped":true,"processes":0}"#)?;
+        verify_pool_shutdown(&root)?;
+        fs::remove_dir_all(&root)?;
+        Ok(())
+    }
 
     #[test]
     fn requested_stop_keeps_the_queue_unstarted() -> Result<()> {

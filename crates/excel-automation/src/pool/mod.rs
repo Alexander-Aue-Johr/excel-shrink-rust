@@ -46,6 +46,7 @@ pub struct Pool {
     owner_started_ms: u64,
     startup_failures: usize,
     last_publish: Instant,
+    last_diagnostic_cleanup: Instant,
     job: job::Job,
     memory_reserve: MemoryReserve,
 }
@@ -96,6 +97,10 @@ impl Pool {
             format!("\u{feff}{}", include_str!("worker.ps1")),
         )?;
         fs::write(
+            root.join("NativeSheetInventory.psm1"),
+            include_str!("NativeSheetInventory.psm1"),
+        )?;
+        fs::write(
             root.join("CaptureProcesses.cs"),
             include_str!("../../../../excel-shrink-cli/office-capture/CaptureProcesses.cs"),
         )?;
@@ -106,6 +111,10 @@ impl Pool {
         fs::write(
             root.join("CaptureSetup.psm1"),
             include_str!("../../../../excel-shrink-cli/office-capture/CaptureSetup.psm1"),
+        )?;
+        fs::write(
+            root.join("CaptureTaskpanePackage.psm1"),
+            include_str!("../../../../excel-shrink-cli/office-capture/CaptureTaskpanePackage.psm1"),
         )?;
         fs::write(
             root.join("watch-opening.ps1"),
@@ -168,6 +177,7 @@ impl Pool {
             owner_started_ms,
             startup_failures: 0,
             last_publish: Instant::now(),
+            last_diagnostic_cleanup: Instant::now(),
             job: job::Job::new()?,
             memory_reserve: MemoryReserve::configured(memory::snapshot()?)?,
         })
@@ -207,6 +217,12 @@ impl Pool {
     }
 
     fn reconcile_inner(&mut self, target: usize, reserve_mib: u64) -> Result<()> {
+        if self.last_diagnostic_cleanup.elapsed() >= Duration::from_secs(30) {
+            if let Err(error) = crate::diagnostics::remove_closed_logs(&self.root.join("temp")) {
+                eprintln!("Conversion diagnostic cleanup failed: {error}");
+            }
+            self.last_diagnostic_cleanup = Instant::now();
+        }
         if target > 0 || !self.workers.is_empty() {
             if let Err(error) = self.memory_reserve.ensure_available(memory::snapshot()?) {
                 self.abort(&error)?;
