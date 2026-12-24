@@ -1,3 +1,4 @@
+Import-Module (Join-Path $PSScriptRoot 'CaptureTaskpanePackage.psm1') -Force -DisableNameChecking
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
@@ -59,55 +60,16 @@ function Set-ZipText($archive, [string]$name, [string]$content) {
 }
 
 function Add-AutoOpenTaskpane([string]$workbook, [string]$addInId, [string]$version) {
-    Add-Type -AssemblyName System.IO.Compression
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $archive = [IO.Compression.ZipFile]::Open($workbook, [IO.Compression.ZipArchiveMode]::Update)
-    try {
-        foreach ($name in @('xl/webextensions/taskpanes.xml', 'xl/webextensions/webextension1.xml')) {
-            if ($null -ne $archive.GetEntry($name)) { throw "Workbook already has a taskpane at $name" }
-        }
-        [xml]$types = Read-ZipText $archive '[Content_Types].xml'
-        $typeNamespace = 'http://schemas.openxmlformats.org/package/2006/content-types'
-        foreach ($item in @(
-            @{ Part = '/xl/webextensions/taskpanes.xml'; Content = 'application/vnd.ms-office.webextensiontaskpanes+xml' },
-            @{ Part = '/xl/webextensions/webextension1.xml'; Content = 'application/vnd.ms-office.webextension+xml' }
-        )) {
-            $node = $types.CreateElement('Override', $typeNamespace)
-            [void]$node.SetAttribute('PartName', $item.Part)
-            [void]$node.SetAttribute('ContentType', $item.Content)
-            [void]$types.DocumentElement.AppendChild($node)
-        }
-        Set-ZipText $archive '[Content_Types].xml' ($types.OuterXml + "`n")
-
-        [xml]$relations = Read-ZipText $archive '_rels/.rels'
-        $maximum = 0
-        foreach ($existing in @($relations.DocumentElement.ChildNodes)) {
-            if ($existing.NodeType -eq [Xml.XmlNodeType]::Element -and [string]$existing.GetAttribute('Id') -match '^rId([0-9]+)$') {
-                $maximum = [Math]::Max($maximum, [int]$Matches[1])
-            }
-        }
-        $relation = $relations.CreateElement('Relationship', 'http://schemas.openxmlformats.org/package/2006/relationships')
-        [void]$relation.SetAttribute('Id', ('rId' + ($maximum + 1)))
-        [void]$relation.SetAttribute('Type', 'http://schemas.microsoft.com/office/2011/relationships/webextensiontaskpanes')
-        [void]$relation.SetAttribute('Target', '/xl/webextensions/taskpanes.xml')
-        [void]$relations.DocumentElement.AppendChild($relation)
-        Set-ZipText $archive '_rels/.rels' ($relations.OuterXml + "`n")
-
-        $taskpanes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><wetp:taskpanes xmlns:wetp="http://schemas.microsoft.com/office/webextensions/taskpanes/2010/11"><wetp:taskpane dockstate="right" visibility="1" width="350" row="4"><wetp:webextensionref xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></wetp:taskpane></wetp:taskpanes>'
-        $taskpaneRelations = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.microsoft.com/office/2011/relationships/webextension" Target="webextension1.xml"/></Relationships>'
-        $instance = '{' + [Guid]::NewGuid().ToString().ToUpperInvariant() + '}'
-        $reference = [Security.SecurityElement]::Escape($addInId)
-        $referenceVersion = [Security.SecurityElement]::Escape($version)
-        $extension = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><we:webextension xmlns:we="http://schemas.microsoft.com/office/webextensions/webextension/2010/11" id="' + $instance + '"><we:reference id="' + $reference + '" version="' + $referenceVersion + '" store="developer" storeType="Registry"/><we:alternateReferences/><we:properties><we:property name="Office.AutoShowTaskpaneWithDocument" value="true"/></we:properties><we:bindings/><we:snapshot xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></we:webextension>'
-        Set-ZipText $archive 'xl/webextensions/taskpanes.xml' $taskpanes
-        Set-ZipText $archive 'xl/webextensions/_rels/taskpanes.xml.rels' $taskpaneRelations
-        Set-ZipText $archive 'xl/webextensions/webextension1.xml' $extension
-    } finally { $archive.Dispose() }
+    Add-OwnedCaptureTaskpane $workbook $addInId $version
 }
 
-function Set-InitialWorksheet([string]$workbook, [int]$index, [bool]$hideErrorIndicators = $false, [bool]$manualCalculation = $false) {
+function Set-InitialWorksheet([string]$workbook, [int]$index, [bool]$hideErrorIndicators = $false,
+    [bool]$manualCalculation = $false, [switch]$ReportRowBreakSpans) {
     # These paths are the private document copies, never shrink inputs or outputs.
     # activeTab and tabSelected must agree in every workbook window.
+    if ($ReportRowBreakSpans) {
+        return [CaptureWorkbook]::PrepareCaptureWithRowBreakSpans($workbook, $index, $hideErrorIndicators, $manualCalculation)
+    }
     [CaptureWorkbook]::PrepareCapture($workbook, $index, $hideErrorIndicators, $manualCalculation)
 }
 
@@ -161,7 +123,17 @@ function Remove-MissingCaptureRegistrations($key, [string[]]$roots, [string]$bac
     Write-Information "Removed $removed missing capture manifest registrations. Backup $backup"
 }
 
-function Register-AddIn([string]$id, [string]$manifestPath) {
+function Register-AddIn([string]$id, [string]$manifestPath, [string]$recoveryDirectory) {
+    $journalPath = $null
+    if ($recoveryDirectory) {
+        $journalName = 'addin-registration-' + [Guid]::NewGuid().ToString('N') + '.json'
+        $journalPath = [IO.Path]::GetFullPath($recoveryDirectory).TrimEnd('\') + '\' + $journalName
+        # Windows PowerShell 5.1 cannot durably open a 260-character journal path.
+        # Refuse before opening the registry or running registration cleanup.
+        if ($journalPath.Length -gt 259) {
+            throw "Capture recovery journal path is too long ($($journalPath.Length) characters; maximum 259). Use a shorter comparison output directory."
+        }
+    }
     $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Microsoft\Office\16.0\Wef\Developer', $true)
     if ($null -eq $key) { throw 'Cannot open Office developer add-in registry key.' }
     try {
@@ -176,8 +148,42 @@ function Register-AddIn([string]$id, [string]$manifestPath) {
         # Other capture sessions register concurrently. Read this known value
         # directly instead of enumerating a registry key that is changing.
         $previous = $key.GetValue($id, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($recoveryDirectory) {
+            [void][IO.Directory]::CreateDirectory($recoveryDirectory)
+            $journal = @{
+                id=$id; manifest=$manifestPath; previous_exists=($null -ne $previous)
+                previous_value=$previous
+                previous_kind=$(if ($null -ne $previous) { [string]$key.GetValueKind($id) })
+                registration_owner=$env:EXCEL_SHRINK_CAPTURE_REGISTRATION_OWNER
+            } | ConvertTo-Json -Depth 5
+            $stream = [IO.File]::Open($journalPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+            try {
+                $bytes = [Text.Encoding]::UTF8.GetBytes($journal)
+                $stream.Write($bytes, 0, $bytes.Length)
+                $stream.Flush($true)
+            } finally { $stream.Dispose() }
+        }
         $key.SetValue($id, $manifestPath, [Microsoft.Win32.RegistryValueKind]::String)
         return $previous
+    } finally { $key.Dispose() }
+}
+
+function Restore-CaptureRegistrationJournal([string]$path) {
+    # The caller must first confirm termination of the job owning this journal.
+    $journal = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+    $identity = [Guid]::Empty
+    if (-not [Guid]::TryParse([string]$journal.id, [ref]$identity)) { throw 'Invalid capture registration journal ID.' }
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Office\16.0\Wef\Developer', $true)
+    if ($null -eq $key) { return }
+    try {
+        # A later registration or a normal resident restore takes precedence.
+        if ($key.GetValue([string]$journal.id) -cne $journal.manifest) { return }
+        if ($journal.previous_exists) {
+            $kind = [Enum]::Parse([Microsoft.Win32.RegistryValueKind], [string]$journal.previous_kind)
+            $key.SetValue([string]$journal.id, $journal.previous_value, $kind)
+        } else {
+            $key.DeleteValue([string]$journal.id, $false)
+        }
     } finally { $key.Dispose() }
 }
 
@@ -229,6 +235,6 @@ function Copy-VerifiedFile([string]$source, [string]$target) {
 
 Export-ModuleMember -Function @(
     'Get-CaptureHostExecutable', 'Quote-Argument', 'Find-ExcelExecutable',
-    'Add-AutoOpenTaskpane', 'Set-InitialWorksheet', 'Register-AddIn', 'Restore-AddIn',
+    'Add-AutoOpenTaskpane', 'Set-InitialWorksheet', 'Register-AddIn', 'Restore-AddIn', 'Restore-CaptureRegistrationJournal',
     'Stop-OwnedProcess', 'Copy-CompletedOutput', 'Copy-VerifiedFile'
 )

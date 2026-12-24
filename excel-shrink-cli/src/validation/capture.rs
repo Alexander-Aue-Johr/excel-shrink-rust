@@ -151,6 +151,21 @@ mod asset_tests {
     use super::*;
 
     #[test]
+    fn native_control_census_edits_invalidate_the_runtime_recipe() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("control-census-recipe-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root)?;
+        let original = runtime_recipe_digest(&root)?;
+        let module = root.join("TargetedControlInventory.psm1");
+        fs::write(&module, b"native census implementation")?;
+        let added = runtime_recipe_digest(&root)?;
+        assert_ne!(original, added);
+        fs::write(&module, b"changed native census implementation")?;
+        assert_ne!(added, runtime_recipe_digest(&root)?);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[test]
     fn static_viewer_edits_do_not_invalidate_the_renderer_recipe() -> Result<()> {
         let root = std::env::temp_dir().join(format!("capture-recipe-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(root.join("sheet-atlas"))?;
@@ -294,6 +309,7 @@ const VALIDATOR_SOURCES: &[&[u8]] = &[
     include_bytes!("../regression/targeted_comparison/check_performance.rs"),
     include_bytes!("../regression/targeted_comparison/column_layout.rs"),
     include_bytes!("../regression/targeted_comparison/conditional_formatting/data_bars.rs"),
+    include_bytes!("../regression/targeted_comparison/conditional_formatting/color_scale_extent.rs"),
     include_bytes!("../regression/targeted_comparison/conditional_formatting/expression.rs"),
     include_bytes!("../regression/targeted_comparison/conditional_formatting/formulas.rs"),
     include_bytes!("../regression/targeted_comparison/conditional_formatting/input_independent.rs"),
@@ -317,14 +333,60 @@ const VALIDATOR_SOURCES: &[&[u8]] = &[
     include_bytes!("../regression/targeted_comparison/reporting.rs"),
     include_bytes!("../regression/targeted_comparison/selection_inspection.rs"),
     include_bytes!("../regression/targeted_comparison/ole_metadata.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/chart_frames.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/acropora-form-button-drawing.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/acropora-form-button-worksheet.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/acropora-form-buttons.vml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/epa-chart-frame.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/raspberry-control-properties.json"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/raspberry-legacy-controls.vml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/raspberry-selection-drawing.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/raspberry-selection-worksheet.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/sharepoint-forms-props.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/sharepoint-forms.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/sharepoint-properties-props.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/sharepoint-properties.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/sharepoint-schema-props.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/sharepoint-schema.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/form_buttons/drawing/selection.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/form_buttons/drawing.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/power-east-button-drawing-1.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/form_buttons/package.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/form_buttons/mixed_notes.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/form_buttons/worksheet.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/form_buttons.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/legacy_controls/metadata.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/legacy_controls/native.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/legacy_controls/package.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/legacy_controls/properties.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/legacy_controls.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/package_parts.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/passive_sharepoint_metadata.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/empty_external_cache.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/empty_external_cache_graph.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/mixed_button_note_vml.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/power-east-empty-external-cache-1.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/power-east-empty-external-cache-2.xml"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/fixtures/power-east-empty-external-cache-3.xml"),
+    include_bytes!("../regression/targeted_comparison/reference_objects/chart_frames.rs"),
+    include_bytes!("../regression/targeted_comparison/reference_objects/form_buttons.rs"),
+    include_bytes!("../regression/targeted_comparison/reference_objects/mixed_button_notes.rs"),
+    include_bytes!("../regression/targeted_comparison/staged_drawing_frames.rs"),
     include_bytes!("../regression/targeted_comparison/ole_metadata/correspondence.rs"),
     include_bytes!("../regression/targeted_comparison/ole_metadata/drawing_lines.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/drawing_style_bounds.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/drawing_connector_bounds.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/mixed_static_frames.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/mixed_static_themed_frames.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/mixed_static_package.rs"),
+    include_bytes!("../regression/targeted_comparison/ole_metadata/passive_cell_hyperlinks.rs"),
     include_bytes!("../regression/targeted_comparison/ole_metadata/icon_frame.rs"),
     include_bytes!("../regression/targeted_comparison/ole_metadata/namespaces.rs"),
     include_bytes!("../regression/targeted_comparison/ole_metadata/representations.rs"),
     include_bytes!("../regression/targeted_comparison/ole_metadata/vml_geometry.rs"),
     include_bytes!("../regression/targeted_comparison/ole_metadata/vml_picture.rs"),
     include_bytes!("../regression/targeted_comparison/reference_objects.rs"),
+    include_bytes!("../regression/targeted_comparison/reference_objects/mixed_static.rs"),
     include_bytes!("../regression/targeted_comparison/merge_order.rs"),
     include_bytes!("../regression/targeted_comparison/snapshot_cache.rs"),
     include_bytes!("../regression/targeted_comparison/staged.rs"),

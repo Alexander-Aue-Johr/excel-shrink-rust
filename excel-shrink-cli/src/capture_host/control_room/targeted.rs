@@ -346,7 +346,7 @@ async fn enrich_addin_heartbeats(
                 else {
                     continue;
                 };
-                let path = directory.join(format!("resident-{id}/session/metrics.json"));
+                let Some(path) = resident_metrics_path(&directory, lane, id) else { continue };
                 if !path.is_file() {
                     continue;
                 }
@@ -357,6 +357,16 @@ async fn enrich_addin_heartbeats(
             break;
         }
     }
+}
+
+/// Follow the actual session across reporting-lane renames, within this attempt only.
+fn resident_metrics_path(directory: &Path, lane: &Value, id: &str) -> Option<PathBuf> {
+    let Some(session) = lane["resident_session"].as_str() else {
+        return Some(directory.join(format!("resident-{id}/session/metrics.json")));
+    };
+    let path = Path::new(session).join("metrics.json");
+    let relative = path.strip_prefix(directory).ok()?.to_str()?.replace('\\', "/");
+    confined_path(directory, &relative).ok()
 }
 
 /// Bind real received counts and timestamps to the exact Excel process identity.
@@ -506,6 +516,23 @@ mod tests {
         let before = snapshot.clone();
         assert!(!reconcile_cleanup(&mut snapshot, |_, _| panic!("Not cleanup")));
         assert_eq!(snapshot, before);
+    }
+
+    #[test]
+    fn heartbeat_metrics_follow_the_resident_after_a_lane_rename() -> Result<()> {
+        let directory = std::env::temp_dir().join(format!("resident-metrics-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&directory)?;
+        let session = directory.join("resident-O-exact-session/session");
+        std::fs::create_dir_all(&session)?;
+        std::fs::write(session.join("metrics.json"), b"{}")?;
+        let lane = json!({"id":"OR", "resident_session":session});
+        assert_eq!(resident_metrics_path(&directory, &lane, "OR"), Some(session.join("metrics.json")));
+        let outside = json!({"resident_session":directory.parent().unwrap().join("foreign/session")});
+        assert!(resident_metrics_path(&directory, &outside, "OR").is_none());
+        assert_eq!(resident_metrics_path(&directory, &json!({}), "O"),
+            Some(directory.join("resident-O/session/metrics.json")));
+        std::fs::remove_dir_all(directory)?;
+        Ok(())
     }
 
     #[test]

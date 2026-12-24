@@ -43,6 +43,10 @@ impl Geometry {
     }
 
     pub fn fits(self) -> bool {
+        self.fits_pixel_budget(MAX_PIXELS)
+    }
+
+    pub fn fits_pixel_budget(self, pixel_budget: u64) -> bool {
         if self.empty() {
             return true;
         }
@@ -50,8 +54,30 @@ impl Geometry {
         let height = (self.height * PIXELS_PER_POINT).ceil() + 2.0;
         width <= f64::from(MAX_EDGE)
             && height <= f64::from(MAX_EDGE)
-            && width * height <= MAX_PIXELS as f64
+            && width * height <= pixel_budget as f64
     }
+}
+
+#[derive(Debug)]
+struct FullGridImageBudgetExceeded {
+    sheet: String,
+}
+
+impl std::fmt::Display for FullGridImageBudgetExceeded {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Full worksheet capture {}!A1:XFD1048576 exceeds the single-image budget; refusing partition", self.sheet)
+    }
+}
+
+impl std::error::Error for FullGridImageBudgetExceeded {}
+
+pub(super) fn full_grid_budget_exceeded(error: &anyhow::Error) -> bool {
+    error.is::<FullGridImageBudgetExceeded>()
+}
+
+/// Coalescing emits canonical addresses before either this guard or reporting.
+pub(super) fn is_full_grid(candidate: &Candidate) -> bool {
+    candidate.cell == "A1:XFD1048576"
 }
 
 /// Merge adjacent grid cells without filling holes or changing selected coverage.
@@ -110,10 +136,15 @@ pub(super) const MEASUREMENT_BATCH_SIZE: usize = crate::capture_settings::DEFAUL
 /// Oversized children enter later batches; zero-area leaves retain explicit coverage.
 pub(super) fn plan_batched(
     selected: &BTreeSet<Candidate>,
+    pixel_budget: u64,
     mut batch_size: impl FnMut() -> Result<usize>,
     mut measure: impl FnMut(&[Candidate]) -> Result<Vec<BTreeMap<LaneId, Geometry>>>,
 ) -> Result<BTreeMap<Candidate, BTreeMap<LaneId, Geometry>>> {
+    ensure!((500_000..=MAX_PIXELS).contains(&pixel_budget), "Invalid image partition budget");
     let mut pending: Vec<_> = coalesce(selected)?.into_iter().collect();
+    // Check whole-sheet single-image obligations before subdividing other ranges.
+    // A later rejection must not require thousands of unrelated geometry calls.
+    pending.sort_by_key(is_full_grid);
     let mut leaves = BTreeMap::new();
     while let Some(first) = pending.pop() {
         let limit = batch_size()?;
@@ -141,12 +172,15 @@ pub(super) fn plan_batched(
             }
             let oversized = geometries
                 .iter()
-                .filter(|(_, g)| !g.fits())
+                .filter(|(_, g)| !g.fits_pixel_budget(pixel_budget))
                 .max_by(|(_, a), (_, b)| (a.width * a.height).total_cmp(&(b.width * b.height)));
             let Some((_, &geometry)) = oversized else {
                 leaves.insert(candidate, geometries);
                 continue;
             };
+            if is_full_grid(&candidate) {
+                return Err(FullGridImageBudgetExceeded { sheet: candidate.sheet }.into());
+            }
             let rect = Rectangle::parse(&candidate.cell)?;
             let vertical = if rect.left == rect.right {
                 true
@@ -173,7 +207,7 @@ pub(super) fn plan_batched(
             let height = geometry.height * PIXELS_PER_POINT + 2.0;
             let edge = if vertical { height } else { width };
             let estimate = (edge / f64::from(MAX_EDGE))
-                .max(width * height / MAX_PIXELS as f64)
+                .max(width * height / pixel_budget as f64)
                 .ceil() as u32;
             let length = end - start + 1;
             let parts = estimate.clamp(2, length.min(128));
@@ -206,6 +240,7 @@ fn plan(
 ) -> Result<BTreeMap<Candidate, BTreeMap<LaneId, Geometry>>> {
     plan_batched(
         selected,
+        MAX_PIXELS,
         || Ok(MEASUREMENT_BATCH_SIZE),
         |batch| batch.iter().map(&mut measure).collect(),
     )
@@ -220,6 +255,103 @@ mod tests {
             sheet: "Data".into(),
             cell: cell.into(),
         }
+    }
+
+    #[test]
+    fn smaller_export_budget_preserves_each_cell_in_both_states() -> Result<()> {
+        let selected = [candidate("A1:O128")].into();
+        let leaves = plan_batched(&selected, 500_000, || Ok(64), |batch| {
+            batch.iter().map(|candidate| {
+                let rect = Rectangle::parse(&candidate.cell)?;
+                Ok([LaneId::OR, LaneId::SDR].into_iter().map(|lane| {
+                    let row_height = if lane == LaneId::OR { 12.75 } else { 15.0 };
+                    (lane, Geometry {
+                        left: f64::from(rect.left - 1) * 46.75,
+                        top: f64::from(rect.top - 1) * row_height,
+                        width: f64::from(rect.right - rect.left + 1) * 46.75,
+                        height: f64::from(rect.bottom - rect.top + 1) * row_height,
+                    })
+                }).collect())
+            }).collect()
+        })?;
+        assert!(leaves.len() > 1);
+        let mut cells = BTreeSet::new();
+        for (candidate, states) in leaves {
+            assert_eq!(states.len(), 2);
+            assert!(states.values().all(|geometry| geometry.fits_pixel_budget(500_000)));
+            let rect = Rectangle::parse(&candidate.cell)?;
+            for row in rect.top..=rect.bottom {
+                for column in rect.left..=rect.right {
+                    assert!(cells.insert((row, column)), "Partition overlaps");
+                }
+            }
+        }
+        assert_eq!(cells, (1..=128).flat_map(|row| (1..=15).map(move |column| (row, column))).collect());
+        Ok(())
+    }
+
+    #[test]
+    fn full_logical_grid_is_one_image_when_all_measured_states_fit() -> Result<()> {
+        let selected = [candidate("A1:XFD1048576")].into();
+        let mut calls = 0;
+        let measured = plan(&selected, |_| {
+            calls += 1;
+            Ok([LaneId::OR, LaneId::SDR].into_iter().map(|lane| (lane, Geometry {
+                left: 0.0, top: 0.0, width: 630.0, height: 360.0,
+            })).collect())
+        })?;
+        assert_eq!(calls, 1);
+        assert_eq!(measured.len(), 1);
+        assert_eq!(measured.keys().next().unwrap().cell, "A1:XFD1048576");
+        Ok(())
+    }
+
+    #[test]
+    fn oversized_full_grid_fails_before_any_partition_in_either_state() {
+        let selected = [candidate("A1:XFD1048576")].into();
+        for oversized_lane in [LaneId::OR, LaneId::SDR] {
+            let mut calls = 0;
+            let error = plan(&selected, |_| {
+                calls += 1;
+                Ok([LaneId::OR, LaneId::SDR].into_iter().map(|lane| (lane, Geometry {
+                    left: 0.0, top: 0.0, width: 630.0,
+                    height: if lane == oversized_lane { 15_000_000.0 } else { 360.0 },
+                })).collect())
+            }).unwrap_err();
+            assert_eq!(calls, 1);
+            assert!(full_grid_budget_exceeded(&error));
+        }
+    }
+
+    #[test]
+    fn rejects_oversized_full_grid_before_partitioning_another_sheet() {
+        let selected = [
+            Candidate { sheet: "A".into(), cell: "A1:XFD1048576".into() },
+            Candidate { sheet: "Z".into(), cell: "Q129:XFD1048576".into() },
+        ].into();
+        let mut calls = 0;
+        let error = plan(&selected, |candidate| {
+            calls += 1;
+            assert_eq!(candidate.sheet, "A");
+            Ok([(LaneId::OR, Geometry {
+                left: 0.0, top: 0.0, width: 1_000_000.0, height: 15_000_000.0,
+            })].into())
+        }).unwrap_err();
+        assert_eq!(calls, 1);
+        assert!(full_grid_budget_exceeded(&error));
+    }
+
+    #[test]
+    fn full_grid_priority_preserves_all_fitting_selected_regions() -> Result<()> {
+        let selected = [
+            Candidate { sheet: "A".into(), cell: "A1:XFD1048576".into() },
+            Candidate { sheet: "Z".into(), cell: "Q129:Z130".into() },
+        ].into();
+        let result = plan(&selected, |_| Ok([(LaneId::OR, Geometry {
+            left: 0.0, top: 0.0, width: 100.0, height: 100.0,
+        })].into()))?;
+        assert_eq!(result.keys().cloned().collect::<BTreeSet<_>>(), selected);
+        Ok(())
     }
 
     #[test]
@@ -257,6 +389,7 @@ mod tests {
         let mut batches = 0;
         let batched = plan_batched(
             &selected,
+            MAX_PIXELS,
             || Ok(MEASUREMENT_BATCH_SIZE),
             |batch| {
                 assert!(!batch.is_empty() && batch.len() <= MEASUREMENT_BATCH_SIZE);
@@ -281,6 +414,7 @@ mod tests {
         .into();
         let result = plan_batched(
             &selected,
+            MAX_PIXELS,
             || Ok(MEASUREMENT_BATCH_SIZE),
             |batch| {
                 assert!(batch
@@ -305,7 +439,7 @@ mod tests {
         )?;
         assert_eq!(result.len(), 2);
         assert!(
-            plan_batched(&selected, || Ok(MEASUREMENT_BATCH_SIZE), |_| Ok(Vec::new())).is_err()
+            plan_batched(&selected, MAX_PIXELS, || Ok(MEASUREMENT_BATCH_SIZE), |_| Ok(Vec::new())).is_err()
         );
         Ok(())
     }

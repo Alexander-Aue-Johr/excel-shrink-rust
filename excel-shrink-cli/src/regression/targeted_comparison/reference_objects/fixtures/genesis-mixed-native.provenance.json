@@ -1,0 +1,25 @@
+{
+  "scope": "Four recorded native inventories, diagnostic container-only fixture, no coverage credit",
+  "records": [
+    {
+      "lane": "O",
+      "object_diagnostic_sha256": "8e04e7cd046e7912a98436ca93d56865b9de76f570be39207ec266036ea39bd4",
+      "context_sha256": "07fed604068f028b737015bc5568943902b87a665c0ea77320a48d841188ab66"
+    },
+    {
+      "lane": "SD",
+      "object_diagnostic_sha256": "4586db8abfecabdaefd64e77b58043248ec60608c0297af7e3ff4867998b3602",
+      "context_sha256": "fe228fdae10ba164d8322fc0a20d43fc5f69e80379a2b6db07c387095f6772e3"
+    },
+    {
+      "lane": "OR",
+      "object_diagnostic_sha256": "0be78b92cd6f104366705f92e7b9e1ab29ffd1371a6d4e2ad4b076d6daa0a9ff",
+      "context_sha256": "bae8647a8e16d16c6b4089cb73119a4b7650a8e7b31ca5daff1038a12ebc2028"
+    },
+    {
+      "lane": "SDR",
+      "object_diagnostic_sha256": "61d57d02df0fbe2e0aae0f0019e84487e0e430304f6ef530f11f1cb98d587daf",
+      "context_sha256": "ad13d410c3c58be117fbdb659a1ad0251a719e0c93ad05dc78dfecd33ad93d65"
+    }
+  ]
+}

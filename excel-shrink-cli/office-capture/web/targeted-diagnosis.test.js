@@ -3,10 +3,88 @@ const test = require('node:test');
 require('./capture-gridlines.js');
 require('./targeted-diagnosis.js');
 
+test('worksheet inventory preserves native visibility and includes formatting in very-hidden emptiness', async () => {
+  let syncs = 0;
+  let rangeReads = 0;
+  const sheets = [
+    {name: 'Visible', position: 0, visibility: 'Visible'},
+    {name: 'Hidden', position: 1, visibility: 'Hidden'},
+    {name: 'Empty', position: 2, visibility: 'VeryHidden', empty: true},
+    {name: 'Formatted', position: 3, visibility: 'VeryHidden', empty: false},
+  ].map(item => ({
+    ...item,
+    shapes: {getCount: () => ({value: item.name === 'Formatted' ? 1 : 0})},
+    charts: {getCount: () => ({value: 0})},
+    getUsedRangeOrNullObject(valuesOnly) {
+      assert.equal(syncs, 1);
+      assert.equal(valuesOnly, false);
+      assert.equal(item.visibility, 'VeryHidden');
+      rangeReads++;
+      return {
+        load: field => assert.equal(field, 'address'),
+        get isNullObject() { assert.equal(syncs, 2); return item.empty; },
+        get address() {
+          assert.equal(syncs, 2);
+          assert.equal(item.empty, false);
+          return 'Formatted!A1';
+        },
+      };
+    },
+    getImage() { assert.fail('A property inventory must not render'); },
+    activate() { assert.fail('A property inventory must not activate sheets'); },
+  }));
+  const context = {
+    workbook: {
+      name: 'one.xlsx',
+      load: field => assert.equal(field, 'name'),
+      worksheets: {
+        items: sheets,
+        load: fields => assert.equal(fields, 'items/name,items/position,items/visibility'),
+      },
+    },
+    sync: async () => { syncs++; },
+  };
+  const result = await globalThis.TargetedDiagnosis.run(
+    {kind: 'worksheet_inventory'}, action => action(context));
+  assert.equal(syncs, 2);
+  assert.equal(rangeReads, 2);
+  assert.deepEqual(result, {
+    version: 1, complete: true, collection: 'Excel.Workbook.worksheets',
+    workbook_name: 'one.xlsx', count: 4,
+    items: [
+      {name: 'Visible', position: 0, visibility: 'Visible', used_range: null, drawing_objects: null},
+      {name: 'Hidden', position: 1, visibility: 'Hidden', used_range: null, drawing_objects: null},
+      {name: 'Empty', position: 2, visibility: 'VeryHidden',
+        used_range: {includes_formatting: true, is_null: true, address: null},
+        drawing_objects: {shapes: 0, charts: 0}},
+      {name: 'Formatted', position: 3, visibility: 'VeryHidden',
+        used_range: {includes_formatting: true, is_null: false, address: 'Formatted!A1'},
+        drawing_objects: {shapes: 1, charts: 0}},
+    ],
+  });
+});
+
+test('worksheet inventory uses no second sync without very-hidden sheets and propagates failed reads', async () => {
+  let syncs = 0;
+  const context = {
+    workbook: {name: 'one.xlsx', load() {}, worksheets: {
+      items: [{name: 'Data', position: 0, visibility: 'Visible'}], load() {},
+    }},
+    sync: async () => { syncs++; },
+  };
+  const result = await globalThis.TargetedDiagnosis.run(
+    {kind: 'worksheet_inventory'}, action => action(context));
+  assert.equal(syncs, 1);
+  assert.equal(result.items[0].used_range, null);
+  context.sync = async () => { throw new Error('Native property read failed'); };
+  await assert.rejects(globalThis.TargetedDiagnosis.run(
+    {kind: 'worksheet_inventory'}, action => action(context)), /Native property read failed/);
+});
+
 test('reference object inventory reads pictures and charts together without rendering', async () => {
   let syncs = 0;
   const loads = [];
-  const image = {name: 'Logo', type: 'Image', rotation: 0, top: 1, left: 2, width: 30, height: 40};
+  const image = {id: '7', name: 'Logo', type: 'Image', rotation: 0, top: 1, left: 2, width: 30, height: 40};
   const chart = {name: 'Chart', top: 10, left: 20, width: 100, height: 80};
   const sheet = {
     shapes: {items: [image], load: fields => loads.push(fields)},
@@ -20,10 +98,32 @@ test('reference object inventory reads pictures and charts together without rend
     {kind: 'reference_objects', sheet: 'Data'}, action => action(context));
   assert.equal(syncs, 1);
   assert.equal(loads.length, 2);
+  assert.equal(loads[0], 'items/id,items/name,items/type,items/top,items/left,items/width,items/height,items/rotation');
   assert.deepEqual(result.objects, [
-    {name: 'Logo', kind: 'Image', rotation: 0, geometry: {top: 1, left: 2, width: 30, height: 40}},
+    {shape_id: '7', name: 'Logo', kind: 'Image', rotation: 0, geometry: {top: 1, left: 2, width: 30, height: 40}},
     {name: 'Chart', kind: 'Chart', rotation: 0, geometry: {top: 10, left: 20, width: 100, height: 80}},
   ]);
+});
+
+test('reference object inventory retains native identifiers, rotations and signed offsets', async () => {
+  const shape = {
+    id: '53', name: 'Elbow Connector 52', type: 'Line', rotation: 90,
+    top: -53.25, left: 1051.125, width: 21.75, height: 264.75,
+  };
+  const sheet = {shapes: {items: [shape], load() {}}, charts: {items: [], load() {}}};
+  const context = {
+    workbook: {worksheets: {getItem: () => sheet}}, sync: async () => {},
+  };
+  const result = await globalThis.TargetedDiagnosis.run(
+    {kind: 'reference_objects', sheet: 'Heat Pump'}, action => action(context));
+  assert.deepEqual(result.objects, [{
+    shape_id: '53', name: 'Elbow Connector 52', kind: 'Line', rotation: 90,
+    geometry: {top: -53.25, left: 1051.125, width: 21.75, height: 264.75},
+  }]);
+  context.sync = async () => { throw new Error('Native object property read failed'); };
+  await assert.rejects(globalThis.TargetedDiagnosis.run(
+    {kind: 'reference_objects', sheet: 'Heat Pump'}, action => action(context)),
+    /Native object property read failed/);
 });
 
 test('chart inventory reads live geometry without rendering any images', async () => {
@@ -216,6 +316,62 @@ test('a blocked save does not publish completion', async () => {
   assert.deepEqual(stages, ['saving_workbook']);
 });
 
+test('rebuild records live iteration settings without changing them or adding a sync', async () => {
+  const previousOffice = globalThis.Office;
+  const previousExcel = globalThis.Excel;
+  try {
+    globalThis.Office = {context: {requirements: {
+      isSetSupported: (api, version) => api === 'ExcelApi' && version === '1.9'
+    }}};
+    globalThis.Excel = {CalculationType: {fullRebuild: 'FullRebuild'},
+      CalculationState: {done: 'Done'}, SaveBehavior: {save: 'Save'}};
+    let syncs = 0;
+    const calls = [];
+    const iteration = Object.freeze({
+      enabled: true, maxIteration: 250, maxChange: 0.00001,
+      load: fields => calls.push(['iteration', fields]),
+    });
+    const context = {workbook: {
+      application: {iterativeCalculation: iteration, calculationState: 'Done',
+        calculate: type => calls.push(['calculate', type]), load() {}},
+      save() {},
+    }, sync: async () => { syncs++; }};
+    const progress = [];
+    const result = await globalThis.TargetedDiagnosis.run({kind: 'recalculate'},
+      action => action(context), (stage, details) => progress.push({stage, details}));
+    assert.deepEqual(calls, [['iteration', 'enabled,maxIteration,maxChange'],
+      ['calculate', 'FullRebuild']]);
+    assert.equal(syncs, 2);
+    const expected = {supported: true, enabled: true, max_iteration: 250, max_change: 0.00001};
+    assert.deepEqual(result.rebuild_completion.iteration_settings, expected);
+    assert.deepEqual(progress.find(event => event.stage === 'rebuild_waiting_for_calculation')
+      .details.iteration_settings, expected);
+  } finally {
+    globalThis.Office = previousOffice;
+    globalThis.Excel = previousExcel;
+  }
+});
+
+test('rebuild labels unavailable iteration telemetry without reading an unsupported API', async () => {
+  const previousOffice = globalThis.Office;
+  const previousExcel = globalThis.Excel;
+  try {
+    globalThis.Office = {context: {requirements: {isSetSupported: () => false}}};
+    globalThis.Excel = {CalculationType: {fullRebuild: 'FullRebuild'},
+      CalculationState: {done: 'Done'}, SaveBehavior: {save: 'Save'}};
+    const context = {workbook: {
+      application: {get iterativeCalculation() { assert.fail('Unsupported API accessed'); },
+        calculate() {}, load() {}, calculationState: 'Done'}, save() {},
+    }, sync: async () => {}};
+    const result = await globalThis.TargetedDiagnosis.run({kind: 'recalculate'},
+      action => action(context));
+    assert.deepEqual(result.rebuild_completion.iteration_settings,
+      {supported: false, required_api: 'ExcelApi 1.9'});
+  } finally {
+    globalThis.Office = previousOffice;
+    globalThis.Excel = previousExcel;
+  }
+});
 
 test('duplicate chart names retain distinct indices and export the requested object', async () => {
   const items = [0, 1].map(index => ({
@@ -292,6 +448,98 @@ test('linked-workbook deadline counts continuous Pending time and leaves active 
         assert.equal(saved, true);
       }
     }
+  } finally {
+    Date.now = originalNow;
+    globalThis.setTimeout = originalTimeout;
+    globalThis.Excel = originalExcel;
+  }
+});
+
+
+test('calculation diagnostics retain state transitions and bounded periodic sync observations', async () => {
+  const originalNow = Date.now;
+  const originalTimeout = globalThis.setTimeout;
+  const originalExcel = globalThis.Excel;
+  try {
+    globalThis.Excel = {
+      CalculationType: {fullRebuild: 'FullRebuild'},
+      CalculationState: {done: 'Done', pending: 'Pending', calculating: 'Calculating'},
+      SaveBehavior: {save: 'Save'}
+    };
+    globalThis.setTimeout = callback => { callback(); return 0; };
+    let now = 0;
+    let observations = 0;
+    let saved = false;
+    Date.now = () => now;
+    const events = [];
+    const application = {
+      calculate() {},
+      load() {
+        observations++;
+        this.calculationState = observations < 30 ? 'Calculating' : 'Pending';
+      }
+    };
+    const context = {
+      workbook: {application, save() { saved = true; }},
+      sync: async () => { now += observations === 35 ? 10000 : 100; }
+    };
+    await assert.rejects(globalThis.TargetedDiagnosis.run(
+      {kind: 'recalculate', timeout_seconds: 120}, action => action(context),
+      (stage, facts) => { if (facts) events.push({stage, ...facts}); }
+    ), /Targeted rebuild did not finish/);
+    assert.equal(saved, false);
+    assert.equal(events[0].calculation_state, 'Calculating');
+    assert.equal(events[1].calculation_state, 'Pending');
+    assert.equal(events[1].observation_count, 30);
+    assert.equal(events.at(-1).calculation_state, 'Pending');
+    assert.equal(events.at(-1).max_sync_ms, 10000);
+    assert.ok(events.length < 30, 'Periodic observations must not emit on every polling iteration');
+    assert.ok(observations > 1000);
+    assert.ok(events.every(event => event.calculation_elapsed_ms >= 0));
+  } finally {
+    Date.now = originalNow;
+    globalThis.setTimeout = originalTimeout;
+    globalThis.Excel = originalExcel;
+  }
+});
+
+test('rebuild honors short work budgets and rejects invalid budgets before calling Excel', async () => {
+  const originalNow = Date.now;
+  const originalTimeout = globalThis.setTimeout;
+  const originalExcel = globalThis.Excel;
+  let now = 0;
+  let calculations = 0;
+  let observations = 0;
+  let saved = false;
+  try {
+    Date.now = () => now;
+    globalThis.setTimeout = callback => { callback(); return 0; };
+    globalThis.Excel = {
+      CalculationType: {fullRebuild: 'FullRebuild'},
+      CalculationState: {done: 'Done', pending: 'Pending'},
+      SaveBehavior: {save: 'Save'}
+    };
+    const application = {
+      calculate() { calculations++; },
+      load() { observations++; this.calculationState = 'Pending'; }
+    };
+    const context = {
+      workbook: {application, save() { saved = true; }},
+      sync: async () => { now += 100; }
+    };
+    await assert.rejects(globalThis.TargetedDiagnosis.run(
+      {kind: 'recalculate', timeout_seconds: 1}, action => action(context)
+    ), /Targeted rebuild did not finish/);
+    assert.equal(calculations, 1);
+    assert.ok(observations <= 11, 'A one-second budget must not become two minutes');
+    assert.equal(saved, false);
+
+    for (const timeout of [0, -1, NaN, Infinity]) {
+      await assert.rejects(globalThis.TargetedDiagnosis.run(
+        {kind: 'recalculate', timeout_seconds: timeout}, action => action(context)
+      ), /Invalid rebuild timeout/);
+    }
+    assert.equal(calculations, 1, 'Invalid work budgets must not trigger calculation');
   } finally {
     Date.now = originalNow;
     globalThis.setTimeout = originalTimeout;

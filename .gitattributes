@@ -1,3 +1,8 @@
 * text=auto eol=lf
 crates/preparation-web/assets/app.js -whitespace linguist-generated
 crates/preparation-web/assets/app.css linguist-generated
+
+# Native XML/geometry fixtures have byte-bound provenance. Keep their original
+# line endings and whitespace when checking out the development evidence.
+excel-shrink-cli/src/regression/targeted_comparison/ole_metadata/fixtures/** -text -whitespace
+excel-shrink-cli/src/regression/targeted_comparison/reference_objects/fixtures/** -text -whitespace

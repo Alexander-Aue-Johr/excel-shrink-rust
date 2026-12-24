@@ -1,8 +1,21 @@
-import { acceptComparison, captureProgress, comparisonFinished, comparisonPresentation, heartbeatRow, iconActivity, phaseComplete, processCards } from '../targeted-model.js';
+import { acceptComparison, captureProgress, checklistView, comparisonFinished, comparisonPresentation, heartbeatRow, iconActivity, phaseComplete, processCards } from '../targeted-model.js';
 
 export function runTests() {
   let passed = 0;
   const assert = (condition, message) => { if (!condition) throw new Error(message); passed++; };
+  const retained = {
+    columns: [{ id: 'open' }, { id: 'optimize' }, { id: 'inspect_optimization' }, { id: 'capture_after' }],
+    lanes: ['O', 'SD', 'CP', 'OR', 'SDR', 'CPR'].map(id => ({ id, steps: { open: 'done' } })),
+  };
+  const retainedBefore = JSON.stringify(retained);
+  const checklist = checklistView(retained);
+  assert(checklist.columns.map(column => column.id).join(',') === 'open,capture_after',
+    'The checklist omits the two Check Performance phases.');
+  assert(checklist.lanes.map(lane => lane.id).join(',') === 'O,SD,OR,SDR',
+    'The checklist retains Original and transformed states only.');
+  assert(JSON.stringify(retained) === retainedBefore, 'The display projection preserves retained telemetry.');
+  assert(phaseComplete(checklist.lanes, 'open'), 'Checkbox completion uses the displayed lanes.');
+  assert(checklistView({ lanes: [] }).columns.length === 0, 'Historical snapshots may omit phase columns.');
   const captureRow = heartbeatRow({ run_id: 'live-one', status: 'running', lanes: [] }, {
     id: 'OR', recent_captures: [{ id: 'receipt-one', at: 1000, sheet: 'Data', range: 'A1:C9' }],
   });

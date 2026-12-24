@@ -5,6 +5,8 @@ import { assetUrl, loadImage, sheetSummary, sheetEvidence, reviewAppearance } fr
 const CARD_WIDTH = 1;
 const CARD_HEIGHT = .7;
 const GAP = .12;
+const OVERVIEW_TEXTURE_WIDTH = 64;
+const FOCUSED_TEXTURE_WIDTH = 256;
 
 export function bookLayout(books) {
   const columns = Math.max(1, Math.min(7, Math.ceil(Math.sqrt(books.length))));
@@ -35,6 +37,7 @@ export class AtlasGallery {
     this.view = { x: 0, y: 0, span: 10 };
     this.target = { ...this.view };
     this.home = { ...this.view };
+    this.needsRender = true;
     this.motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(38, 1, .01, 10000);
@@ -81,14 +84,41 @@ export class AtlasGallery {
   }
 
   setMode(mode) {
+    this.needsRender = true;
     this.mode = mode === 'css' ? 'css' : this.renderer ? 'webgl' : 'unavailable';
     this.host.dataset.renderer = this.mode;
+    this.updateFlatFocus();
     this.callbacks.renderer(this.mode);
   }
 
+  updateFlatFocus() {
+    // Large extent maps can widen the camera beyond the focused sheet.
+    // Keep the flat DOM navigation scoped to its displayed heading.
+    for (const entry of this.entries.values()) {
+      const bookMatches = !this.focus || entry.book.id === this.focus.book;
+      const sheetMatches = !this.focus?.sheet || entry.sheet.id === this.focus.sheet;
+      const hidden = this.mode === 'css' && !(bookMatches && sheetMatches);
+      entry.button.hidden = hidden;
+      for (const attachment of entry.attachments) attachment.button.hidden = hidden;
+    }
+    for (const [id, entry] of this.bookEntries) {
+      entry.label.hidden = Boolean(this.mode === 'css' && this.focus
+        && (this.focus.sheet || this.focus.book !== id));
+    }
+  }
+
   setBooks(books, selected) {
+    const previousBooks = [...this.bookEntries.values()].map(item => item.book);
+    const sameBooks = books.length === previousBooks.length
+      && books.every((book, index) => book === previousBooks[index]);
+    const sameSelection = selected.size === this.selected.size
+      && [...selected].every(variant => this.selected.has(variant));
+    if (sameBooks && sameSelection) {
+      this.overview();
+      return;
+    }
     this.clear();
-    this.selected = selected;
+    this.selected = new Set(selected);
     const layout = bookLayout(books);
     for (const item of layout.layouts) this.addBook(item);
     const aspect = this.host.clientWidth / Math.max(1, this.host.clientHeight);
@@ -124,7 +154,8 @@ export class AtlasGallery {
       const x = (index % item.sheetColumns - (item.sheetColumns - 1) / 2) * (CARD_WIDTH + GAP) * item.scale;
       const y = ((item.rows - 1) / 2 - Math.floor(index / item.sheetColumns)) * (CARD_HEIGHT + GAP) * item.scale - .18;
       const canvas = document.createElement('canvas');
-      canvas.width = 256; canvas.height = 179;
+      canvas.width = OVERVIEW_TEXTURE_WIDTH;
+      canvas.height = Math.round(OVERVIEW_TEXTURE_WIDTH * CARD_HEIGHT / CARD_WIDTH);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       const material = new THREE.MeshBasicMaterial({ map: texture });
@@ -164,13 +195,25 @@ export class AtlasGallery {
     });
   }
 
+  setBaseResolution(entry, width) {
+    if (entry.canvas.width === width) return;
+    entry.canvas.width = width;
+    entry.canvas.height = Math.round(width * CARD_HEIGHT / CARD_WIDTH);
+    entry.texture.dispose();
+    entry.texture = new THREE.CanvasTexture(entry.canvas);
+    entry.texture.colorSpace = THREE.SRGBColorSpace;
+    entry.body.material.map = entry.texture;
+    this.paintBase(entry);
+  }
+
   paintBase(entry) {
+    this.needsRender = true;
     const colors = atlasColors();
     const observations = entry.book.observations.filter(o => this.selected.has(o.variant));
     const summaries = observations.map(o => sheetSummary(o, entry.sheet.name)).filter(Boolean);
-    const evidence = sheetEvidence(summaries);
+    const evidence = sheetEvidence(summaries, entry.book, [...this.selected]);
     const count = summaries.reduce((sum, s) => sum + s.differences, 0);
-    const review = entry.book.reduction ? reviewAppearance(entry.book, entry.sheet, evidence) : null;
+    const review = reviewAppearance(entry.book, entry.sheet, evidence);
     const incomplete = observations.some(o => !o.detail || !String(o.status).startsWith('completed'));
     const ctx = entry.canvas.getContext('2d');
     ctx.setTransform(entry.canvas.width / 420, 0, 0, entry.canvas.height / 294, 0, 0);
@@ -239,7 +282,7 @@ export class AtlasGallery {
   }
 
   setSelected(selected) {
-    this.selected = selected;
+    this.selected = new Set(selected);
     for (const item of this.bookEntries.values()) {
       const canvas = item.heading.material.map.image;
       const ctx = canvas.getContext('2d');
@@ -275,11 +318,16 @@ export class AtlasGallery {
     const aspect = this.host.clientWidth / Math.max(1, this.host.clientHeight);
     this.target = { x: item.x, y: item.y, span: Math.max(item.height, item.width / aspect) * 1.16 };
     this.enrichBook(book.id);
+    this.updateFlatFocus();
   }
 
   enrichBook(id) {
     this.host.classList.add('atlas-enriched');
     for (const entry of this.entries.values()) {
+      // Only the focused workbook needs readable base textures. Retained
+      // capture images and the full sheet-detail canvas keep their resolution.
+      this.setBaseResolution(entry, entry.book.id === id
+        ? FOCUSED_TEXTURE_WIDTH : OVERVIEW_TEXTURE_WIDTH);
       entry.button.classList.toggle('is-enriched', entry.book.id === id);
       if (entry.book.id !== id) { this.removeDetail(entry); continue; }
       const summary = entry.book.observations.filter(o => this.selected.has(o.variant))
@@ -317,6 +365,7 @@ export class AtlasGallery {
     this.focus = { book: book.id, sheet: sheet.id };
     this.target = { x: entry.x, y: entry.y, span: 1.05 * entry.scale };
     this.enrichBook(book.id);
+    this.updateFlatFocus();
   }
 
   showSheet(book, sheet, detail) {
@@ -345,9 +394,11 @@ export class AtlasGallery {
     const aspect = this.host.clientWidth / Math.max(1, this.host.clientHeight);
     this.target = { x: entry.x + (width - entry.scale) / 2, y: entry.y - (height - CARD_HEIGHT * entry.scale) / 2,
       span: Math.max(height, width / aspect) * 1.35 };
+    this.updateFlatFocus();
   }
 
   addMap(entry, attachment) {
+    this.needsRender = true;
     const width = attachment.widthRatio * entry.scale;
     const height = CARD_HEIGHT * attachment.heightRatio * entry.scale;
     const x = attachment.placement === 'right' ? entry.body.position.x + .5 * entry.scale + width / 2 + .03 * entry.scale : entry.body.position.x;
@@ -376,11 +427,13 @@ export class AtlasGallery {
   overview() {
     this.focus = null; this.target = { ...this.home };
     for (const entry of this.entries.values()) {
+      this.setBaseResolution(entry, OVERVIEW_TEXTURE_WIDTH);
       entry.button.classList.remove('is-enriched');
       entry.desiredOpacity = 0;
       entry.preview.classList.remove('is-ready');
       for (const attachment of entry.attachments) attachment.button.style.opacity = '0';
     }
+    this.updateFlatFocus();
   }
 
   pick(event) {
@@ -396,6 +449,7 @@ export class AtlasGallery {
   }
 
   resize() {
+    this.needsRender = true;
     const width = this.host.clientWidth, height = Math.max(1, this.host.clientHeight);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
     this.renderer?.setSize(width, height);
@@ -403,21 +457,38 @@ export class AtlasGallery {
 
   animate() {
     this.frame = requestAnimationFrame(() => this.animate());
+    // A hidden comparison page and a settled overview need no GPU redraw.
+    // Thousands of sheet textures otherwise render again on every frame.
+    if (document.hidden || !this.host.clientWidth || !this.host.clientHeight) return;
     const blend = this.motion ? .13 : 1;
-    for (const key of ['x', 'y', 'span']) this.view[key] += (this.target[key] - this.view[key]) * blend;
+    for (const key of ['x', 'y', 'span']) {
+      const difference = this.target[key] - this.view[key];
+      if (difference === 0) continue;
+      this.needsRender = true;
+      this.view[key] = Math.abs(difference) < .00001
+        ? this.target[key] : this.view[key] + difference * blend;
+    }
+    for (const entry of this.entries.values()) {
+      const difference = entry.desiredOpacity - entry.opacity;
+      if (difference !== 0) {
+        this.needsRender = true;
+        entry.opacity = Math.abs(difference) < .001
+          ? entry.desiredOpacity : entry.opacity + difference * blend;
+      }
+      if (entry.layer) entry.layer.material.opacity = entry.opacity;
+      for (const attachment of entry.attachments) attachment.mesh.material.opacity = entry.opacity;
+    }
+    if (!this.needsRender) return;
     const scale = this.host.clientHeight / this.view.span;
     this.world.style.transform = `translate(${this.host.clientWidth / 2 - this.view.x * scale}px,${this.host.clientHeight / 2 + this.view.y * scale}px) scale(${scale / 100})`;
     this.camera.position.set(this.view.x, this.view.y, this.view.span / (2 * Math.tan(THREE.MathUtils.degToRad(19))));
     this.camera.lookAt(this.view.x, this.view.y, 0);
-    for (const entry of this.entries.values()) {
-      entry.opacity += (entry.desiredOpacity - entry.opacity) * blend;
-      if (entry.layer) entry.layer.material.opacity = entry.opacity;
-      for (const attachment of entry.attachments) attachment.mesh.material.opacity = entry.opacity;
-    }
     if (this.mode === 'webgl') this.renderer.render(this.scene, this.camera);
+    this.needsRender = false;
   }
 
   removeDetail(entry) {
+    this.needsRender = true;
     entry.previewToken = null;
     entry.preview.classList.remove('is-ready', 'atlas-full-preview');
     entry.preview.removeAttribute('src');

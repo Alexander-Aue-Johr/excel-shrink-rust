@@ -740,7 +740,16 @@ try {
         $metrics.resource_scope = 'Resident helper and HTTP host; shared pool owns Excel and WebView processes'
     }
     $metrics.expected_primary_clients = $primaryClientIds.Count
-    Add-Type -Path (Join-Path $PSScriptRoot 'CaptureWorkbook.cs') -ReferencedAssemblies @('System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.Xml')
+    Add-Type -Path @(
+        (Join-Path $PSScriptRoot 'CaptureWorkbook.cs'),
+        (Join-Path $PSScriptRoot 'UnusedPrintAliases.cs'),
+        (Join-Path $PSScriptRoot 'EmbeddedWordCaptureScope.cs'),
+        (Join-Path $PSScriptRoot 'DuplicateSheetIdCopies.cs'),
+        (Join-Path $PSScriptRoot 'InvalidPivotSelectionCopies.cs'),
+        (Join-Path $PSScriptRoot 'ClosedWorkbookFormula.cs'),
+        (Join-Path $PSScriptRoot 'ClosedWorksheetFormulas.cs'),
+        (Join-Path $PSScriptRoot 'MarkedFinalCopies.cs')
+    ) -ReferencedAssemblies @('System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.Xml', 'System.Core')
     $systemReserveBytes = Get-SystemReserveBytes ([Environment]::GetEnvironmentVariable('EXCEL_SHRINK_SYSTEM_RESERVE_MIB'))
     $metrics.system_reserve_mib = $systemReserveBytes / 1MB
     $metrics.system_reserve_bytes = $systemReserveBytes

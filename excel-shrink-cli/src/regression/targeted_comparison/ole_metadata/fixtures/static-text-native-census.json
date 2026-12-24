@@ -1,0 +1,259 @@
+{
+  "scope": "Actual native census fields only. Source objects in unit tests use the observed native frames as test inputs; source-package qualification is tested separately.",
+  "sources": {
+    "G:\\deltasieve-work\\post-icde2027\\cp-c38-text-bound-observation-20261222-7648\\case-000000\\comparison\\reference.json": "b0c71c203479351cb14009d2cb1048a529419fafa207da39f33359d52c58306d",
+    "G:\\deltasieve-work\\post-icde2027\\cp-c38-text-overflow-native-control-20261222-7650\\case-000000\\comparison\\reference.json": "1ea334d350d89fa0f390ccda4d757faf7527a0ad97f6bd52bcaf02753b77fcf3"
+  },
+  "cases": [
+    {
+      "lane": "O",
+      "sheet": "Control",
+      "inventory": {
+        "complete": true,
+        "objects": [
+          {
+            "geometry": {
+              "height": 187.5,
+              "left": 257.25,
+              "top": 33.75,
+              "width": 403.5
+            },
+            "name": "Text Box 3",
+            "parent_shape_ids": [],
+            "rotation": 0,
+            "shape_id": 7171,
+            "shape_kind": 17,
+            "text_bounds": {
+              "auto_size": 0,
+              "capture_bounds_qualified": false,
+              "complete": true,
+              "geometry": {
+                "height": 163.30503845214844,
+                "left": 260.1300048828125,
+                "top": 35.90999984741211,
+                "width": 378.3599853515625
+              },
+              "has_text": -1,
+              "source": "native_com_text_range2",
+              "text_length": 743,
+              "units": "points",
+              "word_wrap": -1
+            },
+            "visible": -1
+          },
+          {
+            "form_control_type": 0,
+            "geometry": {
+              "height": 18,
+              "left": 148.5,
+              "top": 117.75,
+              "width": 75.75
+            },
+            "name": "Button 6",
+            "parent_shape_ids": [],
+            "rotation": 0,
+            "shape_id": 7174,
+            "shape_kind": 8,
+            "visible": -1
+          }
+        ],
+        "owned_excel_pid": 3256,
+        "owned_excel_started_unix_ms": 1797986157791,
+        "sheet": "Control",
+        "source": "native_com",
+        "top_level_shape_count": 2
+      }
+    },
+    {
+      "lane": "SD",
+      "sheet": "Control",
+      "inventory": {
+        "complete": true,
+        "objects": [
+          {
+            "geometry": {
+              "height": 187.5,
+              "left": 257.25,
+              "top": 40.5,
+              "width": 403.5
+            },
+            "name": "Text Box 3",
+            "parent_shape_ids": [],
+            "rotation": 0,
+            "shape_id": 7171,
+            "shape_kind": 17,
+            "text_bounds": {
+              "auto_size": 0,
+              "capture_bounds_qualified": false,
+              "complete": true,
+              "geometry": {
+                "height": 163.30503845214844,
+                "left": 260.1300048828125,
+                "top": 42.65999984741211,
+                "width": 378.3599853515625
+              },
+              "has_text": -1,
+              "source": "native_com_text_range2",
+              "text_length": 743,
+              "units": "points",
+              "word_wrap": -1
+            },
+            "visible": -1
+          },
+          {
+            "form_control_type": 0,
+            "geometry": {
+              "height": 18,
+              "left": 148.5,
+              "top": 124.5,
+              "width": 75.75
+            },
+            "name": "Button 6",
+            "parent_shape_ids": [],
+            "rotation": 0,
+            "shape_id": 7174,
+            "shape_kind": 8,
+            "visible": -1
+          }
+        ],
+        "owned_excel_pid": 29620,
+        "owned_excel_started_unix_ms": 1797986157643,
+        "sheet": "Control",
+        "source": "native_com",
+        "top_level_shape_count": 2
+      }
+    },
+    {
+      "lane": "O",
+      "sheet": "Correlations",
+      "inventory": {
+        "complete": true,
+        "objects": [
+          {
+            "geometry": {
+              "height": 93,
+              "left": 38.25,
+              "top": 185.25,
+              "width": 279.75
+            },
+            "name": "Text Box 2",
+            "parent_shape_ids": [],
+            "rotation": 0,
+            "shape_id": 21506,
+            "shape_kind": 17,
+            "text_bounds": {
+              "auto_size": 0,
+              "capture_bounds_qualified": false,
+              "complete": true,
+              "geometry": {
+                "height": 74,
+                "left": 40.40999984741211,
+                "top": 187.0500030517578,
+                "width": 273.4800109863281
+              },
+              "has_text": -1,
+              "source": "native_com_text_range2",
+              "text_length": 331,
+              "units": "points",
+              "word_wrap": -1
+            },
+            "visible": -1
+          }
+        ],
+        "owned_excel_pid": 3256,
+        "owned_excel_started_unix_ms": 1797986157791,
+        "sheet": "Correlations",
+        "source": "native_com",
+        "top_level_shape_count": 1
+      }
+    },
+    {
+      "lane": "SD",
+      "sheet": "Correlations",
+      "inventory": {
+        "complete": true,
+        "objects": [
+          {
+            "geometry": {
+              "height": 93,
+              "left": 38.25,
+              "top": 185.25,
+              "width": 279.75
+            },
+            "name": "Text Box 2",
+            "parent_shape_ids": [],
+            "rotation": 0,
+            "shape_id": 21506,
+            "shape_kind": 17,
+            "text_bounds": {
+              "auto_size": 0,
+              "capture_bounds_qualified": false,
+              "complete": true,
+              "geometry": {
+                "height": 74,
+                "left": 40.40999984741211,
+                "top": 187.0500030517578,
+                "width": 273.4800109863281
+              },
+              "has_text": -1,
+              "source": "native_com_text_range2",
+              "text_length": 331,
+              "units": "points",
+              "word_wrap": -1
+            },
+            "visible": -1
+          }
+        ],
+        "owned_excel_pid": 29620,
+        "owned_excel_started_unix_ms": 1797986157643,
+        "sheet": "Correlations",
+        "source": "native_com",
+        "top_level_shape_count": 1
+      }
+    },
+    {
+      "lane": "SD",
+      "sheet": "Correlations",
+      "inventory": {
+        "complete": true,
+        "objects": [
+          {
+            "geometry": {
+              "height": 93,
+              "left": 38.25,
+              "top": 185.25,
+              "width": 279.75
+            },
+            "name": "Text Box 2",
+            "parent_shape_ids": [],
+            "rotation": 0,
+            "shape_id": 21506,
+            "shape_kind": 17,
+            "text_bounds": {
+              "auto_size": 0,
+              "capture_bounds_qualified": false,
+              "complete": true,
+              "geometry": {
+                "height": 21.315038681030273,
+                "left": 40.40999984741211,
+                "top": 187.0500030517578,
+                "width": 1890.780029296875
+              },
+              "has_text": -1,
+              "source": "native_com_text_range2",
+              "text_length": 201,
+              "units": "points",
+              "word_wrap": 0
+            },
+            "visible": -1
+          }
+        ],
+        "owned_excel_pid": 17028,
+        "owned_excel_started_unix_ms": 1797986310617,
+        "sheet": "Correlations",
+        "source": "native_com",
+        "top_level_shape_count": 1
+      }
+    }
+  ]
+}

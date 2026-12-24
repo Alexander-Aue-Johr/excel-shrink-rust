@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-/// <summary>Bounded, read-only observations of dialogs belonging to one owned Excel PID.</summary>
+/// <summary>Bounded owned-process dialog inspection and exact safe-mode-offer recovery.</summary>
 public static class TargetedOpeningDialogs
 {
     public sealed class Dialog
@@ -30,6 +30,9 @@ public static class TargetedOpeningDialogs
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Visitor visitor, IntPtr parameter);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr window);
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -56,6 +59,47 @@ public static class TargetedOpeningDialogs
     /// <summary>Inspect the explicit private desktop without switching the user's input desktop.
     /// Only visible classic dialogs or owned modal windows are returned. Child reads have a total 500 ms budget;
     /// password fields and other editable inputs are never read.</summary>
+    public static bool IsSafeModeOffer(Dialog dialog)
+    {
+        const string message = "Excel couldn't start last time. Safe mode could help you troubleshoot the problem, but some features might not be available in this mode. Do you want to start in safe mode?";
+        if (dialog == null || dialog.ClassName != "#32770" || dialog.HasPasswordInput ||
+            dialog.HasProgressBar || dialog.DecisionButtons != 2 || dialog.Names == null || dialog.Names.Length != 4)
+            return false;
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string name in dialog.Names)
+            names.Add(String.Join(" ", name.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)));
+        return names.Contains("Microsoft Excel") && names.Contains(message) &&
+            (names.Contains("&Yes") || names.Contains("Yes")) && (names.Contains("&No") || names.Contains("No"));
+    }
+
+    public static bool DeclineSafeModeOffer(Process process, string desktopName, Dialog observation)
+    {
+        if (!IsSafeModeOffer(observation) || process.HasExited) return false;
+        Dialog current = null;
+        foreach (Dialog dialog in Inspect(process.Id, desktopName))
+            if (dialog.Handle == observation.Handle) current = dialog;
+        if (!IsSafeModeOffer(current)) return false;
+        IntPtr button = IntPtr.Zero;
+        EnumChildWindows(new IntPtr(current.Handle), (child, unused) => {
+            uint childPid;
+            GetWindowThreadProcessId(child, out childPid);
+            if (childPid != (uint)process.Id || ClassName(child) != "Button" ||
+                GetDlgCtrlID(child) != 7 || !IsWindowEnabled(child) || !IsWindowVisible(child)) return true;
+            var text = new StringBuilder(64);
+            GetWindowText(child, text, text.Capacity);
+            if (text.ToString() == "&No" || text.ToString() == "No") button = child;
+            return true;
+        }, IntPtr.Zero);
+        if (button == IntPtr.Zero || process.HasExited) return false;
+        uint ownerPid;
+        GetWindowThreadProcessId(new IntPtr(current.Handle), out ownerPid);
+        if (ownerPid != (uint)process.Id) return false;
+        // IDNO declines safe mode and requests the normal Excel startup path.
+        if (!PostMessage(new IntPtr(current.Handle), 0x0111, new IntPtr(7), button))
+            throw new Win32Exception();
+        return true;
+    }
+
     public static Dialog[] Inspect(int pid, string desktopName)
     {
         var result = new List<Dialog>();

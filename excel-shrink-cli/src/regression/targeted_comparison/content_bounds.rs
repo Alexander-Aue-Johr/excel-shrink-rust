@@ -124,11 +124,19 @@ pub(super) struct Coverage {
     selected_capture_regions: usize,
     selected_grid_tiles: usize,
     background_tail_sampling: bool,
+    native_white_blank_tail_excluded: bool,
     cf_blank_tail_excluded: bool,
     inactive_list_validation_extensions: bool,
     inactive_standard_list_validations: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    finite_list_validation_capture_areas: Vec<Rectangle>,
+    inactive_empty_data_consolidation: bool,
     redundant_inherited_rows: bool,
+    unpainted_blank_row_tail_excluded: bool,
+    solid_empty_row_tail_excluded: bool,
+    width_only_column_tail_excluded: bool,
     inactive_stored_views: bool,
+    custom_properties_background_qualified: bool,
     bounded_active_filter: bool,
 }
 
@@ -144,22 +152,32 @@ pub(super) struct SelectionInput<'a> {
 pub(super) struct ContentBounds {
     bounds: BTreeMap<String, Rectangle>,
     background_tail_sampling: BTreeSet<String>,
+    native_white_blank_tail_excluded: BTreeSet<String>,
     cf_blank_tail_excluded: BTreeSet<String>,
     inactive_list_validation_extensions: BTreeSet<String>,
     inactive_standard_list_validations: BTreeSet<String>,
+    finite_list_validation_areas: BTreeMap<String, Vec<Rectangle>>,
+    inactive_empty_data_consolidation: BTreeSet<String>,
     redundant_inherited_rows: BTreeSet<String>,
+    unpainted_blank_row_tail_excluded: BTreeSet<String>,
+    solid_empty_row_tail_excluded: BTreeSet<String>,
+    width_only_column_tail_excluded: BTreeSet<String>,
     inactive_stored_views: BTreeSet<String>,
+    custom_properties_background_qualified: BTreeSet<String>,
     bounded_active_filters: BTreeSet<String>,
 }
 
 impl ContentBounds {
     pub fn selection_inputs<'a>(
-        &self,
+        &'a self,
         requested: &'a BTreeSet<Candidate>,
     ) -> Vec<SelectionInput<'a>> {
         let mut counts = BTreeMap::new();
         for candidate in requested {
             *counts.entry(candidate.sheet.as_str()).or_insert(0) += 1;
+        }
+        for (sheet, areas) in &self.finite_list_validation_areas {
+            *counts.entry(sheet.as_str()).or_insert(0) += areas.len();
         }
         counts
             .into_iter()
@@ -202,17 +220,43 @@ impl ContentBounds {
             if sheet.cf_blank_tail_excluded {
                 self.cf_blank_tail_excluded.insert(name.clone());
             }
+            if sheet.native_white_blank_tail_excluded {
+                self.native_white_blank_tail_excluded.insert(name.clone());
+            }
             if sheet.inactive_list_validation_extensions {
                 self.inactive_list_validation_extensions.insert(name.clone());
             }
             if sheet.inactive_standard_list_validations {
                 self.inactive_standard_list_validations.insert(name.clone());
             }
+            if !sheet.finite_list_validation_areas.is_empty() {
+                let areas = self.finite_list_validation_areas.entry(name.clone()).or_default();
+                for area in &sheet.finite_list_validation_areas {
+                    if !areas.contains(area) {
+                        areas.push(*area);
+                    }
+                }
+            }
+            if sheet.inactive_empty_data_consolidation {
+                self.inactive_empty_data_consolidation.insert(name.clone());
+            }
             if sheet.redundant_inherited_rows {
                 self.redundant_inherited_rows.insert(name.clone());
             }
+            if sheet.unpainted_blank_row_tail_excluded {
+                self.unpainted_blank_row_tail_excluded.insert(name.clone());
+            }
+            if sheet.solid_empty_row_tail_excluded {
+                self.solid_empty_row_tail_excluded.insert(name.clone());
+            }
+            if sheet.width_only_column_tail_excluded {
+                self.width_only_column_tail_excluded.insert(name.clone());
+            }
             if sheet.inactive_stored_views {
                 self.inactive_stored_views.insert(name.clone());
+            }
+            if sheet.custom_properties_background_qualified {
+                self.custom_properties_background_qualified.insert(name.clone());
             }
             if sheet.bounded_active_filter {
                 self.bounded_active_filters.insert(name.clone());
@@ -220,6 +264,7 @@ impl ContentBounds {
             for bounds in [sheet.cells.content_bounds(), sheet.visual_bounds]
                 .into_iter()
                 .flatten()
+                .chain(sheet.finite_list_validation_areas.iter().copied())
             {
                 self.bounds
                     .entry(name.clone())
@@ -261,11 +306,19 @@ impl ContentBounds {
             selected_capture_regions: 0,
             selected_grid_tiles: 0,
             background_tail_sampling: self.background_tail_sampling.contains(sheet),
+            native_white_blank_tail_excluded: self.native_white_blank_tail_excluded.contains(sheet),
             cf_blank_tail_excluded: self.cf_blank_tail_excluded.contains(sheet),
             inactive_list_validation_extensions: self.inactive_list_validation_extensions.contains(sheet),
             inactive_standard_list_validations: self.inactive_standard_list_validations.contains(sheet),
+            finite_list_validation_capture_areas: self.finite_list_validation_areas
+                .get(sheet).cloned().unwrap_or_default(),
+            inactive_empty_data_consolidation: self.inactive_empty_data_consolidation.contains(sheet),
             redundant_inherited_rows: self.redundant_inherited_rows.contains(sheet),
+            unpainted_blank_row_tail_excluded: self.unpainted_blank_row_tail_excluded.contains(sheet),
+            solid_empty_row_tail_excluded: self.solid_empty_row_tail_excluded.contains(sheet),
+            width_only_column_tail_excluded: self.width_only_column_tail_excluded.contains(sheet),
             inactive_stored_views: self.inactive_stored_views.contains(sheet),
+            custom_properties_background_qualified: self.custom_properties_background_qualified.contains(sheet),
             bounded_active_filter: self.bounded_active_filters.contains(sheet),
         }
     }
@@ -284,7 +337,14 @@ impl ContentBounds {
             bottom: 1_048_576,
             right: 16_384,
         };
-        for candidate in requested {
+        // Active prompt-free lists remain explicit image obligations, even if
+        // their XML is unchanged and no other candidate requests that area.
+        let validation_requests: Vec<_> = self.finite_list_validation_areas.iter()
+            .flat_map(|(sheet, areas)| areas.iter().map(|area| Candidate {
+                sheet: sheet.clone(), cell: area.address(),
+            }))
+            .collect();
+        for candidate in requested.iter().chain(validation_requests.iter()) {
             let bounds = self
                 .bounds
                 .get(&candidate.sheet)
@@ -343,6 +403,16 @@ impl ContentBounds {
                 entry
             });
         }
+        // A deterministic tail proof can remove the last candidate. Keep its
+        // explanation visible without inventing a capture or pixel observation.
+        for sheet in &self.solid_empty_row_tail_excluded {
+            coverage.entry(sheet.clone()).or_insert_with(|| {
+                let bounds = self.bounds.get(sheet).copied().map(Rectangle::capture_bounds);
+                let mut entry = self.coverage(sheet, bounds);
+                entry.reason = "solid-empty-background-tail-no-capture-candidate";
+                entry
+            });
+        }
         Ok((selected, coverage.into_values().collect()))
     }
 }
@@ -364,6 +434,89 @@ mod tests {
             bounds: BTreeMap::from([("Data".into(), Rectangle::parse(address)?)]),
             ..Default::default()
         })
+    }
+
+    #[test]
+    fn coverage_reports_empty_consolidation_qualification() -> Result<()> {
+        let snapshot = Snapshot {
+            sheets: BTreeMap::from([("Data".into(), super::super::xml_changes::Sheet {
+                visual_bounds: Some(Rectangle::parse("A1:D20")?),
+                inactive_empty_data_consolidation: true,
+                ..Default::default()
+            })]),
+            context: String::new(),
+            layout_context: String::new(),
+            stylesheet_editor_metadata: Vec::new(),
+            cf_context: String::new(),
+            sheet_names: None,
+            defined_names: None,
+        };
+        let mut content = ContentBounds::default();
+        content.include(&snapshot);
+        let (_, coverage) = content.select(&BTreeSet::from([Candidate {
+            sheet: "Data".into(), cell: "A1:D1048576".into(),
+        }]))?;
+        let json = serde_json::to_value(&coverage)?;
+        assert_eq!(json[0]["inactive_empty_data_consolidation"], true);
+        assert!(coverage[0].clipped_to_content > 0);
+        Ok(())
+    }
+
+    #[test]
+    fn finite_list_obligations_survive_unchanged_inputs_and_union_across_states() -> Result<()> {
+        let mut content = ContentBounds::default();
+        for area in ["B2:B20", "D4:D30", "B2:B20"] {
+            let snapshot = Snapshot {
+                sheets: BTreeMap::from([("Data".into(), super::super::xml_changes::Sheet {
+                    visual_bounds: Some(Rectangle::parse("A1:C3")?),
+                    finite_list_validation_areas: vec![Rectangle::parse(area)?],
+                    ..Default::default()
+                })]),
+                context: String::new(), layout_context: String::new(),
+                stylesheet_editor_metadata: Vec::new(), cf_context: String::new(),
+                sheet_names: None, defined_names: None,
+            };
+            content.include(&snapshot);
+        }
+        let requested = BTreeSet::new();
+        let inputs = content.selection_inputs(&requested);
+        assert_eq!(inputs[0].requested_candidates, 2);
+        let (selected, coverage) = content.select(&requested)?;
+        assert!(!selected.is_empty());
+        assert_eq!(coverage[0].finite_list_validation_capture_areas.len(), 2);
+        assert!(!coverage[0].inactive_standard_list_validations);
+        assert!(!coverage[0].inactive_list_validation_extensions);
+        assert_eq!(coverage[0].requested_candidates, 2);
+        for cell in ["B2", "B20", "D4", "D30"] {
+            let cell = Rectangle::parse(cell)?;
+            assert!(selected.iter().any(|candidate| {
+                Rectangle::parse(&candidate.cell).unwrap().intersection(cell) == Some(cell)
+            }));
+        }
+        assert_eq!(content.select(&requested)?.0, selected);
+        Ok(())
+    }
+
+    #[test]
+    fn empty_solid_tail_proof_is_reported_without_claiming_pixel_coverage() -> Result<()> {
+        let mut content = bounds("A1:C3")?;
+        content.solid_empty_row_tail_excluded.insert("Data".into());
+        let (selected, coverage) = content.select(&BTreeSet::new())?;
+        assert!(selected.is_empty());
+        assert_eq!(coverage.len(), 1);
+        assert_eq!(coverage[0].reason, "solid-empty-background-tail-no-capture-candidate");
+        assert!(coverage[0].solid_empty_row_tail_excluded);
+        assert_eq!(coverage[0].requested_candidates, 0);
+        assert_eq!(coverage[0].selected_capture_regions, 0);
+        assert_eq!(coverage[0].selected_grid_tiles, 0);
+        let (_, with_candidate) = content.select(&BTreeSet::from([Candidate {
+            sheet: "Data".into(), cell: "A1".into(),
+        }]))?;
+        assert_eq!(with_candidate.len(), 1);
+        assert_eq!(with_candidate[0].reason, "outside-content-envelope");
+        assert_eq!(with_candidate[0].requested_candidates, 1);
+        assert_eq!(with_candidate[0].selected_capture_regions, 1);
+        Ok(())
     }
 
     #[test]

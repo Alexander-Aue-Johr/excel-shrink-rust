@@ -34,7 +34,7 @@ pub(super) async fn inspect(
     identity.extend_from_slice(options.region.as_deref().unwrap_or("summary").as_bytes());
     let hash = format!("{:x}", Sha256::digest(identity));
     let cache = study
-        .join(".diagnostics/pixel-v1")
+        .join(".diagnostics/pixel-v4")
         .join(format!("{hash}.json"));
     if cache.is_file() {
         return Ok(Json(read_object(&cache, SNAPSHOT_LIMIT).await?));
@@ -308,7 +308,7 @@ pub(crate) fn compare_pixels(
             })
         })
         .collect();
-    let mut result = serde_json::to_value(totals).expect("Integer metrics serialize");
+    let mut result = serde_json::to_value(&totals).expect("Integer metrics serialize");
     result["hotspots"] = json!(hotspots);
     result["hotspot_count"] = json!(hotspot_count);
     result["overlap_width"] = json!(width);
@@ -317,12 +317,152 @@ pub(crate) fn compare_pixels(
     result["left_height"] = json!(left.height());
     result["right_width"] = json!(right.width());
     result["right_height"] = json!(right.height());
+    if let Some(pattern) = uniform_vertical_surface(left, right)
+        .or_else(|| uniform_horizontal_surface(left, right))
+        .or_else(|| {
+            (totals.changed_pixels == 0 && totals.unmatched_pixels > 0
+                && totals.unmatched_nonwhite_pixels == 0).then(|| json!({
+                "assessment":"no_regression_suspected",
+                "cause":"blank_capture_extent",
+                "basis":"Every overlapping RGBA pixel is identical. All exterior pixels are opaque white.",
+                "raw_pixel_verdict_preserved":true,
+                "researcher_reviewed":false,
+                "scope":"Captured raster extent only. Worksheet placement requires separate geometry evidence."
+            }))
+        })
+    {
+        result["surface_pattern_assessment"] = pattern;
+    }
     (result, overlay)
+}
+
+/// Recognize repeated vertical markers without ignoring any changed common pixel.
+/// The first raster row must also agree exactly, including its capture edge.
+fn uniform_vertical_surface(left: &RgbaImage, right: &RgbaImage) -> Option<Value> {
+    if left.width() == 0 || left.width() != right.width() || left.height().min(right.height()) < 2 {
+        return None;
+    }
+    let stride = left.width() as usize * 4;
+    let a = left.as_raw();
+    let b = right.as_raw();
+    if a[..stride] != b[..stride] {
+        return None;
+    }
+    let profile = &a[stride..2 * stride];
+    if !a.chunks_exact(stride).skip(1).all(|row| row == profile)
+        || !b.chunks_exact(stride).skip(1).all(|row| row == profile)
+    {
+        return None;
+    }
+    let blank = profile.chunks_exact(4).all(|pixel| pixel == [255; 4] || pixel[3] == 0);
+    Some(json!({
+        "assessment":"no_regression_suspected",
+        "cause":if blank {"uniform_blank_surface_extent"} else {"continuous_vertical_marker_extent"},
+        "basis":"The complete first rows match exactly. Every remaining row in both captures has the same exact RGBA profile.",
+        "row_profile_sha256":format!("{:x}", Sha256::digest(profile)),
+        "raw_pixel_verdict_preserved":true,
+        "researcher_reviewed":false,
+        "scope":"Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+    }))
+}
+
+/// A width change across a repeated horizontal band is recorded separately.
+/// Exact edge and full-profile equality prevent text or partial shapes matching.
+fn uniform_horizontal_surface(left: &RgbaImage, right: &RgbaImage) -> Option<Value> {
+    if left.height() == 0 || left.height() != right.height() || left.width().min(right.width()) < 2 {
+        return None;
+    }
+    let mut profile = Vec::with_capacity(left.height() as usize * 4);
+    let mut blank = true;
+    for y in 0..left.height() {
+        if left.get_pixel(0, y) != right.get_pixel(0, y) {
+            return None;
+        }
+        let pixel = left.get_pixel(1, y);
+        if [left, right].into_iter().any(|image| {
+            (1..image.width()).any(|x| image.get_pixel(x, y) != pixel)
+        }) {
+            return None;
+        }
+        blank &= pixel.0 == [255; 4] || pixel[3] == 0;
+        profile.extend_from_slice(&pixel.0);
+    }
+    Some(json!({
+        "assessment":"no_regression_suspected",
+        "cause":if blank {"uniform_blank_surface_width"} else {"continuous_horizontal_marker_extent"},
+        "basis":"The complete first columns match exactly. Every remaining column in both captures has the same exact RGBA profile.",
+        "column_profile_sha256":format!("{:x}", Sha256::digest(&profile)),
+        "raw_pixel_verdict_preserved":true,
+        "researcher_reviewed":false,
+        "scope":"Captured raster pattern. Wider worksheet placement and uncaptured content require separate evidence."
+    }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn uniform_marker_extent_preserves_raw_difference_counts() {
+        let mut left = RgbaImage::from_pixel(5, 8, Rgba([255; 4]));
+        let mut right = RgbaImage::from_pixel(5, 4, Rgba([255; 4]));
+        for image in [&mut left, &mut right] {
+            for y in 1..image.height() { image.put_pixel(3, y, Rgba([200, 255, 255, 255])); }
+        }
+        let (metrics, _) = compare_pixels(&left, &right, true);
+        assert_eq!(metrics["changed_pixels"], 0);
+        assert!(metrics["unmatched_nonwhite_pixels"].as_u64().unwrap() > 0);
+        assert_eq!(metrics["surface_pattern_assessment"]["cause"], "continuous_vertical_marker_extent");
+        right.put_pixel(2, 2, Rgba([0, 0, 0, 255]));
+        assert!(uniform_vertical_surface(&left, &right).is_none());
+    }
+
+    #[test]
+    fn uniform_surface_requires_exact_edges_colors_and_complete_rows() {
+        let left = RgbaImage::from_pixel(3, 5, Rgba([255; 4]));
+        let mut right = RgbaImage::from_pixel(3, 3, Rgba([255; 4]));
+        assert_eq!(uniform_vertical_surface(&left, &right).unwrap()["cause"], "uniform_blank_surface_extent");
+        right.put_pixel(0, 0, Rgba([254, 255, 255, 255]));
+        assert!(uniform_vertical_surface(&left, &right).is_none());
+        assert!(uniform_vertical_surface(&left, &RgbaImage::new(4, 3)).is_none());
+        assert!(uniform_vertical_surface(&left, &RgbaImage::new(3, 1)).is_none());
+    }
+
+    #[test]
+    fn horizontal_marker_requires_complete_columns_and_exact_edges() {
+        let mut left = RgbaImage::from_pixel(8, 5, Rgba([255; 4]));
+        let mut right = RgbaImage::from_pixel(4, 5, Rgba([255; 4]));
+        for image in [&mut left, &mut right] {
+            for x in 1..image.width() {
+                image.put_pixel(x, 3, Rgba([255, 192, 0, 255]));
+            }
+        }
+        let (metrics, _) = compare_pixels(&left, &right, true);
+        assert_eq!(metrics["surface_pattern_assessment"]["cause"], "continuous_horizontal_marker_extent");
+        assert!(metrics["unmatched_nonwhite_pixels"].as_u64().unwrap() > 0);
+        right.put_pixel(2, 2, Rgba([0, 0, 0, 255]));
+        assert!(uniform_horizontal_surface(&left, &right).is_none());
+        right.put_pixel(2, 2, Rgba([255; 4]));
+        right.put_pixel(0, 0, Rgba([254, 255, 255, 255]));
+        assert!(uniform_horizontal_surface(&left, &right).is_none());
+        assert!(uniform_horizontal_surface(&left, &RgbaImage::new(4, 6)).is_none());
+        assert!(uniform_horizontal_surface(&left, &RgbaImage::new(1, 5)).is_none());
+    }
+
+    #[test]
+    fn blank_capture_extent_requires_equal_content_and_white_exterior() {
+        let mut left = RgbaImage::from_pixel(4, 3, Rgba([255; 4]));
+        left.put_pixel(1, 1, Rgba([0, 0, 0, 255]));
+        let mut right = RgbaImage::from_pixel(6, 3, Rgba([255; 4]));
+        right.put_pixel(1, 1, Rgba([0, 0, 0, 255]));
+        let (metrics, _) = compare_pixels(&left, &right, false);
+        assert_eq!(metrics["surface_pattern_assessment"]["cause"], "blank_capture_extent");
+        right.put_pixel(5, 1, Rgba([0, 0, 0, 255]));
+        assert!(compare_pixels(&left, &right, false).0.get("surface_pattern_assessment").is_none());
+        right.put_pixel(5, 1, Rgba([255; 4]));
+        right.put_pixel(1, 1, Rgba([1, 0, 0, 255]));
+        assert!(compare_pixels(&left, &right, false).0.get("surface_pattern_assessment").is_none());
+    }
 
     #[test]
     fn includes_alpha_and_preserves_exact_channel_deltas() {

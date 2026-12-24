@@ -2,8 +2,10 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Xml;
 
 /// <summary>
 /// Switch read-only workbooks in one window-verified Excel application.
@@ -20,6 +22,8 @@ public sealed partial class CaptureWorkbookSession : IDisposable
     object application;
     object currentWorkbook;
     bool faulted;
+    int defaultMaxIterations;
+    double defaultMaxChange;
 
     public CaptureWorkbookSession(object ownedApplication, Process ownedProcess, string seed)
     {
@@ -43,6 +47,8 @@ public sealed partial class CaptureWorkbookSession : IDisposable
             Set(application, "EnableEvents", false);
             Set(application, "Calculation", -4135);
             Set(application, "CalculateBeforeSave", false);
+            defaultMaxIterations = Convert.ToInt32(Get(application, "MaxIterations"));
+            defaultMaxChange = Convert.ToDouble(Get(application, "MaxChange"), AutomationCulture);
             object recovery = Get(application, "AutoRecover");
             try { Set(recovery, "Enabled", false); }
             finally { Release(recovery); }
@@ -73,6 +79,8 @@ public sealed partial class CaptureWorkbookSession : IDisposable
         {
             VerifyProcess();
             VerifySeedOnly();
+            var iteration = ReadStoredIterationSettings(expectedPath, defaultMaxIterations, defaultMaxChange);
+            ApplyIterationSettings(iteration);
             object workbooks = Get(application, "Workbooks");
             try
             {
@@ -84,10 +92,89 @@ public sealed partial class CaptureWorkbookSession : IDisposable
                     Convert.ToBoolean(Get(currentWorkbook, "ReadOnly")) != readOnly ||
                     Convert.ToInt32(Get(workbooks, "Count")) != 2)
                     throw new InvalidOperationException("Opened workbook identity or read-only state differs from the request.");
+                VerifyIterationSettings(iteration);
             }
             finally { Release(workbooks); }
         }
         catch { faulted = true; throw; }
+    }
+
+    sealed class IterationSettings
+    {
+        public bool Enabled;
+        public int MaximumIterations;
+        public double MaximumChange;
+    }
+
+    static IterationSettings ReadStoredIterationSettings(string path, int defaultIterations, double defaultChange)
+    {
+        if (defaultIterations <= 0)
+            throw new InvalidOperationException("Initialize the workbook session before opening a comparison.");
+        var result = new IterationSettings {
+            Enabled = false, MaximumIterations = defaultIterations, MaximumChange = defaultChange
+        };
+        using (var package = ZipFile.OpenRead(path))
+        {
+            ZipArchiveEntry workbook = null;
+            foreach (var entry in package.Entries)
+                if (String.Equals(entry.FullName, "xl/workbook.xml", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (workbook != null) throw new InvalidDataException("Ambiguous workbook metadata.");
+                    workbook = entry;
+                }
+            if (workbook == null || workbook.Length > 8 * 1024 * 1024)
+                throw new InvalidDataException("Workbook calculation metadata is missing or oversized.");
+            var settings = new XmlReaderSettings {
+                DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null,
+                MaxCharactersInDocument = 8 * 1024 * 1024
+            };
+            var document = new XmlDocument { XmlResolver = null };
+            using (var stream = workbook.Open())
+            using (var reader = XmlReader.Create(stream, settings)) document.Load(reader);
+            var root = document.DocumentElement;
+            if (root == null || root.LocalName != "workbook" ||
+                (root.NamespaceURI != "http://schemas.openxmlformats.org/spreadsheetml/2006/main" &&
+                 root.NamespaceURI != "http://purl.oclc.org/ooxml/spreadsheetml/main"))
+                throw new InvalidDataException("Unsupported workbook calculation namespace.");
+            XmlElement calculation = null;
+            foreach (XmlNode node in root.ChildNodes)
+                if (node.LocalName == "calcPr" && node.NamespaceURI == root.NamespaceURI)
+                {
+                    if (calculation != null) throw new InvalidDataException("Duplicate calculation properties.");
+                    calculation = (XmlElement)node;
+                }
+            if (calculation != null)
+            {
+                if (calculation.HasAttribute("iterate"))
+                    result.Enabled = XmlConvert.ToBoolean(calculation.GetAttribute("iterate"));
+                if (calculation.HasAttribute("iterateCount"))
+                    result.MaximumIterations = XmlConvert.ToInt32(calculation.GetAttribute("iterateCount"));
+                if (calculation.HasAttribute("iterateDelta"))
+                    result.MaximumChange = XmlConvert.ToDouble(calculation.GetAttribute("iterateDelta"));
+            }
+        }
+        if (result.MaximumIterations <= 0 || Double.IsNaN(result.MaximumChange) ||
+            Double.IsInfinity(result.MaximumChange) || result.MaximumChange < 0)
+            throw new InvalidDataException("Invalid workbook iteration limits.");
+        return result;
+    }
+
+    void ApplyIterationSettings(IterationSettings settings)
+    {
+        // These are application-wide: the seed and previous workbook must not
+        // determine how this comparison's circular references are calculated.
+        Set(application, "MaxIterations", settings.MaximumIterations);
+        Set(application, "MaxChange", settings.MaximumChange);
+        Set(application, "Iteration", settings.Enabled);
+        VerifyIterationSettings(settings);
+    }
+
+    void VerifyIterationSettings(IterationSettings settings)
+    {
+        if (Convert.ToBoolean(Get(application, "Iteration")) != settings.Enabled ||
+            Convert.ToInt32(Get(application, "MaxIterations")) != settings.MaximumIterations ||
+            Convert.ToDouble(Get(application, "MaxChange"), AutomationCulture) != settings.MaximumChange)
+            throw new InvalidOperationException("Excel iteration settings differ from the requested workbook context.");
     }
 
     public void CloseCurrent()

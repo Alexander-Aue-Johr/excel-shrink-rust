@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openingMetrics, processTimings, relativeCost, xmlAuditTimings } from '../process-metrics-model.js';
+import { openingMetrics, processTimings, relativeCost, xmlAuditDurationText, xmlAuditTimings } from '../process-metrics-model.js';
 
 test('rebuilt cards use the one actual opening observation', () => {
   const sample = {startup_seconds: 2, startup_memory_working_set_bytes: 1024};
@@ -37,4 +37,12 @@ test('live clocks aggregate the same process across rebuild without inventing sh
   comparison.finished_at = 1150;
   assert.equal(processTimings(comparison, 'O', 9000).phases.find(item => item.id === 'discover').elapsed_ms, 170);
   assert.equal(processTimings(comparison, 'O', 9000).operations[0].elapsed_ms, 50);
+});
+
+test('streamed XML timings show the combined measurement without invented stages', () => {
+  const streamed = xmlAuditDurationText({read_snapshots: 100, stream_changes: 200});
+  assert.equal(streamed, ' · snapshots 0.10 s · streamed differences, attribution and evidence 0.20 s');
+  assert.equal(xmlAuditDurationText({read_snapshots: 100, differences: 200,
+    attribution: 300, write_evidence: 400}),
+  ' · snapshots 0.10 s · differences 0.20 s · attribution 0.30 s · evidence write 0.40 s');
 });

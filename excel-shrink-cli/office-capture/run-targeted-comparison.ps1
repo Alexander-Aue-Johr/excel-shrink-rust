@@ -11,7 +11,11 @@ param(
     [Parameter(Mandatory=$true)][string]$Original,
     [Parameter(Mandatory=$true)][string]$Default,
     [Parameter(Mandatory=$true)][string]$Output,
+    [string]$XmlScratchRoot,
     [Parameter(Mandatory=$true)][string]$ObservatoryGroup,
+    [string]$ReferencePlan,
+    [switch]$ObserveHiddenTailAliases,
+    [string]$WorksheetView,
     [switch]$SkipCheckPerformance,
     [switch]$CheckPerformance,
     [switch]$SerialCaptures,
@@ -21,21 +25,60 @@ param(
     [ValidateRange(1, 86400)][int]$CaptureIdleTimeoutSeconds = 120
 )
 $ErrorActionPreference = 'Stop'
+if ($ObserveHiddenTailAliases -and -not $ReferencePlan) {
+    throw 'Hidden-tail observations require an explicit reference plan.'
+}
+$resolvedWorksheetView = $null
+if ($WorksheetView) {
+    if ($ReferencePlan -or $CheckPerformance) { throw 'Worksheet views require the standard two-input targeted comparison.' }
+    $resolvedWorksheetView = [IO.Path]::GetFullPath($WorksheetView)
+    if ($resolvedWorksheetView.Contains('"') -or -not [IO.File]::Exists($resolvedWorksheetView)) {
+        throw 'Worksheet-view request must be an existing JSON file.'
+    }
+}
+$resolvedXmlScratchRoot = $null
+if ($XmlScratchRoot) {
+    if ($ReferencePlan) { throw 'XmlScratchRoot is available for targeted comparisons only.' }
+    $resolvedXmlScratchRoot = [IO.Path]::GetFullPath($XmlScratchRoot)
+    if ($resolvedXmlScratchRoot.Contains('"')) { throw 'Invalid XML scratch directory path.' }
+    # A trailing backslash must not escape the closing native argument quote.
+    if ($resolvedXmlScratchRoot.EndsWith('\')) { $resolvedXmlScratchRoot += '.' }
+}
 Import-Module (Join-Path $PSScriptRoot 'TargetedProcessObservation.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'TargetedCapturePlan.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'TargetedExitFailure.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'TargetedResidentCleanup.psm1') -Force
 Add-Type -Path @((Join-Path $PSScriptRoot 'CaptureProcesses.cs'), (Join-Path $PSScriptRoot 'CaptureDesktop.cs'))
 $desktop = New-Object CaptureDesktop
 $owned = New-Object CaptureProcesses
 $process = $null
+$nativeStartedMs = 0L
+$outputExistedBefore = [IO.Directory]::Exists($Output)
 $captureIdleTimedOut = $false
 $capturePlanFailure = $null
 $planStamp = 0L
+$registrationOwner = [Guid]::NewGuid().ToString('N')
+$previousRegistrationOwner = $env:EXCEL_SHRINK_CAPTURE_REGISTRATION_OWNER
 try {
+    $env:EXCEL_SHRINK_CAPTURE_REGISTRATION_OWNER = $registrationOwner
+    $null = Write-TargetedRegistrationLaunchOwner -Output $Output `
+        -OwnerToken $registrationOwner -LauncherPath $PSCommandPath
     $env:EXCEL_SHRINK_EXPECTED_DESKTOP = $desktop.Name
-    $arguments = 'regression targeted-compare --original "{0}" --default "{1}" --output "{2}" --observatory-group-dir "{3}" --host-script "{4}"' -f `
-        $Original, $Default, $Output, $ObservatoryGroup, (Join-Path $PSScriptRoot 'targeted-comparison-host.ps1')
+    if ($ReferencePlan) {
+        if ($CheckPerformance -or $SerialCaptures -or $PrepareArtifactsOnly) {
+            throw 'Reference plans require the original/default reference comparison mode.'
+        }
+        $arguments = 'regression reference-compare --original "{0}" --default "{1}" --output "{2}" --plan "{3}"' -f `
+            $Original, $Default, $Output, $ReferencePlan
+        if ($ObserveHiddenTailAliases) { $arguments += ' --observe-hidden-tail-aliases' }
+    } else {
+        $arguments = 'regression targeted-compare --original "{0}" --default "{1}" --output "{2}" --observatory-group-dir "{3}" --host-script "{4}"' -f `
+            $Original, $Default, $Output, $ObservatoryGroup, (Join-Path $PSScriptRoot 'targeted-comparison-host.ps1')
+        $arguments += ' --chart-capture-mode ' + $ChartCaptureMode
+    }
+    if ($resolvedWorksheetView) { $arguments += ' --worksheet-view "' + $resolvedWorksheetView + '"' }
     $arguments += ' --operation-timeout-seconds ' + $OperationTimeoutSeconds
-    $arguments += ' --chart-capture-mode ' + $ChartCaptureMode
+    if ($resolvedXmlScratchRoot) { $arguments += ' --xml-scratch-root "' + $resolvedXmlScratchRoot + '"' }
     if ($SkipCheckPerformance -and $CheckPerformance) { throw 'Choose CheckPerformance or SkipCheckPerformance.' }
     if ($CheckPerformance) { $arguments += ' --check-performance' }
     if ($SerialCaptures) { $arguments += ' --serial-captures' }
@@ -44,6 +87,7 @@ try {
     $lastCaptureSequence = 0L
     $lastProgressSequence = 0L
     $process = $desktop.Start($Binary, $arguments, $owned)
+    $nativeStartedMs = ([DateTimeOffset]$process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
     while (-not $process.WaitForExit(500)) {
         $planPath = [IO.Path]::Combine($Output, 'capture-regions.jsonl')
         if ([IO.File]::Exists($planPath)) {
@@ -75,10 +119,45 @@ try {
             throw "No verified validation progress for $CaptureIdleTimeoutSeconds seconds; stopping this attempt."
         }
     }
-    if ($process.ExitCode -ne 0) { throw "Targeted comparison failed; inspect $Output/failure.json." }
+    if ($process.ExitCode -ne 0) {
+        $failurePath = [IO.Path]::Combine($Output, 'failure.json')
+        if (-not $outputExistedBefore -and -not [IO.File]::Exists($failurePath)) {
+            [void][IO.Directory]::CreateDirectory($Output)
+            $failure = Get-TargetedExitFailure -Output $Output -ExitCode $process.ExitCode `
+                -ReferenceMode:([bool]$ReferencePlan)
+            [IO.File]::WriteAllText($failurePath, ($failure | ConvertTo-Json))
+        }
+        throw "Targeted comparison failed; inspect $Output/failure.json."
+    }
 } finally {
-    try { $owned.Dispose() }
-    finally {
+    $profileLeases = @()
+    if ($null -ne $process) {
+        try {
+            $profileLeases = @(Get-TargetedOwnedProfileLeases -Output $Output `
+                -PoolRoot $env:EXCEL_SHRINK_WEBVIEW_PROFILE_POOL `
+                -OwnerProcessId $process.Id -OwnerStartedMs $nativeStartedMs)
+        } catch { Write-Warning "Cannot capture profile recovery identities: $($_.Exception.Message)" }
+        try {
+            $cleanup = Stop-TargetedResidentSessions -Output $Output
+            if (-not $process.HasExited) { $null = $process.WaitForExit(5000) }
+        } catch {
+            Write-Warning "Graceful resident cleanup failed: $($_.Exception.Message)"
+        }
+    }
+    try {
+        try {
+            if (-not $owned.TerminateAndWait(10000)) { throw 'Owned comparison job exit remains unconfirmed.' }
+            if ($null -ne $process) {
+                if (-not $env:EXCEL_SHRINK_WORKBOOK_POOL_CONNECTION) {
+                    $null = Restore-TargetedOwnedRegistrationJournals -Output $Output `
+                        -OwnerToken $registrationOwner -WholeJobExitConfirmed
+                }
+                Write-TargetedOwnedJobExit -Output $Output -OwnerProcessId $process.Id `
+                    -OwnerStartedMs $nativeStartedMs -ProfileLeases $profileLeases
+            }
+        } finally { $owned.Dispose() }
+    } finally {
+        $env:EXCEL_SHRINK_CAPTURE_REGISTRATION_OWNER = $previousRegistrationOwner
         if ($null -ne $process) { $process.Dispose() }
         $desktop.Dispose()
         if ($captureIdleTimedOut -or $null -ne $capturePlanFailure) {

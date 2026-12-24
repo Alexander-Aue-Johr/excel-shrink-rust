@@ -14,7 +14,7 @@ impl Workflow<'_, '_> {
         let mut omitted = 0;
         let mut bytes = 0;
         for (pair_index, pair) in self.comparison.report.comparisons.iter().enumerate() {
-            let different: Vec<_> = pair
+            let mut different: Vec<_> = pair
                 .findings
                 .iter()
                 .enumerate()
@@ -29,6 +29,12 @@ impl Workflow<'_, '_> {
                 omitted += different.len();
                 continue;
             }
+            let available = MAX_DIAGNOSTIC_REGIONS - regions.len();
+            omitted += different.len().saturating_sub(available);
+            different.truncate(available);
+            let targets: Vec<_> = different.iter()
+                .map(|(_, finding)| (finding.sheet.clone(), finding.cell.clone()))
+                .collect();
             let books = (|| -> Result<_> {
                 let left = self
                     .states
@@ -39,8 +45,8 @@ impl Workflow<'_, '_> {
                     .get(&pair.right)
                     .context("Compared right state is not retained")?;
                 Ok((
-                    formula_trace::read(&left.path)?,
-                    formula_trace::read(&right.path)?,
+                    formula_trace::read_for_ranges(&left.path, &targets)?,
+                    formula_trace::read_for_ranges(&right.path, &targets)?,
                 ))
             })();
             for (finding_index, finding) in different {
@@ -50,7 +56,18 @@ impl Workflow<'_, '_> {
                 }
                 let diagnosis = match &books {
                     Ok((left, right)) => formula_trace::compare(left, right, &finding.sheet, &finding.cell),
-                    Err(error) => Err(anyhow::anyhow!("{error:#}")),
+                    Err(error) => (|| -> Result<_> {
+                        let left = self.states.get(&pair.left)
+                            .context("Compared left state is not retained")?;
+                        let right = self.states.get(&pair.right)
+                            .context("Compared right state is not retained")?;
+                        let mut local = formula_trace::compare_worksheet_local(
+                            &left.path, &right.path, &finding.sheet, &finding.cell,
+                        )?;
+                        local["full_workbook_diagnosis_unavailable_reason"] =
+                            serde_json::json!(format!("{error:#}"));
+                        Ok(local)
+                    })(),
                 }.unwrap_or_else(|error| serde_json::json!({"evidence":"unavailable","reason":format!("{error:#}")}));
                 let entry = serde_json::json!({
                     "pair_index": pair_index,

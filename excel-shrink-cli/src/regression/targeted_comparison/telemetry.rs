@@ -121,6 +121,8 @@ pub(super) struct Lane {
     pub id: LaneId,
     pub label: &'static str,
     pub lifecycle: Lifecycle,
+    /// Actual resident directory, retained across reporting-lane changes.
+    pub resident_session: Option<PathBuf>,
     pub pid: Option<u32>,
     pub process_started_at: Option<i64>,
     pub process_alive: Option<bool>,
@@ -295,6 +297,7 @@ impl Telemetry {
         .map(|(id, label)| Lane {
             id,
             label,
+            resident_session: None,
             lifecycle: if matches!(id, LaneId::CP | LaneId::CPR) && args.skip_check_performance {
                 Lifecycle::Unavailable
             } else {
@@ -541,6 +544,7 @@ mod tests {
             original: root.join("original.xlsx"),
             default: root.join("default.xlsx"),
             output: output.clone(),
+            xml_scratch_root: None,
             host_script: None,
             observatory_group_dir: Some(group.clone()),
             workbook_label: None,
@@ -549,6 +553,7 @@ mod tests {
             check_performance: false,
             serial_captures: false,
             chart_capture_mode: Default::default(),
+            worksheet_view: None,
             prepare_artifacts_only: false,
         };
         let telemetry = Telemetry::start(&args)?;
@@ -606,6 +611,7 @@ mod tests {
             original: root.join("original.xlsx"),
             default: root.join("default.xlsx"),
             output: output.clone(),
+            xml_scratch_root: None,
             host_script: None,
             observatory_group_dir: Some(group.clone()),
             workbook_label: None,
@@ -614,6 +620,7 @@ mod tests {
             check_performance: false,
             serial_captures: false,
             chart_capture_mode: Default::default(),
+            worksheet_view: None,
             prepare_artifacts_only: false,
         };
         let telemetry = Telemetry::start(&args).unwrap();

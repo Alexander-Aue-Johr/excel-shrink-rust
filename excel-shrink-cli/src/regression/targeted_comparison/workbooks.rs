@@ -60,17 +60,21 @@ impl Comparison<'_> {
                 state.lane(*id).lifecycle = Lifecycle::Opening;
             }
         })?;
-        let pids = self
+        let opened = self
             .excel
             .as_mut()
             .context("Excel host not started")?
             .open_workbooks(&jobs, &self.telemetry)?;
-        for ((id, _), pid) in jobs.iter().zip(pids) {
-            self.report.excel_pids.insert(id.key().into(), pid);
+        for ((id, _), result) in jobs.iter().zip(opened) {
+            self.report.excel_pids.insert(id.key().into(), result.pid);
+            self.report.capture_preparation.insert(id.key().into(), result.preparation);
             self.telemetry.update(|state| {
                 state.lane(*id).lifecycle = Lifecycle::Open;
                 state.step(*id, Phase::Open, StepStatus::Done);
             })?;
+        }
+        for (id, _) in &jobs {
+            self.record_native_worksheet_inventory(*id)?;
         }
         Ok(())
     }
@@ -93,16 +97,42 @@ impl Comparison<'_> {
             state.step(id, Phase::Open, StepStatus::Running);
             state.lane(id).lifecycle = Lifecycle::Opening;
         })?;
-        let pid = self
+        let opened = self
             .excel
             .as_mut()
             .context("Excel host not started")?
             .open_workbook(id, path, &self.telemetry)?;
-        self.report.excel_pids.insert(id.key().into(), pid);
+        self.report.excel_pids.insert(id.key().into(), opened.pid);
+        self.report.capture_preparation.insert(id.key().into(), opened.preparation);
         self.telemetry.update(|state| {
             state.lane(id).lifecycle = Lifecycle::Open;
             state.step(id, Phase::Open, StepStatus::Done);
         })?;
+        self.record_native_worksheet_inventory(id)?;
+        Ok(())
+    }
+
+    /// Keep a native observation separate from XML declarations and pixel coverage.
+    fn record_native_worksheet_inventory(&mut self, lane: LaneId) -> Result<()> {
+        let inventory = self
+            .excel
+            .as_mut()
+            .context("Excel host not started")?
+            .worksheet_inventory(lane, &self.telemetry)?;
+        if let Some(view) = &self.report.observation_view {
+            view.verify_native_inventory(&inventory)?;
+        }
+        let pid = self
+            .report
+            .excel_pids
+            .get(lane.key())
+            .context("Opened Excel PID missing")?;
+        self.report.native_worksheet_inventories.insert(
+            lane.key().into(),
+            serde_json::json!({
+                "excel_pid":pid, "stage":"after_open_before_save", "inventory":inventory,
+            }),
+        );
         Ok(())
     }
 
@@ -168,6 +198,108 @@ impl Comparison<'_> {
         {
             std::thread::sleep(Duration::from_millis(50));
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod scratch_storage_tests {
+    use super::*;
+    use clap::Parser;
+    use std::{ffi::OsString, io::Write, path::{Path, PathBuf}};
+
+    fn workbook(path: &Path, value: u8) -> Result<()> {
+        let mut archive = zip::ZipWriter::new(fs::File::create(path)?);
+        for (name, contents) in [
+            ("xl/workbook.xml", r#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>"#.to_owned()),
+            ("xl/_rels/workbook.xml.rels", r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#.to_owned()),
+            ("xl/worksheets/sheet1.xml", format!(r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><v>{value}</v></c></row></sheetData></worksheet>"#)),
+        ] {
+            archive.start_file(name, zip::write::FileOptions::default())?;
+            archive.write_all(contents.as_bytes())?;
+        }
+        archive.finish()?;
+        Ok(())
+    }
+
+    fn arguments(input: &Path, output: &Path, scratch: Option<&Path>) -> Result<Args> {
+        let mut values = vec![
+            OsString::from("targeted-compare"), OsString::from("--original"), input.as_os_str().to_os_string(),
+            OsString::from("--default"), input.as_os_str().to_os_string(), OsString::from("--output"), output.as_os_str().to_os_string(),
+            OsString::from("--skip-check-performance"),
+        ];
+        if let Some(scratch) = scratch {
+            values.extend([OsString::from("--xml-scratch-root"), scratch.as_os_str().to_os_string()]);
+        }
+        Ok(Args::try_parse_from(values)?)
+    }
+
+    fn records(directory: &Path) -> Result<Vec<PathBuf>> {
+        Ok(fs::read_dir(directory)?
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<std::io::Result<Vec<_>>>()?
+            .into_iter()
+            .filter(|path| path.file_name().is_some_and(|name| name != "keep.bin"))
+            .collect())
+    }
+
+    #[test]
+    fn external_scratch_isolated_between_comparisons_and_default_unchanged() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("external-cell-scratch-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root)?;
+        let input = root.join("before.xlsx");
+        let changed = root.join("after.xlsx");
+        workbook(&input, 7)?;
+        workbook(&changed, 8)?;
+        let scratch = root.join("external cell records");
+        fs::create_dir(&scratch)?;
+        fs::write(scratch.join("keep.bin"), b"unrelated caller data")?;
+
+        let default_args = arguments(&input, &root.join("default-output"), None)?;
+        let mut default_comparison = Comparison::prepare(&default_args)?;
+        let default_snapshot = default_comparison.snapshots.read(&input)?;
+        assert_eq!(records(&default_args.output.join("xml-scratch"))?.len(), 1);
+        assert!(records(&scratch)?.is_empty());
+
+        let first_args = arguments(&input, &root.join("first-output"), Some(&scratch))?;
+        let second_args = arguments(&input, &root.join("second-output"), Some(&scratch))?;
+        let mut first = Comparison::prepare(&first_args)?;
+        let mut second = Comparison::prepare(&second_args)?;
+        let first_snapshot = first.snapshots.read(&input)?;
+        let second_snapshot = second.snapshots.read(&input)?;
+        assert_eq!(records(&scratch)?.len(), 2);
+        assert!(!first_args.output.join("xml-scratch").exists());
+        assert!(!second_args.output.join("xml-scratch").exists());
+
+        drop((first_snapshot, first));
+        assert_eq!(records(&scratch)?.len(), 1);
+        let after = second.snapshots.read(&changed)?;
+        let (changes, _) = second_snapshot.content_changes(&after)?;
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].location, "cell:A1");
+        assert_ne!(changes[0].before, changes[0].after);
+        drop((second_snapshot, after, second, default_snapshot, default_comparison));
+        assert!(records(&scratch)?.is_empty());
+        assert_eq!(fs::read(scratch.join("keep.bin"))?, b"unrelated caller data");
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_external_scratch_preserves_the_file_and_does_not_fall_back() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("invalid-cell-scratch-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root)?;
+        let input = root.join("input.xlsx");
+        workbook(&input, 7)?;
+        let scratch = root.join("caller-file.bin");
+        fs::write(&scratch, b"caller data must survive")?;
+        let args = arguments(&input, &root.join("output"), Some(&scratch))?;
+        let mut comparison = Comparison::prepare(&args)?;
+        assert!(comparison.snapshots.read(&input).is_err());
+        assert_eq!(fs::read(&scratch)?, b"caller data must survive");
+        assert!(!args.output.join("xml-scratch").exists());
+        drop(comparison);
+        fs::remove_dir_all(root)?;
         Ok(())
     }
 }

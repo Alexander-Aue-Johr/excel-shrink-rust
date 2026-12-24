@@ -44,7 +44,36 @@ public sealed class CaptureProcesses : IDisposable
         return WaitForSingleObject(handle, 3000) == 0;
     }
 
+    public bool TerminateAndWait(int timeoutMilliseconds)
+    {
+        if (!TerminateJobObject(job, 1)) throw new Win32Exception();
+        var clock = Stopwatch.StartNew();
+        var information = new BasicAccounting();
+        do
+        {
+            if (!QueryInformationJobObject(job, 1, ref information,
+                (uint)Marshal.SizeOf(typeof(BasicAccounting)), IntPtr.Zero))
+                throw new Win32Exception();
+            if (information.ActiveProcesses == 0) return true;
+            System.Threading.Thread.Sleep(25);
+        } while (clock.ElapsedMilliseconds < timeoutMilliseconds);
+        return false;
+    }
+
     public void Dispose() { job.Dispose(); }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BasicAccounting
+    {
+        public long TotalUserTime, TotalKernelTime, PeriodUserTime, PeriodKernelTime;
+        public uint PageFaults, TotalProcesses, ActiveProcesses, TerminatedProcesses;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool TerminateJobObject(SafeFileHandle job, uint exitCode);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool QueryInformationJobObject(SafeFileHandle job, int informationClass,
+        ref BasicAccounting information, uint length, IntPtr returnedLength);
 
     [StructLayout(LayoutKind.Sequential)]
     struct BasicLimits
@@ -118,8 +147,8 @@ public sealed class CaptureErrorChecking : IDisposable
         }
     }
 
-    // Null means that this exact process has not exposed its native workbook
-    // window yet. The launcher's existing startup deadline bounds the retries.
+    // Null means that this exact process did not provide a usable native
+    // application during this attempt. Startup callers already bound retries.
     public static CaptureErrorChecking TryDisable(Process process)
     {
         return TryDisable(process, null);
@@ -127,6 +156,14 @@ public sealed class CaptureErrorChecking : IDisposable
 
     public static CaptureErrorChecking TryDisable(Process process, string desktopName)
     {
+        string unavailableReason;
+        return TryDisable(process, desktopName, out unavailableReason);
+    }
+
+    public static CaptureErrorChecking TryDisable(Process process, string desktopName,
+        out string unavailableReason)
+    {
+        unavailableReason = "No workbook window was enumerated for the owned Excel process.";
         if (process == null) throw new ArgumentNullException("process");
         if (process.HasExited) throw new InvalidOperationException("Owned Excel process already exited.");
         if (!String.Equals(process.ProcessName, "EXCEL", StringComparison.OrdinalIgnoreCase))
@@ -144,10 +181,20 @@ public sealed class CaptureErrorChecking : IDisposable
             {
                 uint owner;
                 GetWindowThreadProcessId(handle, out owner);
-                if (owner != (uint)process.Id || process.HasExited) continue;
+                if (owner != (uint)process.Id || process.HasExited)
+                {
+                    unavailableReason = "An enumerated workbook window no longer belonged to the live owned process.";
+                    continue;
+                }
                 Guid dispatch = new Guid("00020400-0000-0000-C000-000000000046");
                 int result = AccessibleObjectFromWindow(handle, 0xfffffff0, ref dispatch, out window);
-                if (result < 0 || window == null) continue;
+                if (result < 0 || window == null)
+                {
+                    unavailableReason = String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "Workbook accessibility returned HRESULT 0x{0:X8}; native object absent: {1}.",
+                        unchecked((uint)result), window == null);
+                    continue;
+                }
                 application = Property(window, "Application");
                 IntPtr main = new IntPtr(Convert.ToInt64(Property(application, "Hwnd")));
                 GetWindowThreadProcessId(main, out owner);
@@ -164,16 +211,19 @@ public sealed class CaptureErrorChecking : IDisposable
                     throw new InvalidOperationException("Owned Excel did not disable background error indicators.");
                 var scope = pending;
                 pending = null;
+                unavailableReason = null;
                 return scope;
             }
             catch (COMException error)
             {
                 if (!IsBusy(error)) throw;
+                unavailableReason = BusyReason(error);
             }
             catch (System.Reflection.TargetInvocationException error)
             {
                 var busy = error.InnerException as COMException;
                 if (busy == null || !IsBusy(busy)) throw;
+                unavailableReason = BusyReason(busy);
             }
             finally
             {
@@ -184,6 +234,13 @@ public sealed class CaptureErrorChecking : IDisposable
             }
         }
         return null;
+    }
+
+    static string BusyReason(COMException error)
+    {
+        return String.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "Owned Excel COM acquisition was unavailable with HRESULT 0x{0:X8}.",
+            unchecked((uint)error.ErrorCode));
     }
 
     static void DisableWorkbookRecovery(object application)

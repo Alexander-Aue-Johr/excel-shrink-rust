@@ -1,0 +1,230 @@
+[
+  {
+    "lane": "O",
+    "inventory": {
+      "objects": [
+        {
+          "name": "Grafik 1",
+          "kind": "Image",
+          "rotation": 0,
+          "geometry": {
+            "height": 235.5,
+            "left": 488.25,
+            "top": 58.5,
+            "width": 430.308818897638
+          }
+        },
+        {
+          "name": "Textfeld 2",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 59.8927559055118,
+            "left": 588.535118110236,
+            "top": 320.678188976378,
+            "width": 219.107007874016
+          }
+        },
+        {
+          "name": "Pfeil nach oben 3",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 51,
+            "left": 678,
+            "top": 267.964251968504,
+            "width": 33
+          }
+        },
+        {
+          "name": "Rechteck 4",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 4.0588188976378,
+            "left": 499.764645669291,
+            "top": 358.014803149606,
+            "width": 18.0883464566929
+          }
+        }
+      ]
+    },
+    "area": {
+      "height": 610.5,
+      "left": 0.0,
+      "top": 0.0,
+      "width": 1262.25
+    }
+  },
+  {
+    "lane": "SD",
+    "inventory": {
+      "objects": [
+        {
+          "name": "Grafik 1",
+          "kind": "Image",
+          "rotation": 0,
+          "geometry": {
+            "height": 235.5,
+            "left": 488.25,
+            "top": 58.5,
+            "width": 430.308818897638
+          }
+        },
+        {
+          "name": "Textfeld 2",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 59.8927559055118,
+            "left": 588.535118110236,
+            "top": 320.678188976378,
+            "width": 219.107007874016
+          }
+        },
+        {
+          "name": "Pfeil nach oben 3",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 51,
+            "left": 678,
+            "top": 267.964251968504,
+            "width": 33
+          }
+        },
+        {
+          "name": "Rechteck 4",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 4.0588188976378,
+            "left": 499.764645669291,
+            "top": 358.014803149606,
+            "width": 18.0883464566929
+          }
+        }
+      ]
+    },
+    "area": {
+      "height": 610.5,
+      "left": 0.0,
+      "top": 0.0,
+      "width": 1262.25
+    }
+  },
+  {
+    "lane": "OR",
+    "inventory": {
+      "objects": [
+        {
+          "name": "Grafik 1",
+          "kind": "Image",
+          "rotation": 0,
+          "geometry": {
+            "height": 235.5,
+            "left": 488.25,
+            "top": 58.5,
+            "width": 430.308818897638
+          }
+        },
+        {
+          "name": "Textfeld 2",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 59.8927559055118,
+            "left": 588.535118110236,
+            "top": 320.678188976378,
+            "width": 219.107007874016
+          }
+        },
+        {
+          "name": "Pfeil nach oben 3",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 51,
+            "left": 678,
+            "top": 267.964251968504,
+            "width": 33
+          }
+        },
+        {
+          "name": "Rechteck 4",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 4.0588188976378,
+            "left": 499.764645669291,
+            "top": 358.014803149606,
+            "width": 18.0883464566929
+          }
+        }
+      ]
+    },
+    "area": {
+      "height": 610.5,
+      "left": 0.0,
+      "top": 0.0,
+      "width": 1262.25
+    }
+  },
+  {
+    "lane": "SDR",
+    "inventory": {
+      "objects": [
+        {
+          "name": "Grafik 1",
+          "kind": "Image",
+          "rotation": 0,
+          "geometry": {
+            "height": 235.5,
+            "left": 488.25,
+            "top": 58.5,
+            "width": 430.308818897638
+          }
+        },
+        {
+          "name": "Textfeld 2",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 59.8927559055118,
+            "left": 588.535118110236,
+            "top": 320.678188976378,
+            "width": 219.107007874016
+          }
+        },
+        {
+          "name": "Pfeil nach oben 3",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 51,
+            "left": 678,
+            "top": 267.964251968504,
+            "width": 33
+          }
+        },
+        {
+          "name": "Rechteck 4",
+          "kind": "GeometricShape",
+          "rotation": 0,
+          "geometry": {
+            "height": 4.0588188976378,
+            "left": 499.764645669291,
+            "top": 358.014803149606,
+            "width": 18.0883464566929
+          }
+        }
+      ]
+    },
+    "area": {
+      "height": 610.5,
+      "left": 0.0,
+      "top": 0.0,
+      "width": 1262.25
+    }
+  }
+]

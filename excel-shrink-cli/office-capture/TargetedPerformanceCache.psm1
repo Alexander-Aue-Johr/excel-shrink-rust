@@ -75,6 +75,30 @@ function Get-TargetedWorkbookMeasurements {
     if ($client.PSObject.Properties['webview_profile_policy']) {
         $sample.webview_profile_policy = $client.webview_profile_policy
     }
+    if ($client.PSObject.Properties['legacy_shared_revision_headers_unlinked']) {
+        $sample.legacy_shared_revision_headers_unlinked = [bool]$client.legacy_shared_revision_headers_unlinked
+    }
+    if ($client.PSObject.Properties['xll_error_hint_preparation']) {
+        $sample.xll_error_hint_preparation = $client.xll_error_hint_preparation
+    }
+    if ($client.PSObject.Properties['unused_print_alias_preparation']) {
+        $sample.unused_print_alias_preparation = $client.unused_print_alias_preparation
+    }
+    if ($client.PSObject.Properties['duplicate_sheet_id_preparation']) {
+        $sample.duplicate_sheet_id_preparation = $client.duplicate_sheet_id_preparation
+    }
+    if ($client.PSObject.Properties['marked_final_preparation']) {
+        $sample.marked_final_preparation = $client.marked_final_preparation
+    }
+    if ($client.PSObject.Properties['invalid_pivot_selection_preparation']) {
+        $sample.invalid_pivot_selection_preparation = $client.invalid_pivot_selection_preparation
+    }
+    if ($client.PSObject.Properties['row_break_span_preparation']) {
+        $sample.row_break_span_preparation = $client.row_break_span_preparation
+    }
+    if ($client.PSObject.Properties['startup_worksheet_selection']) {
+        $sample.startup_worksheet_selection = $client.startup_worksheet_selection
+    }
     return $sample
 }
 

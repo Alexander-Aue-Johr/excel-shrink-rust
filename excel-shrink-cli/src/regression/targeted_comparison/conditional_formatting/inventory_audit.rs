@@ -113,6 +113,7 @@ fn audit_inventory_with_current_selector() -> Result<()> {
             sheets: BTreeMap::new(),
             context: String::new(),
             layout_context: String::new(),
+            stylesheet_editor_metadata: Vec::new(),
             cf_context: String::new(),
             sheet_names: names[&id].clone(),
             defined_names: defined_names[&id].clone(),
@@ -130,6 +131,7 @@ fn audit_inventory_with_current_selector() -> Result<()> {
                 Proof::Fallback(reason) => reason,
                 mode => {
                     let kind = match mode {
+                        Proof::InactiveErrors => "inactive-error-expression",
                         Proof::LocalInputs => "literal",
                         Proof::WholeAreaInputs => "whole-area",
                         Proof::ReferencedInputs(_) => "references",

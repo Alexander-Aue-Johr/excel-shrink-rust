@@ -1,9 +1,9 @@
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '../TargetedResident.psm1') -Force -DisableNameChecking -WarningAction Stop
 $root = Split-Path -Parent $PSScriptRoot
-$sources = @('CaptureProcesses.cs', 'CaptureDesktop.cs', 'CaptureWorkbookSession.cs', 'CaptureWorkbookCharts.cs', 'CaptureWorkbookWorker.cs') |
+$sources = @('CaptureProcesses.cs', 'CaptureDesktop.cs', 'CapturePng.cs', 'CaptureWorkbookSession.cs', 'CaptureWorkbookCharts.cs', 'CaptureWorkbookWorker.cs') |
     ForEach-Object { Join-Path $root $_ }
-Add-Type -Path $sources -ReferencedAssemblies @('System', 'System.Core', 'System.Web.Extensions')
+Add-Type -Path $sources -ReferencedAssemblies @('System', 'System.Core', 'System.Web.Extensions', 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.Xml')
 $read = [CaptureWorkbookWorker].GetMethod('ReadCommand', [Reflection.BindingFlags]'NonPublic,Static')
 $previous = [Console]::In
 

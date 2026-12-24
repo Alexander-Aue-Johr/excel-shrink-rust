@@ -1,7 +1,9 @@
 //! CF selection proves only supported local contributions; every unresolved area remains a capture.
 pub(super) mod data_bars;
+pub(super) mod color_scale_extent;
 mod expression;
 mod formulas;
+pub(super) mod inactive_error;
 mod input_independent;
 #[cfg(test)]
 mod inventory_audit;
@@ -23,7 +25,7 @@ pub(super) use ranges::Rect;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A nonempty literal string cannot equal an unserialized blank cell. This is
+/// A nonempty literal string or Boolean TRUE cannot equal an unserialized blank cell. This is
 /// an extent proof only; serialized values and formulas still need selection.
 pub(super) fn blank_tail_inactive(catalogue: &xml::Catalogue) -> bool {
     catalogue.namespace_supported.len() == catalogue.blocks.len()
@@ -40,7 +42,7 @@ pub(super) fn blank_tail_inactive(catalogue: &xml::Catalogue) -> bool {
                     .all(|name| matches!(name.as_str(), "cfRule" | "formula"))
                 && !block.rules.is_empty()
                 && block.rules.iter().all(|rule| {
-                    if !formulas::literal_rule(rule)
+                    if rule.formulas.len() != 1
                         || rule.attributes.get("operator").map(String::as_str) != Some("equal")
                     {
                         return false;
@@ -52,7 +54,18 @@ pub(super) fn blank_tail_inactive(catalogue: &xml::Catalogue) -> bool {
                     };
                     text.is_some_and(|text| {
                         let text = text.trim_ascii();
-                        text.starts_with('"') && text.ends_with('"') && text.len() > 2
+                        if text.eq_ignore_ascii_case("TRUE") {
+                            // Reuse the closed rule-shape checks without extending
+                            // general CF operand evaluation to Boolean expressions.
+                            let mut shape = rule.clone();
+                            shape.formulas = vec!["1".into()];
+                            shape.formula_cdata = true;
+                            return formulas::literal_rule(&shape);
+                        }
+                        formulas::literal_rule(rule)
+                            && text.starts_with('"')
+                            && text.ends_with('"')
+                            && text.len() > 2
                     })
                 })
         })
@@ -73,6 +86,9 @@ pub(super) struct Decision {
     pub formula_input_observations: usize,
     pub layout_rows: usize,
     pub comparison_extent: Rect,
+    /// Qualified display clipping only; aggregate inputs still use the full sqref.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color_scale_display_extent: Option<Rect>,
 }
 
 #[derive(Serialize)]
@@ -83,6 +99,7 @@ pub(super) struct Check {
 }
 
 enum Proof {
+    InactiveErrors,
     LocalInputs,
     WholeAreaInputs,
     ReferencedInputs(Vec<references::Reference>),
@@ -121,8 +138,11 @@ fn proof(block: &Block, before: &Snapshot, after: &Snapshot) -> Proof {
     {
         return Proof::Fallback("unsupported-rule-or-namespace-content");
     }
-    let complete_context_unchanged = before.cf_context == after.cf_context
-        && before.context == after.context;
+    // Error literals cannot activate a dxf even when fonts, styles or layout change.
+    // Actual cell and layout differences retain their independent capture paths.
+    if inactive_error::block(block) {
+        return Proof::InactiveErrors;
+    }
     if block.rules.iter().all(formulas::literal_rule) {
         if before.cf_context == after.cf_context {
             return Proof::LocalInputs;
@@ -134,7 +154,10 @@ fn proof(block: &Block, before: &Snapshot, after: &Snapshot) -> Proof {
         .iter()
         .all(|rule| input_independent::proof(rule, before, after).is_some())
     {
-        return if complete_context_unchanged {
+        // These closed rules never inspect cell formatting. Keep the actual
+        // dxf, theme, strings, defaults and layout guards, but do not require
+        // unused entries in the complete cell-format catalogue to survive.
+        return if before.cf_context == after.cf_context {
             Proof::InputIndependent("unchanged-input-independent-rules")
         } else {
             Proof::Fallback("format-string-theme-or-workbook-context-changed")
@@ -164,7 +187,10 @@ fn proof(block: &Block, before: &Snapshot, after: &Snapshot) -> Proof {
         };
     }
     if let Some(inputs) = combined_inputs(block, before, after) {
-        return if complete_context_unchanged {
+        // Every member has a closed value dependency footprint. Applied format
+        // changes remain separate cell/layout candidates; unused XFs do not
+        // add a value dependency to these already understood rules.
+        return if before.cf_context == after.cf_context {
             Proof::CombinedInputs(inputs)
         } else {
             Proof::Fallback("format-string-theme-or-workbook-context-changed")
@@ -555,8 +581,13 @@ pub(super) fn select(
                     formula_input_observations: 0,
                     layout_rows: 0,
                     comparison_extent: extent,
+                    color_scale_display_extent: None,
                 };
                 match mode {
+                    Proof::InactiveErrors => {
+                        decision.outcome = "excluded".into();
+                        decision.reason = "constant-error-expression-never-applies".into();
+                    }
                     Proof::CombinedInputs(plan) => {
                         let areas = areas.as_deref().unwrap();
                         select_references(
@@ -604,7 +635,12 @@ pub(super) fn select(
                             decision.outcome = "capture".into();
                             decision.reason =
                                 "whole-area-dependency-changed-or-formula-input-uncertain".into();
-                            fallback(name, areas, extent, candidates);
+                            decision.color_scale_display_extent =
+                                color_scale_extent::display_extent(block, a, b);
+                            let display_extent = decision.color_scale_display_extent
+                                .and_then(|display| display.intersect(extent))
+                                .unwrap_or(extent);
+                            fallback(name, areas, display_extent, candidates);
                         } else {
                             decision.reason =
                                 "whole-area-XML-inputs-unchanged; no rule evaluation".into();

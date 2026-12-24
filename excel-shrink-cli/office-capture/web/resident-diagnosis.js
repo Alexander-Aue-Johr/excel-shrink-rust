@@ -5,6 +5,61 @@
   const MAX_CELLS = 20000;
   const BATCH_CELLS = 128;
   const MAX_HEIGHT_RUNS = 100000;
+  const MAX_CAPTURE_IMAGE_ATTEMPTS = 3;
+
+  function sameCaptureGeometry(left, right) {
+    if (!left || !right) return left === right;
+    const sameRectangle = (a, b) => ['top', 'left', 'width', 'height']
+      .every(key => a[key] === b[key]);
+    if (!sameRectangle(left, right)) return false;
+    if (!left.comparison_core || !right.comparison_core) {
+      return left.comparison_core === right.comparison_core;
+    }
+    return sameRectangle(left.comparison_core, right.comparison_core);
+  }
+
+  function singleCaptureRequest(request, index) {
+    if (request.kind !== 'capture_many') return request;
+    const range = request.ranges[index];
+    if (!range) throw new Error('Missing capture range for image retry');
+    const single = {...request, ...range, kind: 'capture'};
+    delete single.ranges;
+    return single;
+  }
+
+  async function uploadTargetedImage(command, image, index, helpers) {
+    const {transport, office, reportProgress} = helpers;
+    let retryMs = 0;
+    for (let attempt = 0; attempt < MAX_CAPTURE_IMAGE_ATTEMPTS; attempt++) {
+      try {
+        const {bytes} = await root.ResidentCapture.encoded(image.image_base64, false);
+        const receipt = await transport.diagnosisImage(command.id, bytes, index);
+        if (typeof receipt.image_path !== 'string' || !receipt.image_path) {
+          throw new Error('Missing binary image receipt');
+        }
+        delete image.image_base64;
+        Object.assign(image, receipt);
+        if (attempt) image.capture_retry_count = attempt;
+        return retryMs;
+      } catch (error) {
+        const invalidPng = error.status === 400 && error.message?.includes('INVALID_CAPTURE_PNG:');
+        if (!invalidPng || attempt + 1 === MAX_CAPTURE_IMAGE_ATTEMPTS) throw error;
+        // The server rejects malformed bytes before publication. Retry only this
+        // image; earlier batch receipts remain immutable and are never replaced.
+        reportProgress?.('capture_image_retry');
+        const started = performance.now();
+        const replacement = await root.TargetedDiagnosis.run(
+          singleCaptureRequest(command.request, index), office, reportProgress);
+        retryMs += performance.now() - started;
+        if (typeof replacement.image_base64 !== 'string' ||
+            !sameCaptureGeometry(image.geometry, replacement.geometry)) {
+          throw new Error('Capture retry changed geometry or produced no image');
+        }
+        image.image_base64 = replacement.image_base64;
+      }
+    }
+    throw new Error('Capture image retry budget exhausted');
+  }
 
   function cellKey(cell) {
     if (!Number.isInteger(cell.sheet_index) || cell.sheet_index < 1 ||
@@ -138,26 +193,23 @@
       result.timings_ms = {...result.timings_ms, office_operation_ms: performance.now() - started};
       const transferStarted = performance.now();
       const hasImages = Array.isArray(result.images) || typeof result.image_base64 === 'string';
+      let retryMs = 0;
       if (Array.isArray(result.images)) {
         for (let index = 0; index < result.images.length; index++) {
           const image = result.images[index];
           if (image.non_rendering === true) continue;
-          const {bytes} = await root.ResidentCapture.encoded(image.image_base64, false);
-          delete image.image_base64;
-          const receipt = await transport.diagnosisImage(command.id, bytes, index);
-          if (typeof receipt.image_path !== 'string' || !receipt.image_path) throw new Error('Missing binary image receipt');
-          Object.assign(image, receipt);
+          retryMs += await uploadTargetedImage(command, image, index, {transport, office, reportProgress});
         }
       }
       if (typeof result.image_base64 === 'string') {
         if (!transport?.diagnosisImage) throw new Error('Binary diagnosis image transport is unavailable');
-        const {bytes} = await root.ResidentCapture.encoded(result.image_base64, false);
-        delete result.image_base64;
-        const receipt = await transport.diagnosisImage(command.id, bytes);
-        if (typeof receipt.image_path !== 'string' || !receipt.image_path) throw new Error('Missing binary image receipt');
-        Object.assign(result, receipt);
+        retryMs += await uploadTargetedImage(command, result, undefined, {transport, office, reportProgress});
       }
-      if (hasImages) result.timings_ms.binary_upload_ms = performance.now() - transferStarted;
+      if (hasImages) {
+        result.timings_ms.binary_upload_ms = Math.max(0, performance.now() - transferStarted - retryMs);
+        result.timings_ms.office_operation_ms += retryMs;
+        if (retryMs) result.timings_ms.capture_retry_ms = retryMs;
+      }
       return result;
     }
     if (command.operation === 'read_cells') {

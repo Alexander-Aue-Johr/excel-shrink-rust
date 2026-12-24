@@ -1,0 +1,7 @@
+{
+  "source_workbook": "G:\\deltasieve-work\\post-icde2027\\cp-union-comparisons-20261221-8302\\worker-0\\case-001172\\comparison\\OR-rebuilt.xlsx",
+  "source_workbook_sha256": "76d8ab8857ed0371a44653c4097e28d09639b77b8e6cfa9afa089b62891d668c",
+  "source_part": "xl/worksheets/sheet2.xml",
+  "fixture_sha256": "2538fadd5157dc7b2be61f43ddfbcf0bfe874f6db4ff30aeb579857d99fa53e7",
+  "scope": "Actual saved MainMenu worksheet, including control compatibility anchors. Native geometry must be checked separately."
+}

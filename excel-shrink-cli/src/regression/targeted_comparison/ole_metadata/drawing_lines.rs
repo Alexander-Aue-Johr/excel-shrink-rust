@@ -10,12 +10,54 @@ use std::collections::BTreeMap;
 
 const DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing";
 const MAIN: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+// Six points is a bounded template limit, not a generic drawing envelope.
+const MAX_LINE_STROKE_EMUS: u64 = 76_200;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(in crate::regression::targeted_comparison) enum FrameKind {
+    Line,
+    ClippedZeroHeightTextBox,
+}
 
 #[derive(Debug, Serialize)]
 pub(in crate::regression::targeted_comparison) struct Frame {
+    pub kind: FrameKind,
     pub name: String,
     pub geometry: Geometry,
     pub stroke_points: f64,
+}
+
+impl Frame {
+    pub fn native_kind(&self) -> &'static str {
+        match self.kind {
+            FrameKind::Line => "GeometricShape",
+            // Excel exposes this imported rectangular textbox as a geometric shape.
+            FrameKind::ClippedZeroHeightTextBox => "GeometricShape",
+        }
+    }
+
+    pub fn matches_horizontal_geometry(&self, native: Geometry) -> bool {
+        match self.kind {
+            FrameKind::Line => native.left == self.geometry.left && native.width == self.geometry.width,
+            FrameKind::ClippedZeroHeightTextBox => {
+                same_emu_coordinate(native.left, self.geometry.left)
+                    && same_emu_coordinate(native.width, self.geometry.width)
+            }
+        }
+    }
+}
+
+/// The XML stores integer EMUs. PowerShell's JSON double serialization can lose
+/// trailing decimals after division by 12,700. Compare in the original unit; the
+/// capture envelope still contains the union of both measured representations.
+fn same_emu_coordinate(left: f64, right: f64) -> bool {
+    let left_emu = left * 12_700.0;
+    let right_emu = right * 12_700.0;
+    left_emu.is_finite() && right_emu.is_finite()
+        && left_emu >= 0.0 && right_emu >= 0.0
+        && left_emu <= (1_u64 << 52) as f64 && right_emu <= (1_u64 << 52) as f64
+        && left_emu.round() == right_emu.round()
 }
 
 struct Node {
@@ -45,6 +87,9 @@ fn number(node: &Node, key: &str) -> Result<u64> {
 }
 
 fn frame(nodes: BTreeMap<String, Node>) -> Result<Frame> {
+    if nodes.contains_key("sp/txBody") {
+        return clipped_zero_height_textbox(nodes);
+    }
     for (path, node) in &nodes {
         match path.as_str() {
             ""
@@ -109,7 +154,7 @@ fn frame(nodes: BTreeMap<String, Node>) -> Result<Frame> {
             "sp/spPr/prstGeom" => exact(node, &[("prst", "line")])?,
             "sp/spPr/ln" => {
                 ensure!(
-                    node.attrs.len() == 1 && (1..=12700).contains(&number(node, "w")?),
+                    node.attrs.len() == 1 && (1..=MAX_LINE_STROKE_EMUS).contains(&number(node, "w")?),
                     "Unsupported line stroke width"
                 );
             }
@@ -177,6 +222,7 @@ fn frame(nodes: BTreeMap<String, Node>) -> Result<Frame> {
     let offset = &nodes["sp/spPr/xfrm/off"];
     let extent = &nodes["sp/spPr/xfrm/ext"];
     Ok(Frame {
+        kind: FrameKind::Line,
         name: nodes["sp/nvSpPr/cNvPr"].attrs["name"].clone(),
         geometry: Geometry {
             left: number(offset, "x")? as f64 / 12700.0,
@@ -185,6 +231,183 @@ fn frame(nodes: BTreeMap<String, Node>) -> Result<Frame> {
             height: 0.0,
         },
         stroke_points: number(&nodes["sp/spPr/ln"], "w")? as f64 / 12700.0,
+    })
+}
+
+/// Only this effect-free, single-run textbox family is qualified. Its explicit
+/// vertical clipping is essential: native controls show that zero-height text
+/// with overflow enabled can still render. The caller must also match the whole
+/// native inventory and capture a padded envelope around the zero-height frame.
+fn clipped_zero_height_textbox(nodes: BTreeMap<String, Node>) -> Result<Frame> {
+    let mut required = std::collections::BTreeSet::from([
+        "",
+        "from",
+        "to",
+        "from/col",
+        "from/row",
+        "from/colOff",
+        "from/rowOff",
+        "to/col",
+        "to/row",
+        "to/colOff",
+        "to/rowOff",
+        "sp",
+        "sp/nvSpPr",
+        "sp/nvSpPr/cNvPr",
+        "sp/nvSpPr/cNvSpPr",
+        "sp/nvSpPr/cNvSpPr/spLocks",
+        "sp/spPr",
+        "sp/spPr/xfrm",
+        "sp/spPr/xfrm/off",
+        "sp/spPr/xfrm/ext",
+        "sp/spPr/prstGeom",
+        "sp/spPr/prstGeom/avLst",
+        "sp/spPr/solidFill",
+        "sp/spPr/solidFill/srgbClr",
+        "sp/spPr/ln",
+        "sp/spPr/ln/noFill",
+        "sp/txBody",
+        "sp/txBody/bodyPr",
+        "sp/txBody/lstStyle",
+        "sp/txBody/p",
+        "sp/txBody/p/pPr",
+        "sp/txBody/p/pPr/defRPr",
+        "sp/txBody/p/r",
+        "sp/txBody/p/r/rPr",
+        "sp/txBody/p/r/rPr/solidFill",
+        "sp/txBody/p/r/rPr/solidFill/srgbClr",
+        "sp/txBody/p/r/rPr/latin",
+        "sp/txBody/p/r/t",
+        "clientData",
+    ]);
+    for (path, node) in &nodes {
+        required.remove(path.as_str());
+        match path.as_str() {
+            ""
+            | "from"
+            | "to"
+            | "sp/nvSpPr"
+            | "sp/spPr/xfrm"
+            | "sp/spPr/prstGeom/avLst"
+            | "sp/spPr/solidFill"
+            | "sp/spPr/ln"
+            | "sp/spPr/ln/noFill"
+            | "sp/txBody"
+            | "sp/txBody/lstStyle"
+            | "sp/txBody/p"
+            | "sp/txBody/p/r"
+            | "sp/txBody/p/r/rPr/solidFill"
+            | "sp/txBody/p/r/t"
+            | "clientData"
+            | "sp/nvSpPr/cNvPr/extLst"
+            | "sp/spPr/extLst"
+            | "sp/spPr/extLst/ext/hiddenLine/solidFill"
+            | "sp/spPr/extLst/ext/hiddenLine/headEnd"
+            | "sp/spPr/extLst/ext/hiddenLine/tailEnd" => exact(node, &[])?,
+            "from/col" | "from/row" | "from/colOff" | "from/rowOff" | "to/col" | "to/row"
+            | "to/colOff" | "to/rowOff" => {
+                exact(node, &[])?;
+                let _: u32 = node.text.trim().parse()?;
+            }
+            "sp" => exact(node, &[("macro", ""), ("textlink", "")])?,
+            "sp/nvSpPr/cNvPr" => {
+                ensure!(
+                    node.attrs.len() == 2
+                        && node.attrs.contains_key("id")
+                        && node.attrs.get("name").is_some_and(|name| !name.is_empty()),
+                    "Unknown clipped textbox identity"
+                );
+                let _: u32 = node.attrs["id"].parse()?;
+            }
+            "sp/nvSpPr/cNvSpPr" => exact(node, &[("txBox", "1")])?,
+            "sp/nvSpPr/cNvSpPr/spLocks" => exact(node, &[("noChangeArrowheads", "1")])?,
+            "sp/spPr" => exact(node, &[("bwMode", "auto")])?,
+            "sp/spPr/xfrm/off" => {
+                ensure!(node.attrs.len() == 2, "Unknown clipped textbox offset");
+                number(node, "x")?;
+                number(node, "y")?;
+            }
+            "sp/spPr/xfrm/ext" => {
+                ensure!(
+                    node.attrs.len() == 2 && number(node, "cy")? == 0,
+                    "Clipped textbox must have exactly zero height"
+                );
+                number(node, "cx")?;
+            }
+            "sp/spPr/prstGeom" => exact(node, &[("prst", "rect")])?,
+            "sp/spPr/solidFill/srgbClr" => exact(node, &[("val", "FFFFFF")])?,
+            "sp/txBody/bodyPr" => exact(
+                node,
+                &[
+                    ("vertOverflow", "clip"),
+                    ("wrap", "square"),
+                    ("lIns", "27432"),
+                    ("tIns", "18288"),
+                    ("rIns", "0"),
+                    ("bIns", "18288"),
+                    ("anchor", "ctr"),
+                    ("upright", "1"),
+                ],
+            )?,
+            "sp/txBody/p/pPr" => exact(node, &[("algn", "l"), ("rtl", "0")])?,
+            "sp/txBody/p/pPr/defRPr" => exact(node, &[("sz", "1000")])?,
+            "sp/txBody/p/r/rPr" => exact(
+                node,
+                &[
+                    ("lang", "de-DE"),
+                    ("sz", "750"),
+                    ("b", "0"),
+                    ("i", "0"),
+                    ("u", "none"),
+                    ("strike", "noStrike"),
+                    ("baseline", "0"),
+                ],
+            )?,
+            "sp/txBody/p/r/rPr/solidFill/srgbClr"
+            | "sp/spPr/extLst/ext/hiddenLine/solidFill/srgbClr" => {
+                exact(node, &[("val", "000000")])?
+            }
+            "sp/txBody/p/r/rPr/latin" => exact(node, &[("typeface", "MetaNormalLF-Roman")])?,
+            "sp/nvSpPr/cNvPr/extLst/ext" => {
+                exact(node, &[("uri", "{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}")])?
+            }
+            "sp/nvSpPr/cNvPr/extLst/ext/creationId" => {
+                ensure!(
+                    node.attrs.len() == 1 && node.attrs.get("id").is_some_and(|id| id.len() <= 100),
+                    "Unknown clipped textbox creation metadata"
+                );
+            }
+            "sp/spPr/extLst/ext" => {
+                exact(node, &[("uri", "{91240B29-F687-4F45-9708-019B960494DF}")])?
+            }
+            "sp/spPr/extLst/ext/hiddenLine" => exact(node, &[("w", "9525")])?,
+            "sp/spPr/extLst/ext/hiddenLine/miter" => exact(node, &[("lim", "800000")])?,
+            _ => anyhow::bail!("Unsupported clipped textbox element {path}"),
+        }
+        ensure!(
+            path.starts_with("from/")
+                || path.starts_with("to/")
+                || path == "sp/txBody/p/r/t"
+                || node.text.trim().is_empty(),
+            "Unexpected clipped textbox text"
+        );
+    }
+    ensure!(
+        required.is_empty(),
+        "Incomplete clipped textbox template: {required:?}"
+    );
+    let offset = &nodes["sp/spPr/xfrm/off"];
+    let extent = &nodes["sp/spPr/xfrm/ext"];
+    Ok(Frame {
+        kind: FrameKind::ClippedZeroHeightTextBox,
+        name: nodes["sp/nvSpPr/cNvPr"].attrs["name"].clone(),
+        geometry: Geometry {
+            left: number(offset, "x")? as f64 / 12700.0,
+            top: number(offset, "y")? as f64 / 12700.0,
+            width: number(extent, "cx")? as f64 / 12700.0,
+            height: 0.0,
+        },
+        stroke_points: 0.0,
     })
 }
 
@@ -207,9 +430,9 @@ pub(super) fn read(bytes: &[u8]) -> Result<Vec<Frame>> {
         let local = std::str::from_utf8(tag.local())?;
         let expected_namespace = match local {
             "wsDr" | "twoCellAnchor" | "from" | "to" | "col" | "row" | "colOff" | "rowOff"
-            | "sp" | "nvSpPr" | "cNvPr" | "cNvSpPr" | "spPr" | "clientData" => DRAWING,
+            | "sp" | "nvSpPr" | "cNvPr" | "cNvSpPr" | "spPr" | "clientData" | "txBody" => DRAWING,
             "creationId" => "http://schemas.microsoft.com/office/drawing/2014/main",
-            "hiddenFill" => "http://schemas.microsoft.com/office/drawing/2010/main",
+            "hiddenFill" | "hiddenLine" => "http://schemas.microsoft.com/office/drawing/2010/main",
             _ => MAIN,
         };
         ensure!(
@@ -279,6 +502,78 @@ pub(super) fn read(bytes: &[u8]) -> Result<Vec<Frame>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const CLIPPED_TEXTBOX: &str = include_str!("fixtures/clipped-zero-height-textbox.xml");
+    const SIX_POINT_LINE: &str = include_str!("fixtures/energy-operations-six-point-line.xml");
+
+    #[test]
+    fn six_point_energy_line_retains_its_stroke_and_native_frame() -> Result<()> {
+        let frames = read(SIX_POINT_LINE.as_bytes())?;
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].name, "Line 2");
+        assert_eq!(frames[0].stroke_points, 6.0);
+        assert_eq!(frames[0].geometry, Geometry {
+            left: 0.75,
+            top: 0.0,
+            width: 729.75,
+            height: 0.0,
+        });
+        Ok(())
+    }
+
+    #[test]
+    fn wider_or_unmodeled_energy_lines_keep_the_fallback() {
+        for (before, after) in [
+            ("w=\"76200\"", "w=\"76201\""),
+            ("w=\"76200\"", "w=\"0\""),
+            ("cy=\"0\"", "cy=\"12700\""),
+            ("<a:headEnd/>", "<a:headEnd type=\"triangle\"/>"),
+            ("<a:round/>", "<a:round/><a:effectLst/>"),
+        ] {
+            assert!(SIX_POINT_LINE.contains(before), "Missing mutation {before}");
+            assert!(read(SIX_POINT_LINE.replace(before, after).as_bytes()).is_err(), "{after}");
+        }
+    }
+
+    #[test]
+    fn clipped_zero_height_textbox_keeps_a_padded_native_frame() -> Result<()> {
+        let frames = read(CLIPPED_TEXTBOX.as_bytes())?;
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].kind, FrameKind::ClippedZeroHeightTextBox);
+        assert_eq!(frames[0].native_kind(), "GeometricShape");
+        assert_eq!(frames[0].geometry.height, 0.0);
+        assert_eq!(frames[0].geometry.width, 168.75);
+        assert_eq!(frames[0].stroke_points, 0.0);
+        Ok(())
+    }
+
+    #[test]
+    fn clipped_textbox_rejects_overflow_positive_height_and_unmodeled_effects() {
+        for (before, after) in [
+            ("vertOverflow=\"clip\"", "vertOverflow=\"overflow\""),
+            ("vertOverflow=\"clip\"", "vertOverflow=\"ellipsis\""),
+            ("vertOverflow=\"clip\"", "unrecognized=\"clip\""),
+            ("cy=\"0\"", "cy=\"1\""),
+            ("<a:noFill/>", "<a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill>"),
+            ("<a:xfrm>", "<a:xfrm rot=\"60000\">"),
+            ("<a:lstStyle/>", "<a:lstStyle/><a:effectLst/>"),
+            ("drawing/2010/main", "drawing/2010/unknown"),
+        ] {
+            assert!(CLIPPED_TEXTBOX.contains(before), "Missing mutation {before}");
+            assert!(read(CLIPPED_TEXTBOX.replace(before, after).as_bytes()).is_err(), "{after}");
+        }
+    }
+
+    #[test]
+    #[ignore = "Requires CLIPPED_TRAFFIC_DRAWING with retained drawing193.xml"]
+    fn retained_traffic_lines_and_clipped_textbox_have_ten_frames() -> Result<()> {
+        let bytes = std::fs::read(std::env::var("CLIPPED_TRAFFIC_DRAWING")?)?;
+        let frames = read(&bytes)?;
+        assert_eq!(frames.len(), 10);
+        assert_eq!(frames.iter().filter(|frame| frame.kind == FrameKind::Line).count(), 9);
+        assert_eq!(frames[9].kind, FrameKind::ClippedZeroHeightTextBox);
+        Ok(())
+    }
 
     const LINE: &str = r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
       <xdr:twoCellAnchor>
@@ -385,7 +680,7 @@ mod tests {
             ("<a:xfrm>", "<a:xfrm flipH=\"1\">"),
             ("<a:headEnd/>", "<a:headEnd type=\"triangle\"/>"),
             ("<a:tailEnd/>", "<a:tailEnd type=\"arrow\"/>"),
-            ("w=\"10795\"", "w=\"12701\""),
+            ("w=\"10795\"", "w=\"76201\""),
             ("cy=\"0\"", "cy=\"12700\""),
             ("prst=\"line\"", "prst=\"rect\""),
             ("<a:noFill/>", "<a:noFill/><a:effectLst/>"),

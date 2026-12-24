@@ -91,6 +91,8 @@ pub struct RegressionCli {
 enum RegressionCommand {
     /// Compare saved cell values and formulas without opening Excel.
     CellAudit(cell_audit::Args),
+    /// Prepare an explicitly attributed filename-environment counterfactual pair.
+    FilenameControl(formula_trace::filename_control::Args),
     /// Prepare Check Performance artifacts in continuously refilled owned Excel workers.
     #[cfg(windows)]
     PerformancePrepare(legacy_conversion::performance::Args),
@@ -481,6 +483,7 @@ pub fn run(cli: RegressionCli) -> anyhow::Result<()> {
         #[cfg(windows)]
         RegressionCommand::PerformancePrepare(args) => legacy_conversion::performance::run(args),
         RegressionCommand::CellAudit(args) => cell_audit::run(args),
+        RegressionCommand::FilenameControl(args) => formula_trace::filename_control::run(args),
         RegressionCommand::Archive(args) => archive::run(args, console_log_level),
         RegressionCommand::Study(args) => archive::run_study(args, console_log_level),
         RegressionCommand::TargetedCompare(args) => targeted_comparison::run(args),

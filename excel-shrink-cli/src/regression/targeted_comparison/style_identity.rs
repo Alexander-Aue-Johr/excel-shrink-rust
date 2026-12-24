@@ -1,9 +1,11 @@
 //! Resolve cell-format indices without treating a table permutation as a visual change.
 use crate::regression::xml_views::{Attributes, Kind, Reader};
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
 
 mod components;
+mod editor_metadata;
+mod empty_fill;
 mod tables;
 
 /// Comparison-local styles for a wholly empty row. A horizontal fill alignment
@@ -157,11 +159,112 @@ pub(super) fn solid_fill_ids(bytes: &[u8]) -> Result<std::collections::BTreeSet<
 #[derive(Default)]
 pub(super) struct StyleIdentity {
     formats: Vec<[u8; 32]>,
+    pub solid_empty_style_identities: Vec<Option<u32>>,
     pub context: Vec<u8>,
     pub conditional_context: Vec<u8>,
+    pub editor_metadata_qualifications: Vec<&'static str>,
 }
 
 impl StyleIdentity {
+    pub fn is_resolved(&self) -> bool {
+        !self.formats.is_empty()
+    }
+
+    /// An applied alignment can override the column alignment; absent/implicit
+    /// alignment remains a residual capture, even for an explicit style zero.
+    pub fn explicit_alignment_indices(bytes: &[u8]) -> Result<std::collections::BTreeSet<usize>> {
+        let mut result = std::collections::BTreeSet::new();
+        let Some(table) = tables::Table::read(bytes, b"cellXfs", b"xf")? else {
+            return Ok(result);
+        };
+        for (index, range) in table.entries.iter().enumerate() {
+            let mut reader = Reader::<128>::new(&bytes[range.clone()])?;
+            let Some(root) = reader.next()? else { continue };
+            if !matches!(root.attr(b"applyAlignment")?, Some(b"1" | b"true")) {
+                continue;
+            }
+            let mut alignments = 0;
+            let mut supported = true;
+            while let Some(tag) = reader.next()? {
+                if tag.depth == 1 && tag.name == b"alignment" && tag.kind != Kind::End {
+                    alignments += 1;
+                    supported &= tag.kind == Kind::Empty;
+                }
+            }
+            if supported && alignments == 1 {
+                result.insert(index);
+            }
+        }
+        Ok(result)
+    }
+
+    pub fn all_format_rotations_are_zero(bytes: &[u8]) -> Result<bool> {
+        let Some(table) = tables::Table::read(bytes, b"cellXfs", b"xf")? else {
+            return Ok(false);
+        };
+        for range in &table.entries {
+            let mut reader = Reader::<128>::new(&bytes[range.clone()])?;
+            while let Some(tag) = reader.next()? {
+                if tag.name == b"alignment"
+                    && tag.kind != Kind::End
+                    && tag
+                        .attr(b"textRotation")?
+                        .is_some_and(|value| value != b"0")
+                {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// Compare a column-format change with only its Boolean wrapText removed.
+    /// Fonts, number formats, borders, alignment flags and all other bytes remain.
+    pub fn without_wrap_identity(&self, bytes: &[u8], wanted: &[u8]) -> Result<Option<String>> {
+        let Some(index) = self
+            .formats
+            .iter()
+            .position(|identity| hex(identity).as_slice() == wanted)
+        else {
+            return Ok(None);
+        };
+        let Some(table) = tables::Table::read(bytes, b"cellXfs", b"xf")? else {
+            return Ok(None);
+        };
+        let mut reader = Reader::<128>::new(&bytes[table.entries[index].clone()])?;
+        let mut removal = None;
+        while let Some(tag) = reader.next()? {
+            if tag.depth != 1 || tag.name != b"alignment" || tag.kind == Kind::End {
+                continue;
+            }
+            for attribute in Attributes::new(tag.attrs) {
+                let (name, value) = attribute?;
+                if name != b"wrapText" {
+                    continue;
+                }
+                if removal.is_some() || !matches!(value, b"0" | b"1" | b"false" | b"true") {
+                    return Ok(None);
+                }
+                let mut start = name.as_ptr() as usize - bytes.as_ptr() as usize;
+                while start > 0 && bytes[start - 1].is_ascii_whitespace() {
+                    start -= 1;
+                }
+                let end = value.as_ptr() as usize - bytes.as_ptr() as usize + value.len() + 1;
+                removal = Some(start..end);
+            }
+        }
+        let Some(range) = removal else {
+            return Ok(Some(self.index_text(index.to_string().as_bytes())?));
+        };
+        let mut normalized = bytes.to_vec();
+        normalized.drain(range);
+        let styles = Self::read(&normalized)?;
+        if !styles.is_resolved() {
+            return Ok(None);
+        }
+        Ok(Some(styles.index_text(index.to_string().as_bytes())?))
+    }
+
     /// Resolve applied formats through their base xf; unrelated named templates
     /// cannot change the identity of every cell or every conditional-format rule.
     pub fn read(bytes: &[u8]) -> Result<Self> {
@@ -181,17 +284,31 @@ impl StyleIdentity {
             .chain(names.iter())
             .chain(components.tables.iter())
             .collect();
-        let shared: [u8; 32] = Sha256::digest(tables::shared_context(bytes, &sections)).into();
-        let bases = Self::base_formats(bytes, bases.as_ref(), &components, shared)?;
+        let shared_context = editor_metadata::qualify(bytes, tables::shared_context(bytes, &sections))?;
+        let shared: [u8; 32] = Sha256::digest(&shared_context.bytes).into();
+        let base_identities = Self::base_formats(bytes, bases.as_ref(), &components, shared)?;
+        let mut empty_fill_qualified = false;
         let formats = cells
             .entries
             .iter()
             .map(|range| {
-                let entry = components.resolve(bytes, &bytes[range.clone()])?;
-                Self::resolved_format(&entry, &bases, shared)
+                let raw_entry = &bytes[range.clone()];
+                let qualified = empty_fill::without_redundant_flag(
+                    bytes, raw_entry, bases.as_ref(), &components.tables,
+                )?;
+                empty_fill_qualified |= qualified.is_some();
+                let entry = components.resolve(bytes, qualified.as_deref().unwrap_or(raw_entry))?;
+                Self::resolved_format(&entry, &base_identities, shared)
             })
             .collect::<Result<Vec<_>>>()?;
-        Ok(Self::from_resolved_formats(shared, formats))
+        let mut result = Self::from_resolved_formats(shared, formats);
+        result.solid_empty_style_identities = excel_shrink_core::styles::parse_xfs(bytes)?
+            .iter().map(|style| style.non_font_style_id).collect();
+        result.editor_metadata_qualifications = shared_context.qualifications;
+        if empty_fill_qualified {
+            result.editor_metadata_qualifications.push("redundant_empty_fill_apply_flag");
+        }
+        Ok(result)
     }
 
     fn raw_fallback(bytes: &[u8]) -> Self {
@@ -249,8 +366,8 @@ impl StyleIdentity {
         for identity in unique {
             result.context.extend_from_slice(&identity);
         }
-        // Input-dependent proofs use this context plus their actual cell changes.
-        // Input-independent and mixed proofs retain the complete format catalogue.
+        // Closed CF proofs use this context plus their actual input/layout
+        // dependencies. The complete catalogue remains in the content context.
         result.conditional_context.extend_from_slice(&shared);
         if let Some(default) = result.formats.first() {
             result.conditional_context.extend_from_slice(default);
@@ -270,16 +387,40 @@ impl StyleIdentity {
         self.visit_attributes(attrs, key, |bytes| hash.update(bytes))
     }
 
+    /// Coordinates are stored in the cell-stream key. Keeping their value out
+    /// of the payload fingerprint lets repeated blank formats compress together.
     /// Cells without an explicit s attribute still inherit the implicit default.
     pub fn hash_cell_attributes(&self, hash: &mut Sha256, attrs: &[u8]) -> Result<()> {
-        self.hash_attributes(hash, attrs, b"s")?;
+        let mut has_style = false;
+        let mut addresses = 0;
         for attribute in Attributes::new(attrs) {
-            if attribute?.0 == b"s" {
-                return Ok(());
+            let (name, value) = attribute?;
+            hash.update((name.len() as u64).to_le_bytes());
+            hash.update(name);
+            if name == b"r" {
+                addresses += 1;
+                ensure!(addresses == 1, "Duplicate cell address attribute");
+                hash.update(0u64.to_le_bytes());
+            } else if name == b"s" && !self.formats.is_empty() {
+                has_style = true;
+                let index: usize = std::str::from_utf8(value)?.parse()?;
+                let identity = self
+                    .formats
+                    .get(index)
+                    .context("Cell format index outside cellXfs")?;
+                hash.update((identity.len() as u64).to_le_bytes());
+                hash.update(identity);
+            } else {
+                has_style |= name == b"s";
+                hash.update((value.len() as u64).to_le_bytes());
+                hash.update(value);
             }
         }
-        if let Some(default) = self.formats.first() {
-            hash.update(default);
+        if !has_style {
+            if let Some(default) = self.formats.first() {
+                hash.update([255]);
+                hash.update(default);
+            }
         }
         Ok(())
     }

@@ -3,9 +3,9 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'TargetedSessionIdentity.psm1') -Force
 
 function Read-TargetedEmbeddedDialog {
-    <# .SYNOPSIS Read bounded accessible labels from an owned modal browser or modern Excel dialog. #>
+    <# .SYNOPSIS Read bounded accessible labels from an owned modal browser or Excel dialog. #>
     param($Entry, $Dialog)
-    if (-not $Dialog.IsModal -or $Dialog.ClassName -notin @('BasicEmbeddedBrowser', 'NUIDialog')) { return @() }
+    if (-not $Dialog.IsModal -or $Dialog.ClassName -notin @('BasicEmbeddedBrowser', 'NUIDialog', 'bosa_sdm_XL9')) { return @() }
     if (-not $Entry.ContainsKey('dialog_probe_clock')) {
         $Entry.dialog_probe_clock = [Diagnostics.Stopwatch]::StartNew()
         $Entry.dialog_probe_handle = 0L

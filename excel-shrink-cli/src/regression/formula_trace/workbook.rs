@@ -68,22 +68,42 @@ pub(super) fn read(path: &Path) -> Result<Workbook> {
 }
 
 pub(super) fn read_archive<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<Workbook> {
-    read_archive_selected(archive, None)
+    read_archive_selected(archive, None, None)
 }
 
 pub(super) fn read_selected(path: &Path, selected: &BTreeSet<Address>) -> Result<Workbook> {
     let mut archive = ZipArchive::new(File::open(path)?)?;
-    read_archive_selected(&mut archive, Some(selected))
+    read_archive_selected(&mut archive, Some(&|address| selected.contains(address)), None)
+}
+
+pub(super) fn read_ranges(path: &Path, ranges: &[(Address, Address)]) -> Result<Workbook> {
+    let mut archive = ZipArchive::new(File::open(path)?)?;
+    read_archive_selected(&mut archive, Some(&|address| {
+        ranges.iter().any(|range| super::inside(address, range))
+    }), None)
+}
+
+/// A bounded fallback for explanations whose paths stay within one worksheet.
+/// Shared-formula anchors outside the capture remain available on that sheet.
+pub(super) fn read_worksheet(path: &Path, sheet: &str) -> Result<Workbook> {
+    let mut archive = ZipArchive::new(File::open(path)?)?;
+    read_archive_selected(&mut archive, None, Some(sheet))
 }
 
 fn read_archive_selected<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
-    selected: Option<&BTreeSet<Address>>,
+    selected: Option<&dyn Fn(&Address) -> bool>,
+    worksheet: Option<&str>,
 ) -> Result<Workbook> {
     let mut budget = Budget::default();
     let strings = read_strings(archive, &mut budget)?;
     let mut result = Workbook::new();
+    let mut matched_worksheet = worksheet.is_none();
     for (sheet, part) in office_plan::formula_worksheet_parts(archive)? {
+        if worksheet.is_some_and(|selected_sheet| selected_sheet != sheet) {
+            continue;
+        }
+        matched_worksheet = true;
         read_sheet(
             archive.by_name(&part)?,
             &sheet,
@@ -93,6 +113,7 @@ fn read_archive_selected<R: Read + Seek>(
             selected,
         )?;
     }
+    ensure!(matched_worksheet, "Requested formula diagnostic worksheet is unavailable");
     Ok(result)
 }
 
@@ -158,7 +179,7 @@ fn read_sheet(
     strings: &[String],
     result: &mut Workbook,
     budget: &mut Budget,
-    selected: Option<&BTreeSet<Address>>,
+    selected: Option<&dyn Fn(&Address) -> bool>,
 ) -> Result<()> {
     let mut in_data = false;
     let mut current: Option<Pending> = None;
@@ -241,7 +262,7 @@ fn finish(
     anchors: &mut BTreeMap<u32, (Address, String)>,
     result: &mut Workbook,
     budget: &mut Budget,
-    selected: Option<&BTreeSet<Address>>,
+    selected: Option<&dyn Fn(&Address) -> bool>,
 ) -> Result<()> {
     if !pending.has_formula && pending.value.is_empty() && pending.inline.is_empty() {
         return Ok(());
@@ -249,7 +270,7 @@ fn finish(
     let address = pending.address.context("Diagnostic address missing")?;
     // Constant dependency leaves cannot lead to volatile formulas. Keep explicit
     // target cells so their changed values still receive an unresolved diagnosis.
-    if selected.is_some_and(|targets| !pending.has_formula && !targets.contains(&address)) {
+    if selected.is_some_and(|targets| !pending.has_formula && !targets(&address)) {
         return Ok(());
     }
     ensure!(

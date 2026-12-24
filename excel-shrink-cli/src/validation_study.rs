@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn readiness_requires_success_and_the_exact_study_identity() {
-        use std::io::{Read, Write};
+        use std::io::{BufRead, Write};
         use std::net::TcpListener;
         let output = std::env::temp_dir().join("expected-study");
         for (status, matching_root, expected) in
@@ -257,8 +257,19 @@ mod tests {
             });
             let server = std::thread::spawn(move || {
                 let (mut stream, _) = listener.accept().unwrap();
-                let mut request = [0; 1024];
-                stream.read(&mut request).unwrap();
+                stream
+                    .set_read_timeout(Some(std::time::Duration::from_secs(1)))
+                    .unwrap();
+                // Closing after a partial request can reset TCP while the client
+                // is still writing its headers. The fixture must consume them.
+                {
+                    let mut reader = std::io::BufReader::new(&mut stream);
+                    let mut request = Vec::new();
+                    while !request.ends_with(b"\r\n\r\n") {
+                        assert!(reader.read_until(b'\n', &mut request).unwrap() > 0);
+                        assert!(request.len() <= 1024);
+                    }
+                }
                 let body = serde_json::to_vec(&health).unwrap();
                 write!(
                     stream,

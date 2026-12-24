@@ -83,6 +83,66 @@ fn image_pair(directory: &Path) -> Result<(PathBuf, PathBuf)> {
 }
 
 #[test]
+fn compressed_xml_evidence_survives_cleanup_copy_and_reencoding_and_detects_tampering() -> Result<()> {
+    use std::io::{Read, Write};
+    let fixture = Fixture::new()?;
+    let raw = fixture.directory("raw-xml")?;
+    let (left, right) = image_pair(&raw)?;
+    let changes = raw.join("00.jsonl.gz");
+    let expected = b"{\"schema\":1}\n[\"Data\",\"A1\",\"before\",\"after\"]\n";
+    let mut encoder = flate2::write::GzEncoder::new(fs::File::create(&changes)?, flate2::Compression::new(6));
+    encoder.write_all(expected)?;
+    encoder.finish()?;
+    let mut report = report_with_pair(&left, &right);
+    report["transitions"] = json!([{"changes_file":changes,"change_count":1}]);
+    write_report(&raw, &report)?;
+    let retained = fixture.0.join("retained-xml");
+    package_comparison(&raw, &retained)?;
+    fs::remove_dir_all(&raw)?;
+    verify_comparison(&retained)?;
+    let copied = fixture.0.join("copied-xml");
+    package_comparison(&retained, &copied)?;
+    let reencoded = fixture.0.join("reencoded-xml");
+    evidence::reencode_verified_package(&copied, &reencoded)?;
+    for directory in [&retained, &copied, &reencoded] {
+        verify_comparison(directory)?;
+        let report = read_json_file(&directory.join("report.json"))?;
+        let relative = report["transitions"][0]["changes_file"].as_str().unwrap();
+        assert!(relative.starts_with("xml-changes/"));
+        let mut decoded = Vec::new();
+        flate2::read::GzDecoder::new(fs::File::open(directory.join(relative))?).read_to_end(&mut decoded)?;
+        assert_eq!(decoded, expected);
+    }
+    let report = read_json_file(&copied.join("report.json"))?;
+    fs::write(copied.join(report["transitions"][0]["changes_file"].as_str().unwrap()), b"damaged")?;
+    assert!(verify_comparison(&copied).is_err());
+    Ok(())
+}
+
+#[test]
+fn invalid_or_external_xml_evidence_cannot_publish_a_bundle() -> Result<()> {
+    let fixture = Fixture::new()?;
+    let raw = fixture.directory("raw-invalid-xml")?;
+    let (left, right) = image_pair(&raw)?;
+    let changes = raw.join("broken.jsonl.gz");
+    fs::write(&changes, b"invalid gzip")?;
+    let mut report = report_with_pair(&left, &right);
+    report["transitions"] = json!([{"changes_file":changes}]);
+    write_report(&raw, &report)?;
+    let invalid = fixture.0.join("invalid-xml");
+    assert!(package_comparison(&raw, &invalid).is_err());
+    assert!(!invalid.join("bundle.json").exists());
+    let outside = fixture.0.join("outside.jsonl.gz");
+    fs::write(&outside, b"outside evidence")?;
+    report["transitions"][0]["changes_file"] = json!(outside);
+    write_report(&raw, &report)?;
+    let external = fixture.0.join("external-xml");
+    assert!(package_comparison(&raw, &external).is_err());
+    assert!(!external.join("bundle.json").exists());
+    Ok(())
+}
+
+#[test]
 fn package_survives_workbook_and_scratch_removal_with_shared_exact_pixel_mask() -> Result<()> {
     let fixture = Fixture::new()?;
     let raw = fixture.directory("raw")?;
@@ -575,4 +635,22 @@ fn failed_pair_keeps_inventory_after_source_workbooks_are_unavailable() -> Resul
     assert_eq!(catalog["books"][0]["sheets"].as_array().unwrap().len(), 2);
     assert_eq!(catalog["books"][0]["observations"][0]["status"], "failed");
     Ok(())
+}
+
+
+#[test]
+fn legacy_overlap_only_extent_is_a_reviewable_report_difference() {
+    assert!(is_difference(&json!({
+        "pixels_compared": true,
+        "pixels_differ": false,
+        "capture_extent_ignored": true,
+    })));
+    assert!(!is_difference(&json!({
+        "pixels_compared": true,
+        "blank_margin_ignored": true,
+    })));
+    assert!(!is_difference(&json!({
+        "pixels_compared": true,
+        "empty_geometry_ignored": true,
+    })));
 }

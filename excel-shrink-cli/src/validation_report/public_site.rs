@@ -236,6 +236,7 @@ fn project_metadata(value: &mut Value, pointer: &str, omissions: &mut Vec<Value>
                     key.as_str(),
                     "comparisons"
                         | "formula_diagnostics"
+                        | "background_extent_diagnostics"
                         | "chart_dependencies"
                         | "conditional_formatting"
                 ) {

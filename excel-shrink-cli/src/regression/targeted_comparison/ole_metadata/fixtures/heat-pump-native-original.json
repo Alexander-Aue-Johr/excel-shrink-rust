@@ -1,0 +1,292 @@
+{
+  "objects": [
+    {
+      "geometry": {
+        "height": 261,
+        "left": 887.25,
+        "top": 63.75,
+        "width": 228.75
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 19",
+      "rotation": 0,
+      "shape_id": "{D2DA567B-632B-4C28-A65E-0B9921A0E633}"
+    },
+    {
+      "geometry": {
+        "height": 90.75,
+        "left": 892.5,
+        "top": 90,
+        "width": 74.25
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 1",
+      "rotation": 0,
+      "shape_id": "{4490C399-5D44-4CC7-A4DF-DC91C2718175}"
+    },
+    {
+      "geometry": {
+        "height": 90,
+        "left": 753.75,
+        "top": 90,
+        "width": 99
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 4",
+      "rotation": 0,
+      "shape_id": "{60D4CB6E-362F-428C-9E9F-1CDB5E9CA4A3}"
+    },
+    {
+      "geometry": {
+        "height": 0,
+        "left": 852.75,
+        "top": 143.625039370079,
+        "width": 39.75
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 6",
+      "rotation": 0,
+      "shape_id": "{FE2ABD04-3044-491F-93C3-96EA2AD07922}"
+    },
+    {
+      "geometry": {
+        "height": 88.5,
+        "left": 1019.25,
+        "top": 218.25,
+        "width": 74.25
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 15",
+      "rotation": 0,
+      "shape_id": "{D7242D4B-2B2E-4058-ADEA-99A36FD0483A}"
+    },
+    {
+      "geometry": {
+        "height": 89.25,
+        "left": 990.75,
+        "top": 415.5,
+        "width": 74.25
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 20",
+      "rotation": 0,
+      "shape_id": "{BADEB774-7A70-4A39-BE7A-A1A830EE8343}"
+    },
+    {
+      "geometry": {
+        "height": 108.75,
+        "left": 1027.87503937008,
+        "top": 306.75,
+        "width": 28.5
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 23",
+      "rotation": 0,
+      "shape_id": "{0D81952A-4146-4FE6-B4A8-F042B64D8F3E}"
+    },
+    {
+      "geometry": {
+        "height": 111,
+        "left": 1156.5,
+        "top": 186,
+        "width": 74.25
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 24",
+      "rotation": 0,
+      "shape_id": "{0C249164-95C6-49CB-9D3E-41D931DC6A58}"
+    },
+    {
+      "geometry": {
+        "height": 96.75,
+        "left": 1093.5,
+        "top": 208.125039370079,
+        "width": 63
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 25",
+      "rotation": 0,
+      "shape_id": "{1DCF5DD0-52A0-42AE-B4C2-3EE594D0FA7A}"
+    },
+    {
+      "geometry": {
+        "height": 111.75,
+        "left": 893.25,
+        "top": 195,
+        "width": 119.25
+      },
+      "kind": "GeometricShape",
+      "name": "TextBox 33",
+      "rotation": 0,
+      "shape_id": "{4B0AE5AD-5C8A-4094-A19E-6BEF43A2711D}"
+    },
+    {
+      "geometry": {
+        "height": 0,
+        "left": 966.75,
+        "top": 143.625039370079,
+        "width": 52.5
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 36",
+      "rotation": 0,
+      "shape_id": "{F911C84F-2553-4DEC-AE73-CDD58316E043}"
+    },
+    {
+      "geometry": {
+        "height": 264.75,
+        "left": 1051.12503937008,
+        "top": -53.2499212598425,
+        "width": 21.75
+      },
+      "kind": "Line",
+      "name": "Elbow Connector 52",
+      "rotation": 90,
+      "shape_id": "{ED8C2EFE-B6B2-4674-809F-C886B491311C}"
+    },
+    {
+      "geometry": {
+        "height": 89.25,
+        "left": 1115.25,
+        "top": 415.5,
+        "width": 74.25
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 57",
+      "rotation": 0,
+      "shape_id": "{BBD74000-73DF-4D65-BF82-577B0CB3D636}"
+    },
+    {
+      "geometry": {
+        "height": 108.75,
+        "left": 1056.37503937008,
+        "top": 306.75,
+        "width": 96
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 59",
+      "rotation": 0,
+      "shape_id": "{6EB54B63-99B0-40A2-B1ED-3CE678809DB5}"
+    },
+    {
+      "geometry": {
+        "height": 103.5,
+        "left": 756,
+        "top": 203.25,
+        "width": 81.75
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 62",
+      "rotation": 0,
+      "shape_id": "{CEF7FA57-E8E1-46DC-A989-92F51D05287C}"
+    },
+    {
+      "geometry": {
+        "height": 21,
+        "left": 793.125039370079,
+        "top": 182.25,
+        "width": 136.874960629921
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 63",
+      "rotation": 0,
+      "shape_id": "{1A19AF08-C00F-4657-A462-0DAC2AECF565}"
+    },
+    {
+      "geometry": {
+        "height": 89.25,
+        "left": 867,
+        "top": 415.5,
+        "width": 74.25
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 67",
+      "rotation": 0,
+      "shape_id": "{F93F860E-9E60-4493-9C30-BA15A3987127}"
+    },
+    {
+      "geometry": {
+        "height": 310.125039370079,
+        "left": 753.749921259842,
+        "top": 143.624960629921,
+        "width": 113.25
+      },
+      "kind": "Line",
+      "name": "Elbow Connector 73",
+      "rotation": 180,
+      "shape_id": "{F6AE9D9B-3C26-4E91-B1FA-F5BD265FAC9C}"
+    },
+    {
+      "geometry": {
+        "height": 90.75,
+        "left": 1019.25,
+        "top": 90,
+        "width": 74.25
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 84",
+      "rotation": 0,
+      "shape_id": "{E1DE138C-372E-45E4-9BB6-879596499EE8}"
+    },
+    {
+      "geometry": {
+        "height": 37.5,
+        "left": 1056.37503937008,
+        "top": 180.75,
+        "width": 0
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 90",
+      "rotation": 0,
+      "shape_id": "{B00F8E22-C0CE-4973-8D38-D62674A990BD}"
+    },
+    {
+      "geometry": {
+        "height": 87.75,
+        "left": 1152.75,
+        "top": 68.25,
+        "width": 83.25
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 108",
+      "rotation": 0,
+      "shape_id": "{8EFE712D-6ED5-4B9E-B7A8-E3FA8D808BF0}"
+    },
+    {
+      "geometry": {
+        "height": 48.75,
+        "left": 1158,
+        "top": 342.75,
+        "width": 84.75
+      },
+      "kind": "GeometricShape",
+      "name": "Rectangle 113",
+      "rotation": 0,
+      "shape_id": "{FC322705-E01E-4707-A21C-48946DCB787E}"
+    },
+    {
+      "geometry": {
+        "height": 0,
+        "left": 1115.25,
+        "top": 354.75,
+        "width": 42.75
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 116",
+      "rotation": 0,
+      "shape_id": "{84CF5399-3690-4D37-875F-503B37847EC2}"
+    },
+    {
+      "geometry": {
+        "height": 30,
+        "left": 1193.62503937008,
+        "top": 156,
+        "width": 0.75
+      },
+      "kind": "Line",
+      "name": "Straight Arrow Connector 121",
+      "rotation": 0,
+      "shape_id": "{84700D11-A690-4794-8F4D-E2329B32894E}"
+    }
+  ]
+}

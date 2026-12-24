@@ -350,6 +350,7 @@ function appendScientificContext(content, report) {
     state_decisions: report.state_decisions, content_coverage: report.content_coverage,
   }));
   for (const [field, title] of [
+    ['shared_string_append_checks', 'Shared-string append layout decisions'],
     ['height_checks', 'Row-height observations'], ['conditional_formatting', 'Conditional-formatting decisions'],
     ['formula_diagnostics', 'Recorded formula diagnostics'], ['transitions', 'Recorded XML transitions'],
   ]) {

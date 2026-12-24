@@ -2,31 +2,65 @@
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'TargetedSessionIdentity.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'WorkbookPool.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'TargetedChartWarningMonitor.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'TargetedChartGroups.psm1') -Force
+
+function Test-TargetedChartPng {
+    param([string]$Path)
+    if (-not ('CapturePng' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot 'CapturePng.cs')
+    }
+    return [CapturePng]::IsCompleteFile($Path)
+}
 
 function Invoke-OwnedChartOperation {
-    <# .SYNOPSIS
-    Borrows the exact resident application and releases every COM reference after one operation.
-    #>
+    <# .SYNOPSIS Borrow the owned workbook and preserve both operation and cleanup errors. #>
     param($Entry, [scriptblock]$Operation)
-    $scope = [CaptureErrorChecking]::TryDisable($Entry.process, (Get-TargetedSessionDesktop $Entry))
-    if ($null -eq $scope) { throw 'Owned Excel has no accessible workbook window.' }
+    $guard = Enter-TargetedChartWarningScope $Entry
+    $scope = $null
     $excel = $null
     $book = $null
     $charts = $null
+    $result = $null
+    $failures = [Collections.Generic.List[Management.Automation.ErrorRecord]]::new()
     try {
+        $unavailableReason = $null
+        $scope = [CaptureErrorChecking]::TryDisable(
+            $Entry.process, (Get-TargetedSessionDesktop $Entry), [ref]$unavailableReason)
+        if ($null -eq $scope) {
+            throw "Could not acquire the owned Excel application for chart capture: $unavailableReason"
+        }
         $excel = $scope.GetOwnedApplication()
         $book = $excel.ActiveWorkbook
         if ($book.FullName -ne $Entry.staged) { throw 'Unexpected chart-sheet workbook.' }
         $charts = $book.Charts
-        & $Operation $book $charts
+        $result = & $Operation $book $charts
+    } catch {
+        $failures.Add($_)
     } finally {
         foreach ($reference in @($charts, $book, $excel)) {
-            if ($null -ne $reference -and [Runtime.InteropServices.Marshal]::IsComObject($reference)) {
-                [void][Runtime.InteropServices.Marshal]::ReleaseComObject($reference)
-            }
+            try {
+                if ($null -ne $reference -and [Runtime.InteropServices.Marshal]::IsComObject($reference)) {
+                    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($reference)
+                }
+            } catch { $failures.Add($_) }
         }
-        $scope.Dispose()
+        try {
+            if ($null -ne $scope) { $scope.Dispose() }
+        } catch { $failures.Add($_) }
+        try {
+            Exit-TargetedChartWarningScope $Entry $guard
+        } catch { $failures.Add($_) }
     }
+    if ($failures.Count -gt 0) {
+        $details = @($failures | ForEach-Object { $_.ToString() + ' ' + $_.ScriptStackTrace }) -join '; '
+        throw [InvalidOperationException]::new($details, $failures[0].Exception)
+    }
+    if ($result -is [Collections.IDictionary] -and $result.Contains('geometry') -and
+        $Entry.native_chart_warning_observations.Count -gt 0) {
+        $result['warning_acknowledgements'] = @($Entry.native_chart_warning_observations)
+    }
+    return $result
 }
 
 function Get-TargetedChartSheets {
@@ -59,9 +93,22 @@ function Get-TargetedChartSheets {
     }
 }
 
+function Export-TargetedChartPng {
+    <# .SYNOPSIS Export at most ten times, accepting only a complete PNG. #>
+    param($Chart, [string]$Path)
+    [void]$Chart.Refresh()
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        Start-Sleep -Milliseconds 200
+        $exported = $Chart.Export($Path, 'PNG', $false)
+        if ($exported -and (Test-TargetedChartPng $Path)) { return $true }
+        [void]$Chart.Refresh()
+    }
+    return $false
+}
+
 function Export-TargetedChartSheet {
     <# .SYNOPSIS
-    Exports a chart sheet at a consistent viewport, restoring the previous view without saving.
+    Exports the owned chart, restoring the active sheet without saving UI state.
     #>
     param($Entry, $Command)
     if ($Entry.pooled) {
@@ -71,78 +118,66 @@ function Export-TargetedChartSheet {
     Invoke-OwnedChartOperation $Entry {
         param($Book, $Charts)
         $chart = $null
-        $active = $null
-        $windows = $null
-        $window = $null
         $area = $null
         $page = $null
-        $view = $null
-        $visibility = $null
-        $chartView = $null
+        $previousSheet = $null
+        $directFailure = $null
+        $activationReason = $null
+        $result = $null
+        $failures = [Collections.Generic.List[Management.Automation.ErrorRecord]]::new()
         try {
-            $active = $Book.ActiveSheet
             $chart = $Charts.Item($Command.chart)
             $visibility = $chart.Visible
-            $windows = $Book.Windows
-            $window = $windows.Item(1)
-            $view = @{state=$window.WindowState; width=$window.Width; height=$window.Height;
-                left=$window.Left; top=$window.Top}
-            $chartView = @{size_with_window=$chart.SizeWithWindow; zoom=$null}
-            $chart.SizeWithWindow = $true # Apply the requested viewport before exporting.
-            $window.WindowState = -4143 # xlNormal: each state must use the same export viewport.
-            $window.Left = 0
-            $window.Top = 0
-            $window.Width = 1000
-            $window.Height = 750
-            if ($visibility -ne -1) { $chart.Visible = -1 } # xlSheetVisible, restored without saving.
-            $chart.Activate()
-            $chartView.zoom = $window.Zoom
-            $window.Zoom = 100
             $page = $chart.PageSetup
-            $chartView.chart_size = $page.ChartSize
-            $page.ChartSize = 1 # xlFullPage: detach printable chart size from the current pane layout.
-            $area = $chart.ChartArea
-            $chart.Refresh()
+            $chartSize = $page.ChartSize
+            # Keep the direct route: activating some EGI charts can block redraw.
+            # Only the known argument failure or incomplete PNG permits recovery.
             $complete = $false
-            # Excel can report true while creating an empty file before the first render.
-            # The Rust command deadline also bounds any blocked COM call.
-            for ($attempt = 0; $attempt -lt 10; $attempt++) {
-                Start-Sleep -Milliseconds 200
-                $exported = $chart.Export($Command.output, 'PNG', $false)
-                if ($exported -and [IO.File]::Exists($Command.output) -and
-                    (Get-Item -LiteralPath $Command.output).Length -gt 0) {
-                    $complete = $true
-                    break
-                }
-                $chart.Refresh()
+            try {
+                $complete = Export-TargetedChartPng $chart $Command.output
+            } catch {
+                if ($visibility -ne -1 -or $_.Exception.GetBaseException().HResult -ne -2147024809) { throw }
+                $directFailure = $_
+                $activationReason = 'direct_export_invalid_argument'
             }
-            if (-not $complete) { throw 'Chart-sheet export did not produce a nonempty image.' }
-            @{path=$Command.output; geometry=@{width=$area.Width; height=$area.Height;
-                visibility=$visibility; page_chart_size=$chartView.chart_size}}
+            if (-not $complete -and $visibility -eq -1) {
+                if ($null -eq $activationReason) { $activationReason = 'direct_export_incomplete_png' }
+                $previousSheet = $Book.ActiveSheet
+                [void]$chart.Activate()
+                $complete = Export-TargetedChartPng $chart $Command.output
+            }
+            if (-not $complete) { throw 'Chart-sheet export did not produce a complete PNG.' }
+            $area = $chart.ChartArea
+            $method = if ($null -ne $previousSheet) {
+                'native-activated-chart-sheet-v2'
+            } else {
+                'native-unactivated-chart-sheet-v1'
+            }
+            $geometry = @{width=$area.Width; height=$area.Height;
+                visibility=$visibility; page_chart_size=$chartSize;
+                export_method=$method}
+            if ($null -ne $previousSheet) { $geometry.activation_reason = $activationReason }
+            $result = @{path=$Command.output; geometry=$geometry}
+        } catch {
+            $failures.Add($_)
         } finally {
             try {
-                if ($null -ne $chartView) {
-                    if ($chartView.ContainsKey('chart_size')) { $page.ChartSize = $chartView.chart_size }
-                    if ($null -ne $chartView.zoom) { $window.Zoom = $chartView.zoom }
-                    $chart.SizeWithWindow = $chartView.size_with_window
-                }
-                if ($null -ne $view) {
-                    $window.Width = $view.width
-                    $window.Height = $view.height
-                    $window.Left = $view.left
-                    $window.Top = $view.top
-                    $window.WindowState = $view.state
-                }
-                if ($null -ne $active) { $active.Activate() }
-                if ($null -ne $visibility) { $chart.Visible = $visibility }
-            } finally {
-                foreach ($reference in @($page, $area, $window, $windows, $chart, $active)) {
+                if ($null -ne $previousSheet) { [void]$previousSheet.Activate() }
+            } catch { $failures.Add($_) }
+            foreach ($reference in @($previousSheet, $page, $area, $chart)) {
+                try {
                     if ($null -ne $reference -and [Runtime.InteropServices.Marshal]::IsComObject($reference)) {
                         [void][Runtime.InteropServices.Marshal]::ReleaseComObject($reference)
                     }
-                }
+                } catch { $failures.Add($_) }
             }
         }
+        if ($failures.Count -gt 0) {
+            if ($null -ne $directFailure) { $failures.Insert(0, $directFailure) }
+            $details = @($failures | ForEach-Object { $_.ToString() + ' ' + $_.ScriptStackTrace }) -join '; '
+            throw [InvalidOperationException]::new($details, $failures[0].Exception)
+        }
+        return $result
     }
 }
 
@@ -153,8 +188,14 @@ function Export-TargetedEmbeddedChart {
     #>
     param($Entry, $Command)
     if ($Entry.pooled) {
-        return (Invoke-ResidentPoolCommand $Entry 'export_chart' $Command.output `
-            @{chart_kind='embedded';sheet=$Command.sheet;chart=$Command.chart;chart_index=$Command.chart_index}).result
+        $parameters = @{
+            chart_kind = 'embedded'
+            sheet = $Command.sheet
+            chart = $Command.chart
+            chart_index = $Command.chart_index
+        }
+        $response = Invoke-ResidentPoolCommand $Entry 'export_chart' $Command.output $parameters
+        return $response.result
     }
     Invoke-OwnedChartOperation $Entry {
         param($Book, $Charts)
@@ -164,6 +205,7 @@ function Export-TargetedEmbeddedChart {
         $object = $null
         $chart = $null
         $visibility = $null
+        $exportError = $null
         try {
             $active = $Book.ActiveSheet
             $sheet = $Book.Worksheets.Item($Command.sheet)
@@ -184,26 +226,41 @@ function Export-TargetedEmbeddedChart {
             if ($object.Width -eq 0 -or $object.Height -eq 0) {
                 return @{non_rendering=$true; reason='zero-area-chart'; geometry=$geometry}
             }
+            $group = Get-TargetedChartGroup $object
+            if ($null -ne $group) {
+                $group.native_pid = $Entry.process.Id
+                $group.native_started_ms = ([DateTimeOffset]$Entry.process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
+                return @{group_capture=$group}
+            }
+            $chart = $object.Chart
+            if ($null -eq $chart) { throw 'Embedded chart reference unavailable before activation.' }
             if ($visibility -ne -1) { $sheet.Visible = -1 }
             $sheet.Activate()
-            # Activation materializes charts whose export stays empty after refresh alone.
-            [void]$object.Activate()
-            $chart = $object.Chart
-            $chart.Refresh()
+            # Export directly: chart selection or Refresh can raise a modal before export starts.
             for ($attempt = 0; $attempt -lt 10; $attempt++) {
                 Start-Sleep -Milliseconds 200
                 $exported = $chart.Export($Command.output, 'PNG', $false)
-                if ($exported -and [IO.File]::Exists($Command.output) -and
-                    (Get-Item -LiteralPath $Command.output).Length -gt 0) {
+                if ($exported -and (Test-TargetedChartPng $Command.output)) {
                     return @{path=$Command.output; geometry=$geometry}
                 }
-                $chart.Refresh()
             }
-            throw 'Embedded chart export did not produce a nonempty image.'
+            throw 'Embedded chart export did not produce a complete PNG.'
+        } catch {
+            $exportError = $_
+            throw
         } finally {
             try {
                 if ($null -ne $active) { $active.Activate() }
                 if ($null -ne $visibility) { $sheet.Visible = $visibility }
+            } catch {
+                if ($null -ne $exportError) {
+                    throw [AggregateException]::new(
+                        ('Embedded export failed: ' + $exportError.ToString() +
+                         ' [export stack: ' + $exportError.ScriptStackTrace +
+                         ']; active-sheet restoration failed: ' + $_.ToString()),
+                        [Exception[]]@($exportError.Exception, $_.Exception))
+                }
+                throw
             } finally {
                 foreach ($reference in @($chart, $object, $objects, $sheet, $active)) {
                     if ($null -ne $reference -and [Runtime.InteropServices.Marshal]::IsComObject($reference)) {

@@ -76,6 +76,10 @@ fn inspect_content_bounds(before: &Snapshot, after: &Snapshot, limit: usize) -> 
                     json!({
                         "visual_bounds":sheet.visual_bounds,
                         "background_tail_sampling":sheet.background_tail_sampling,
+                        "custom_properties_background_qualified":sheet.custom_properties_background_qualified,
+                        "unpainted_blank_row_tail_excluded":sheet.unpainted_blank_row_tail_excluded,
+                        "solid_empty_row_tail_excluded":sheet.solid_empty_row_tail_excluded,
+                        "default_column_width_shadowed":sheet.default_column_width_shadowed,
                         "recorded_rebuild_blockers":sheet.rebuild_blockers,
                     })
                 })
@@ -108,6 +112,9 @@ fn inspect_layout(before: &Snapshot, after: &Snapshot, limit: usize) -> Result<s
                 "sheet":name,
                 "defaults_changed":left.defaults != right.defaults,
                 "unmodeled_sheet_layout_changed":left.cf_layout != right.cf_layout,
+                "drawing_package_dependencies_changed":left.object_dependencies != right.object_dependencies,
+                "external_graphics_before":left.object_dependencies.external_graphics,
+                "external_graphics_after":right.object_dependencies.external_graphics,
                 "content_envelope":bounds.envelope(name),
                 "background_tail_sampling_before":left.background_tail_sampling,
                 "background_tail_sampling_after":right.background_tail_sampling,
@@ -141,6 +148,7 @@ mod tests {
             sheets: [("Data".into(), sheet)].into(),
             context: "same".into(),
             layout_context: "same".into(),
+            stylesheet_editor_metadata: Vec::new(),
             cf_context: "same".into(),
             sheet_names: None,
             defined_names: None,
@@ -173,6 +181,7 @@ mod tests {
             sheets: [("Data".into(), sheet)].into(),
             context: "same".into(),
             layout_context: "same".into(),
+            stylesheet_editor_metadata: Vec::new(),
             cf_context: "same".into(),
             sheet_names: None,
             defined_names: None,

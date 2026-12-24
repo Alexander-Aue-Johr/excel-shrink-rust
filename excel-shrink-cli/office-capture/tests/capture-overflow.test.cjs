@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const {check, crop, decode, release, sameImage} = require('../web/capture-overflow.js');
 
 function overflowFixture(options = {}) {
-  let value = '';
-  let valueType = 'Empty';
+  const cellValues = new Map();
+  const cellKey = (row, column) => `${row}:${column}`;
   const writes = [];
   const canvases = [];
   const images = [], contexts = [], draws = [];
@@ -63,23 +63,42 @@ function overflowFixture(options = {}) {
 
   const range = {
     load() {},
-    get values() {return [[value]];},
+    cellRows() {
+      return Array.from({length: this.rowCount}, (_, row) =>
+        Array.from({length: this.columnCount}, (_, column) =>
+          cellValues.get(cellKey(this.rowIndex + row, this.columnIndex + column))
+            || {value: '', type: 'Empty'}));
+    },
+    get values() {return this.cellRows().map(row => row.map(cell => cell.value));},
     set values(cells) {
-      writes.push(...cells.map(row => row[0]));
-      if (cells[0][0] === ' ' && options.skipWrite) return;
-      value = cells[0][0];
-      valueType = 'String';
-      if (value === ' ' && options.resizeRowOnWrite !== undefined) rowHeights[options.resizeRowOnWrite] = 10;
+      assert.equal(cells.length, this.rowCount);
+      for (const [row, values] of cells.entries()) {
+        assert.equal(values.length, this.columnCount);
+        for (const [column, value] of values.entries()) {
+          writes.push(value);
+          if (value === ' ' && options.skipWrite) continue;
+          cellValues.set(cellKey(this.rowIndex + row, this.columnIndex + column),
+            {value, type: 'String'});
+          if (value === ' ' && options.resizeRowOnWrite !== undefined) {
+            rowHeights[options.resizeRowOnWrite] = 10;
+          }
+        }
+      }
     },
     clear(applyTo) {
       assert.equal(applyTo, 'Contents');
-      writes.push('');
-      if (options.skipRestore) return;
-      value = '';
-      valueType = 'Empty';
+      for (let row = 0; row < this.rowCount; row++) {
+        for (let column = 0; column < this.columnCount; column++) {
+          writes.push('');
+          if (!options.skipRestore) {
+            cellValues.delete(cellKey(this.rowIndex + row, this.columnIndex + column));
+          }
+        }
+      }
     },
-    get formulas() {return [[value === ' ' && options.formula ? '=" "' : value]];},
-    get valueTypes() {return [[valueType]];},
+    get formulas() {return this.values.map(row => row.map(value =>
+      value === ' ' && options.formula ? '=" "' : value));},
+    get valueTypes() {return this.cellRows().map(row => row.map(cell => cell.type));},
     hasSpill: false,
     format: {load() {}, textOrientation: 0},
     getMergedAreasOrNullObject() {return {load() {}, isNullObject: true};},
@@ -96,12 +115,16 @@ function overflowFixture(options = {}) {
           areas: {items: [{rowIndex: source.mergeFirst ?? row, rowCount: source.mergeRows}]}};}
       };
       const cell = Object.create(range);
+      Object.assign(cell, {rowIndex: row, columnIndex: column, rowCount: rows, columnCount: columns});
       cell.format = {load() {}, textOrientation: 0,
         get rowHeight() { return rowHeights[row]; },
         set rowHeight(height) { if (!options.skipHeightRestore) rowHeights[row] = height; }};
       return cell;
     },
-    getRange() {return {getImage() {return {value: value === ' ' ? 'blocked' : 'original'};}};}
+    getRange() {return {getImage() {
+      const blocked = [...cellValues.values()].some(cell => cell.value === ' ');
+      return {value: blocked ? 'blocked' : 'original'};
+    }};}
   };
   const office = fn => fn({sync: async () => {}, workbook: {worksheets: {getItem: () => worksheet}}});
   const geometry = {x: [0, 2, 6, 12], y: Array.from({length: rowCount + 1}, (_, i) => i * (options.pointRowHeight ?? 4)),
@@ -112,7 +135,8 @@ function overflowFixture(options = {}) {
     core: {r0: coreRows[0], r1: coreRows[1]}, cropY: (coreRows[0] - rawRows[0]) * 4,
     cropHeight: (coreRows[1] - coreRows[0]) * 4};
   return {run: () => check(office, 'Sheet1', geometry, tile, 0, 'original'), writes,
-    canvases, images, contexts, draws, rowHeights, pixelReads: () => pixelReads};
+    canvases, images, contexts, draws, rowHeights, pixelReads: () => pixelReads,
+    remainingCells: () => [...cellValues.entries()]};
 }
 
 test('overflow blockers accept literal values returned through formulas and restore the cells', async () => {
@@ -140,6 +164,7 @@ test('overflow candidates and change bands use rendered rows despite fractional 
     sourceContexts: {10: {mergeRows: 2}}});
   await merged.run();
   assert.deepEqual(merged.writes, [' ', ' ', '', '']);
+  assert.deepEqual(merged.remainingCells(), []);
 });
 
 test('overflow checks cover the whole merged source and restore every blocker', async () => {
@@ -147,6 +172,7 @@ test('overflow checks cover the whole merged source and restore every blocker', 
     sourceContexts: {1: {mergeRows: 3}}});
   await fixture.run();
   assert.deepEqual(fixture.writes, [' ', ' ', ' ', ' ', '', '', '', '']);
+  assert.deepEqual(fixture.remainingCells(), []);
 });
 
 test('connected merged source rows are checked before any blockers are written', async () => {
@@ -161,6 +187,7 @@ test('a merged source crossing the raw tile is fully blocked and restored withou
     sourceContexts: {2: {mergeFirst: 0, mergeRows: 5}}});
   assert.deepEqual(await fixture.run(), {retainProbe: true, rightEdge: false});
   assert.deepEqual(fixture.writes, [' ', ' ', ' ', ' ', ' ', '', '', '', '', '']);
+  assert.deepEqual(fixture.remainingCells(), []);
 });
 
 test('merged blockers restore auto-fitted rows outside the current image before the next tile', async () => {

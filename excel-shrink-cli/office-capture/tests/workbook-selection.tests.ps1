@@ -71,9 +71,9 @@ function Fixture([string]$ns, [string]$prefix, [bool]$withViews = $true) {
     $p = if ($prefix) { $prefix + ':' } else { '' }
     $declaration = if ($prefix) { 'xmlns:' + $prefix + '="' + $ns + '"' } else { 'xmlns="' + $ns + '"' }
     $relationships = if ($ns.StartsWith('http://purl.')) { 'http://purl.oclc.org/ooxml/officeDocument/relationships' } else { 'http://schemas.openxmlformats.org/officeDocument/2006/relationships' }
-    $views = '<@P@sheetViews><@P@sheetView workbookViewId="0" tabSelected="1" zoomScale="85"><@P@pane xSplit="1" ySplit="2" state="frozen"/><@P@selection activeCell="C4" sqref="C4"/></@P@sheetView><@P@sheetView workbookViewId="1" tabSelected="1"/></@P@sheetViews>'.Replace('@P@', $p)
+    $views = '<@P@sheetViews><@P@sheetView workbookViewId="0" tabSelected="1" view="pageBreakPreview" zoomScale="85"><@P@pane xSplit="1" ySplit="2" state="frozen"/><@P@selection activeCell="C4" sqref="C4"/></@P@sheetView><@P@sheetView workbookViewId="1" tabSelected="1"/></@P@sheetViews>'.Replace('@P@', $p)
     $workbookViews = if ($withViews) { '<@P@bookViews><@P@workbookView activeTab="0" firstSheet="0" xWindow="25" visibility="hidden"/><@P@workbookView activeTab="1" firstSheet="0" xWindow="50" visibility="veryHidden"/></@P@bookViews>' } else { '' }
-    $targetViews = if ($withViews) { '<@P@sheetViews><@P@sheetView workbookViewId="0" tabSelected="0" zoomScale="90"><@P@selection activeCell="B3" sqref="B3"/></@P@sheetView></@P@sheetViews>'.Replace('@P@', $p) } else { '' }
+    $targetViews = if ($withViews) { '<@P@sheetViews><@P@sheetView workbookViewId="0" tabSelected="0" view="pageLayout" zoomScale="90"><@P@selection activeCell="B3" sqref="B3"/></@P@sheetView></@P@sheetViews>'.Replace('@P@', $p) } else { '' }
     return @{
         '[Content_Types].xml' = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/worksheets/hidden.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/alpha.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/custom-name.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'
         'xl/workbook.xml' = ('<@P@workbook @DECLARE@ xmlns:rel="@REL@"><@P@workbookPr checkCompatibility="1" date1904="1" showObjects="all"/>@VIEWS@<@P@sheets><@P@sheet name="Hidden" sheetId="41" state="hidden" rel:id="rId8"/><@P@sheet name="Alpha" sheetId="3" rel:id="rId4"/><@P@sheet name="Target" sheetId="97" rel:id="rId12"/></@P@sheets><@P@definedNames><@P@definedName name="Test">Target!$A$1</@P@definedName></@P@definedNames></@P@workbook>'.Replace('@VIEWS@', $workbookViews).Replace('@P@', $p).Replace('@DECLARE@', $declaration).Replace('@REL@', $relationships))
@@ -105,10 +105,15 @@ try {
                 Assert-Equal $properties.GetAttribute('checkCompatibility') '0' 'Disable only the automatic compatibility check'
                 Assert-Equal $properties.GetAttribute('date1904') '1' 'Preserve the date system'
                 Assert-Equal $properties.GetAttribute('showObjects') 'all' 'Preserve object visibility'
-                foreach ($view in $book.SelectNodes('//*[local-name()="workbookView"]')) {
+                $windowViews = $book.SelectNodes('//*[local-name()="workbookView"]')
+                Assert-Equal $windowViews.Count 2 'Preserve every saved window record'
+                for ($windowIndex = 0; $windowIndex -lt $windowViews.Count; $windowIndex++) {
+                    $view = $windowViews[$windowIndex]
                     Assert-Equal $view.GetAttribute('activeTab') '2' 'Active ordinal must not be sheetId or filename'
-                    Assert-Equal $view.GetAttribute('visibility') 'visible' 'Private workbook windows must allow Office.js startup'
+                    $visibility = if ($windowIndex -eq 0) { 'visible' } else { 'hidden' }
+                    Assert-Equal $view.GetAttribute('visibility') $visibility 'Only the primary private capture window starts a taskpane'
                     Assert-Equal $view.GetAttribute('firstSheet') '0' 'Tab strip position must remain unchanged'
+                    Assert-Equal $view.GetAttribute('xWindow') $(if ($windowIndex -eq 0) { '25' } else { '50' }) 'Preserve window position metadata'
                 }
                 foreach ($name in $parts.Keys) {
                     if (-not $name.StartsWith('xl/worksheets/') -and $name -ne 'xl/workbook.xml') {
@@ -120,11 +125,15 @@ try {
                     $selected = $name.EndsWith('custom-name.xml')
                     foreach ($view in $after.SelectNodes('//*[local-name()="sheetView"]')) {
                         Assert-Equal $view.GetAttribute('tabSelected') $(if ($selected) { '1' } else { '0' }) 'Each workbook window must select only the target'
+                        Assert-Equal $view.GetAttribute('showGridLines') '0' 'Every capture window must hide gridlines before startup'
+                        if ($view.HasAttribute('view')) { Assert-Equal $view.GetAttribute('view') 'normal' 'Private worksheet windows must use normal view' }
                     }
                     Assert-Equal $after.SelectNodes('//*[local-name()="sheetView"]').Count 2 'Both workbook windows need consistent sheet views'
                     $beforeView = $before.SelectSingleNode('//*[local-name()="sheetView"][@workbookViewId="0"]')
                     $afterView = $after.SelectSingleNode('//*[local-name()="sheetView"][@workbookViewId="0"]')
                     $beforeView.RemoveAttribute('tabSelected'); $afterView.RemoveAttribute('tabSelected')
+                    $beforeView.RemoveAttribute('showGridLines'); $afterView.RemoveAttribute('showGridLines')
+                    $beforeView.RemoveAttribute('view'); $afterView.RemoveAttribute('view')
                     Assert-Equal (Semantic-Xml $afterView) (Semantic-Xml $beforeView) 'Zoom, panes and cell selections must be preserved'
                     foreach ($document in @($before, $after)) {
                         foreach ($node in @($document.SelectNodes('//*[local-name()="sheetViews" or local-name()="ignoredErrors"]'))) { [void]$node.ParentNode.RemoveChild($node) }
@@ -193,10 +202,76 @@ try {
     Assert-Equal $after.DocumentElement.LocalName 'chartsheet' 'A non-worksheet root must keep its sheet type'
     $view = $after.SelectSingleNode('//*[local-name()="sheetView"]')
     Assert-Equal $view.GetAttribute('tabSelected') '0' 'Chartsheet must not remain selected with the target'
+    Assert-Equal $view.HasAttribute('showGridLines') $false 'Chartsheet views must not acquire worksheet-only gridline attributes'
+    $addedView = $after.SelectSingleNode('//*[local-name()="sheetView"][@workbookViewId="1"]')
+    Assert-Equal $addedView.HasAttribute('showGridLines') $false 'New chartsheet window views must use only chartsheet attributes'
+    [void]$addedView.ParentNode.RemoveChild($addedView)
     $view.RemoveAttribute('tabSelected')
+    $view.RemoveAttribute('showGridLines')
     $before.SelectSingleNode('//*[local-name()="sheetView"]').RemoveAttribute('tabSelected')
     Assert-Equal (Semantic-Xml $after.DocumentElement) (Semantic-Xml $before.DocumentElement) 'Chartsheet metadata must otherwise remain unchanged'
     Remove-Item -LiteralPath $source -Force
+
+    foreach ($chartNamespace in @('http://schemas.openxmlformats.org/spreadsheetml/2006/main', 'http://purl.oclc.org/ooxml/spreadsheetml/main')) {
+        $source = Join-Path $root 'chart-without-views.xlsx'
+        $parts = Fixture $chartNamespace ''
+        $parts['xl/worksheets/hidden.xml'] = '<chartsheet xmlns="' + $chartNamespace + '"><sheetPr codeName="NoViews"/></chartsheet>'
+        $parts['[Content_Types].xml'] = $parts['[Content_Types].xml'].Replace('PartName="/xl/worksheets/hidden.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"', 'PartName="/xl/worksheets/hidden.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"')
+        New-Workbook $source $parts
+        Set-InitialWorksheet $source 3 $true
+        $prepared = Read-Parts $source
+        $chartDocument = Parse-Xml $prepared['xl/worksheets/hidden.xml']
+        $chartViews = $chartDocument.SelectNodes('//*[local-name()="sheetView"]')
+        Assert-Equal $chartViews.Count 2 'Missing chartsheet views must cover both workbook windows'
+        foreach ($chartView in $chartViews) {
+            Assert-Equal $chartView.HasAttribute('showGridLines') $false 'New chartsheet views cannot use worksheet-only attributes'
+            Assert-Equal $chartView.GetAttribute('tabSelected') '0' 'New chartsheet views must deselect the chart'
+            Assert-Equal $chartView.Attributes.Count 2 'New chartsheet views need only window identity and selection'
+        }
+        Remove-Item -LiteralPath $source -Force
+    }
+
+    $source = Join-Path $root 'chart-only-visible.xlsx'
+    $parts = Fixture 'http://schemas.openxmlformats.org/spreadsheetml/2006/main' ''
+    $parts['xl/worksheets/hidden.xml'] = '<chartsheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews></chartsheet>'
+    $parts['[Content_Types].xml'] = $parts['[Content_Types].xml'].Replace('PartName="/xl/worksheets/hidden.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"', 'PartName="/xl/worksheets/hidden.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"')
+    $workbook = Parse-Xml $parts['xl/workbook.xml']
+    $declared = $workbook.SelectNodes('//*[local-name()="sheets"]/*[local-name()="sheet"]')
+    $declared[0].RemoveAttribute('state')
+    $declared[1].SetAttribute('state', 'hidden')
+    $declared[2].SetAttribute('state', 'veryHidden')
+    $parts['xl/workbook.xml'] = $workbook.OuterXml
+    New-Workbook $source $parts
+    Assert-Equal ([CaptureWorkbook]::FindVisibleChartSheetIndex($source)) 1 'Chart-only startup keeps workbook-order indexes'
+    Set-InitialWorksheet $source 1 $true $true
+    $prepared = Read-Parts $source
+    $after = Parse-Xml $prepared['xl/workbook.xml']
+    $afterSheets = $after.SelectNodes('//*[local-name()="sheets"]/*[local-name()="sheet"]')
+    Assert-Equal $afterSheets[1].GetAttribute('state') 'hidden' 'Chart startup must not unhide a worksheet'
+    Assert-Equal $afterSheets[2].GetAttribute('state') 'veryHidden' 'Chart startup must preserve very-hidden worksheets'
+    $selectedChart = Parse-Xml $prepared['xl/worksheets/hidden.xml']
+    Assert-Equal $selectedChart.DocumentElement.LocalName 'chartsheet' 'Chart startup must preserve the sheet type'
+    Assert-Equal $selectedChart.SelectSingleNode('//*[local-name()="sheetView"]').GetAttribute('tabSelected') '1' 'Chart startup selects the existing chart'
+    Remove-Item -LiteralPath $source -Force
+
+    foreach ($invalid in @('hidden-chart', 'macrosheet', 'foreign-namespace')) {
+        $source = Join-Path $root ($invalid + '.xlsx')
+        $invalidParts = $parts.Clone()
+        if ($invalid -eq 'hidden-chart') {
+            $invalidWorkbook = Parse-Xml $invalidParts['xl/workbook.xml']
+            $invalidWorkbook.SelectSingleNode('//*[local-name()="sheets"]/*[local-name()="sheet"]').SetAttribute('state', 'hidden')
+            $invalidParts['xl/workbook.xml'] = $invalidWorkbook.OuterXml
+        } elseif ($invalid -eq 'macrosheet') {
+            $invalidParts['xl/worksheets/hidden.xml'] = $invalidParts['xl/worksheets/hidden.xml'].Replace('chartsheet', 'macrosheet')
+        } else {
+            $invalidParts['xl/worksheets/hidden.xml'] = $invalidParts['xl/worksheets/hidden.xml'].Replace('http://schemas.openxmlformats.org/spreadsheetml/2006/main', 'urn:foreign')
+        }
+        New-Workbook $source $invalidParts
+        $rejected = $false
+        try { [void][CaptureWorkbook]::FindVisibleChartSheetIndex($source) } catch { $rejected = $true }
+        Assert-Equal $rejected $true "Chart startup rejects $invalid"
+        Remove-Item -LiteralPath $source -Force
+    }
 
     foreach ($placeholder in @(
         @{ state='veryHidden'; id='r:id=""'; succeeds=$true },

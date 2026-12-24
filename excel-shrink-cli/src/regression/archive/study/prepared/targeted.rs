@@ -159,6 +159,7 @@ fn execute(job: &MemberJob, record: &mut Value) -> Result<()> {
     if !status.success() {
         let failure: Value = fs::read(directory.join("failure.json"))
             .ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or(Value::Null);
+        record["targeted_comparison"]["failure"] = failure.clone();
         let reason = failure["error"].as_str().unwrap_or("launcher exited without a failure receipt");
         anyhow::bail!("Targeted comparison failed: {reason}; inspect {}", directory.display());
     }

@@ -1,3 +1,4 @@
+Import-Module (Join-Path $PSScriptRoot 'CaptureTaskpanePackage.psm1') -Force -DisableNameChecking
 # Transport to the existing native launcher and Office.js command protocol.
 $ErrorActionPreference = 'Stop'
 $sessions = @{}
@@ -6,7 +7,9 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot 'TargetedSessionIdentity.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'WorkbookPool.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'TargetedChartWarnings.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'TargetedChartWarningMonitor.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'TargetedDialogText.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'TargetedSingleOkNotice.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'OpeningDialogKinds.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'TargetedChartSheets.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'WindowsLongPaths.psm1') -Force
@@ -63,7 +66,15 @@ function Start-TargetedWorkbook {
         throw 'Targeted comparisons require their private-desktop launcher.'
     }
     $root = Join-Path ([IO.Path]::GetDirectoryName($Command.path)) ('resident-' + $Command.lane)
-    if ([IO.Directory]::Exists($root)) { $root += '-' + [Guid]::NewGuid().ToString('N') }
+    if ($Command.PSObject.Properties['resident_root'] -and $Command.resident_root) {
+        $root = [IO.Path]::GetFullPath([string]$Command.resident_root)
+        $parent = [IO.Path]::GetFullPath([IO.Path]::GetDirectoryName([string]$Command.path))
+        if ([IO.Path]::GetDirectoryName($root) -ne $parent -or [IO.Directory]::Exists($root)) {
+            throw 'Resident session directory must be a new sibling of the working workbook.'
+        }
+    } elseif ([IO.Directory]::Exists($root)) {
+        $root += '-' + [Guid]::NewGuid().ToString('N')
+    }
     $session = Join-Path $root 'session'
     $control = Join-Path $root 'control'
     Write-TargetedJson (Join-Path $control 'control.json') @{paused=$false; hide_excel=$false}
@@ -71,8 +82,15 @@ function Start-TargetedWorkbook {
     Write-TargetedJson (Join-Path $session 'clients/one.json') @{
         client_id='one'; source_path=$Command.path; workbook='one.xlsx'; sheets=$Command.sheets
     }
-    $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -SessionPath "{1}" -HostExecutable "{2}" -StartupTimeoutSeconds {3} -CaptureTimeoutSeconds {3} -Visible' -f `
+    # Keep the existing desktop and profile ownership. In manual-handoff mode,
+    # omitting -Visible lets the resident minimize its own Excel after add-in readiness.
+    $minimizeAfterReady = $env:EXCEL_SHRINK_TARGETED_MINIMIZE_EXCEL -eq '1'
+    if ($minimizeAfterReady -and $env:EXCEL_SHRINK_MANUAL_PRIVACY_HANDOFF -ne '1') {
+        throw 'Minimized targeted Excel requires manual-handoff mode.'
+    }
+    $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -SessionPath "{1}" -HostExecutable "{2}" -StartupTimeoutSeconds {3} -CaptureTimeoutSeconds {3}' -f `
         (Join-Path $PSScriptRoot 'resident.ps1'), $session, $Command.host_executable, $Command.timeout_seconds
+    if (-not $minimizeAfterReady) { $arguments += ' -Visible' }
     # A manual recheck must not inherit a paused corpus or its visibility settings.
     $environment = @{
         EXCEL_SHRINK_CONTROL_ROOM_DIR=$control
@@ -111,7 +129,7 @@ function Start-TargetedWorkbook {
 
 function Test-TargetedWorkbookBlocker {
     <# .SYNOPSIS Reject a proven blocking prompt before the capture-idle watchdog expires.
-    Inspects the owned Excel PID. Only the exact informational log-chart warning is acknowledged.
+    Inspects the owned Excel PID. Acknowledgements are limited to closed informational families.
     #>
     param($Entry, [string]$Phase = 'opening')
     if ($null -eq $Entry.process) { return }
@@ -122,6 +140,15 @@ function Test-TargetedWorkbookBlocker {
     }
     foreach ($dialog in [TargetedOpeningDialogs]::Inspect($Entry.process.Id, (Get-TargetedSessionDesktop $Entry))) {
         if ($dialog.HasProgressBar) { continue }
+        if ([TargetedOpeningDialogs]::DeclineSafeModeOffer($Entry.process, (Get-TargetedSessionDesktop $Entry), $dialog)) {
+            Write-TargetedJson (Join-Path $Entry.session 'declined-safe-mode-offer.json') @{
+                kind='safe_mode_offer_after_crash';action='decline_safe_mode_offer';requested_mode='normal'
+                names=$dialog.Names;pid=$Entry.process.Id;handle=$dialog.Handle
+                process_started_unix_ms=([DateTimeOffset]$Entry.process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
+                observed_at=[DateTime]::UtcNow.ToString('o')
+            }
+            continue
+        }
         $warning = Confirm-TargetedLogChartWarning $dialog $Entry.process.Id
         if ($null -ne $warning) {
             Write-TargetedJson (Join-Path $Entry.session 'acknowledged-chart-warning.json') $warning
@@ -132,6 +159,24 @@ function Test-TargetedWorkbookBlocker {
         if (-not $kind) {
             $names += @(Read-TargetedEmbeddedDialog $Entry $dialog)
             $kind = Get-TargetedOpeningDialogKind $names $dialog.HasPasswordInput
+        }
+        if ($kind -eq 'external_range_layout_notice' -and $Phase -eq 'opening') {
+            $notice = Confirm-TargetedSingleOkNotice $Entry $dialog 'external_range_layout_notice'
+            if ($null -ne $notice) {
+                Write-TargetedJson (Join-Path $Entry.session 'acknowledged-external-range-notice.json') $notice
+                continue
+            }
+        }
+        if ($kind -eq 'formula_reference_notice' -and $Phase -eq 'recalculate' -and
+            -not $Entry.formula_reference_notice_acknowledged) {
+            $notice = Confirm-TargetedSingleOkNotice $Entry $dialog 'formula_reference_notice'
+            if ($null -ne $notice) {
+                # This acknowledges a notification, not a repair or link update.
+                # A repeated warning remains a blocker; never loop over dialogs.
+                $Entry.formula_reference_notice_acknowledged = $true
+                Write-TargetedJson (Join-Path $Entry.session 'acknowledged-formula-reference-notice.json') $notice
+                continue
+            }
         }
         if (-not $kind -and $dialog.IsModal -and $dialog.DecisionButtons -ge 2) {
             $kind = 'modal_confirmation_required'
@@ -174,6 +219,9 @@ function Wait-TargetedWorkbook {
             foreach ($lane in @($sessions.Keys)) {
                 $candidate = $sessions[$lane]
                 $sample = Read-TargetedJson (Join-Path $candidate.session 'metrics.json')
+                if ($null -ne $sample -and $sample.status -eq 'failed' -and $sample.error) {
+                    throw "Targeted resident failed during opening for lane ${lane}: $($sample.error). Inspect $(Join-Path $candidate.session 'metrics.json')"
+                }
                 if ($null -ne $sample -and $sample.clients.one.pid -and $null -eq $candidate.process) {
                     $candidate.process = [Diagnostics.Process]::GetProcessById($sample.clients.one.pid)
                     $started = ([DateTimeOffset]$candidate.process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()
@@ -196,6 +244,10 @@ function Wait-TargetedWorkbook {
         }
         $stderr = Join-Path ([IO.Path]::GetDirectoryName($session)) 'stderr.log'
         $details = (Get-Content -LiteralPath $stderr -Tail 12 -ErrorAction SilentlyContinue) -join "`n"
+        $finalMetrics = Read-TargetedJson (Join-Path $session 'metrics.json')
+        if ($null -ne $finalMetrics -and $finalMetrics.error) {
+            $details = "$($finalMetrics.error). Inspect $(Join-Path $session 'metrics.json'). $details"
+        }
         throw "Targeted resident exited during opening; inspect $stderr. $details"
     } finally {
         if ($null -ne $entry.startup_slot) {
@@ -322,9 +374,24 @@ function Resolve-TargetedResponse {
     $command = $Job.command
     $entry = $Job.entry
     if ($Response.diagnostic_error.code -eq 'ItemNotFound' -and $command.kind -eq 'capture_chart' -and $command.chart_kind -eq 'embedded') {
-        return Export-TargetedEmbeddedChart $entry $command
+        $native = Export-TargetedEmbeddedChart $entry $command
+        if ($native.group_capture) {
+            $groupCommand = [pscustomobject]@{
+                kind='capture_chart'; lane=$command.lane; sheet=$command.sheet
+                chart=$command.chart; output=$command.output; group_capture=$native.group_capture
+            }
+            return @(Invoke-TargetedJobs @($groupCommand))[0]
+        }
+        return $native
     }
     if ($Response.ok -ne $true -or $Response.diagnostic_error) {
+        if ($command.kind -in @('capture', 'capture_many') -and
+            $Response.diagnostic_error.code -eq 'DIAGNOSIS_FAILED' -and
+            [string]$Response.diagnostic_error.message -match 'HTTP 400 .*INVALID_CAPTURE_PNG:') {
+            $failure = New-Object InvalidOperationException ($Response | ConvertTo-Json -Depth 6 -Compress)
+            $failure.Data['CapturePngInvalid'] = $true
+            throw $failure
+        }
         throw ($Response | ConvertTo-Json -Depth 6 -Compress)
     }
     if ($command.kind -eq 'charts') {
@@ -333,6 +400,11 @@ function Resolve-TargetedResponse {
     if ($command.kind -eq 'reference_objects' -and $command.legacy_notes -eq $true) {
         $observation = Get-TargetedLegacyNotes $entry $command.sheet
         $Response | Add-Member -NotePropertyName legacy_notes -NotePropertyValue $observation -Force
+    }
+    if ($command.kind -eq 'reference_objects' -and $command.legacy_controls -eq $true) {
+        Import-Module (Join-Path $PSScriptRoot 'TargetedControlInventory.psm1') -Force -DisableNameChecking
+        $observation = Get-TargetedControlInventory $entry $command.sheet (Get-TargetedSessionDesktop $entry)
+        $Response | Add-Member -NotePropertyName legacy_controls -NotePropertyValue $observation -Force
     }
     if ($command.kind -in @('save','recalculate')) {
         Copy-Item -LiteralPath $entry.staged -Destination $entry.path -Force
@@ -399,6 +471,7 @@ function Invoke-TargetedJobs {
         $pending.Add((Start-TargetedJob $Commands[$index] $index))
     }
     $dialogCheck = [Diagnostics.Stopwatch]::StartNew()
+    $invalidImageFailure = $null
     while ($pending.Count -gt 0) {
         for ($index = $pending.Count - 1; $index -ge 0; $index--) {
             $job = $pending[$index]
@@ -416,7 +489,16 @@ function Invoke-TargetedJobs {
             }
             $response = Read-TargetedJson $job.response
             if ($null -eq $response) { continue }
-            $resolved = [pscustomobject](Resolve-TargetedResponse $job $response)
+            try {
+                $resolved = [pscustomobject](Resolve-TargetedResponse $job $response)
+            } catch {
+                if ($_.Exception.Data['CapturePngInvalid'] -ne $true) { throw }
+                # Settle every dispatched lane before allowing a smaller partition.
+                # Successful sibling images keep their immutable receipts.
+                $invalidImageFailure = $_.Exception
+                $pending.RemoveAt($index)
+                continue
+            }
             $timing = @{elapsed_ms=[long]$job.timer.ElapsedMilliseconds; client=$response.timings_ms}
             $resolved | Add-Member -NotePropertyName operation_timing -NotePropertyValue $timing -Force
             $results[$job.index] = $resolved
@@ -430,6 +512,7 @@ function Invoke-TargetedJobs {
             $null = $script:responseWatcher.WaitForChanged([IO.WatcherChangeTypes]::All, 100)
         }
     }
+    if ($null -ne $invalidImageFailure) { throw $invalidImageFailure }
     return $results
 }
 
@@ -462,52 +545,11 @@ function Invoke-TargetedCaptureBatch {
 }
 
 function Remove-TargetedTaskpane {
-    <# .SYNOPSIS
-    Removes only this resident's injected add-in from an exported working copy.
-    .DESCRIPTION
-    The live workbook keeps its add-in. Rebuild copies must be clean inputs to
-    the launcher, which deliberately refuses pre-existing taskpanes.
-    #>
     param($Entry)
-    Add-Type -AssemblyName System.IO.Compression
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $archive = [IO.Compression.ZipFile]::Open($Entry.path, [IO.Compression.ZipArchiveMode]::Update)
-    try {
-        $extension = $archive.GetEntry('xl/webextensions/webextension1.xml')
-        if ($null -eq $extension) { throw 'Expected injected taskpane is missing.' }
-        $reader = [IO.StreamReader]::new($extension.Open())
-        try { [xml]$definition = $reader.ReadToEnd() } finally { $reader.Dispose() }
-        [xml]$manifest = [IO.File]::ReadAllText((Join-Path ([IO.Path]::GetDirectoryName($Entry.staged)) 'one-manifest.xml'))
-        $expected = $manifest.SelectSingleNode("/*[local-name()='OfficeApp']/*[local-name()='Id']").InnerText
-        $actual = $definition.SelectSingleNode("/*[local-name()='webextension']/*[local-name()='reference']").GetAttribute('id')
-        if ($actual -ne $expected) { throw 'Refusing to remove an unowned workbook add-in.' }
-        $ownedParts = @('xl/webextensions/taskpanes.xml', 'xl/webextensions/webextension1.xml', 'xl/webextensions/_rels/taskpanes.xml.rels')
-        foreach ($part in @($archive.Entries | Where-Object { $_.FullName.StartsWith('xl/webextensions/') })) {
-            if ($part.FullName -notin $ownedParts) { throw 'Refusing to remove an unexpected workbook web extension.' }
-        }
-        foreach ($name in @('_rels/.rels','[Content_Types].xml')) {
-            $part = $archive.GetEntry($name)
-            $reader = [IO.StreamReader]::new($part.Open())
-            try { [xml]$document = $reader.ReadToEnd() } finally { $reader.Dispose() }
-            foreach ($node in @($document.DocumentElement.ChildNodes)) {
-                if ($node.NodeType -ne [Xml.XmlNodeType]::Element) { continue }
-                if ($name -eq '_rels/.rels' -and $node.GetAttribute('Type').EndsWith('/webextensiontaskpanes') -and
-                    $node.GetAttribute('Target').TrimStart('/') -ne 'xl/webextensions/taskpanes.xml') {
-                    throw 'Refusing to remove an unowned taskpane relationship.'
-                }
-                if (($name -eq '_rels/.rels' -and $node.GetAttribute('Type').EndsWith('/webextensiontaskpanes')) -or
-                    ($name -eq '[Content_Types].xml' -and $node.GetAttribute('PartName').TrimStart('/') -in $ownedParts)) {
-                    $null = $document.DocumentElement.RemoveChild($node)
-                }
-            }
-            $part.Delete()
-            $writer = [IO.StreamWriter]::new($archive.CreateEntry($name).Open(), $utf8)
-            try { $writer.Write($document.OuterXml) } finally { $writer.Dispose() }
-        }
-        foreach ($part in @($archive.Entries | Where-Object { $_.FullName.StartsWith('xl/webextensions/') })) {
-            $part.Delete()
-        }
-    } finally { $archive.Dispose() }
+    $manifestPath = Join-Path ([IO.Path]::GetDirectoryName($Entry.staged)) 'one-manifest.xml'
+    [xml]$manifest = [IO.File]::ReadAllText($manifestPath)
+    $expected = $manifest.SelectSingleNode("/*[local-name()='OfficeApp']/*[local-name()='Id']").InnerText
+    Remove-OwnedCaptureTaskpane $Entry.path $Entry.staged $expected
 }
 
 function Optimize-TargetedWorkbook {
@@ -607,9 +649,13 @@ function Close-TargetedWorkbook {
     param([string]$Lane)
     $entry = $sessions[$Lane]
     if ($null -eq $entry) { return @{closed=$true} }
-    Write-TargetedJson (Join-Path $entry.session 'finish.json') @{complete=$true}
-    $entry.launcher.WaitForExit()
-    if (-not $entry.pooled -and $null -ne $entry.process -and -not $entry.process.WaitForExit(5000)) { throw 'Targeted Excel exit unconfirmed.' }
+    try {
+        Write-TargetedJson (Join-Path $entry.session 'finish.json') @{complete=$true}
+        $entry.launcher.WaitForExit()
+        if (-not $entry.pooled -and $null -ne $entry.process -and -not $entry.process.WaitForExit(5000)) { throw 'Targeted Excel exit unconfirmed.' }
+    } finally {
+        Stop-TargetedChartWarningMonitor $entry
+    }
     $null = $sessions.Remove($Lane)
     if ($sessions.Count -eq 0 -and $null -ne $script:responseWatcher) {
         $script:responseWatcher.Dispose()

@@ -1,0 +1,397 @@
+<xml xmlns:v="urn:schemas-microsoft-com:vml"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel">
+ <o:shapelayout v:ext="edit">
+  <o:idmap v:ext="edit" data="1"/>
+ </o:shapelayout><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202"
+  path="m,l,21600r21600,l21600,xe">
+  <v:stroke joinstyle="miter"/>
+  <v:path gradientshapeok="t" o:connecttype="rect"/>
+ </v:shapetype><v:shape id="_x0000_s1025" type="#_x0000_t202" style='position:absolute;
+  margin-left:230.25pt;margin-top:747pt;width:97.5pt;height:86.25pt;z-index:1;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    1, 15, 55, 22, 2, 0, 64, 9</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>57</x:Row>
+   <x:Column>0</x:Column>
+   <x:RowHidden/>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1026" type="#_x0000_t202" style='position:absolute;
+  margin-left:230.25pt;margin-top:1765.5pt;width:97.5pt;height:51pt;z-index:2;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    1, 15, 122, 8, 2, 0, 125, 1</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>123</x:Row>
+   <x:Column>0</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shapetype id="_x0000_t201" coordsize="21600,21600" o:spt="201"
+  path="m,l,21600r21600,l21600,xe">
+  <v:stroke joinstyle="miter"/>
+  <v:path shadowok="f" o:extrusionok="f" strokeok="f" fillok="f" o:connecttype="rect"/>
+  <o:lock v:ext="edit" shapetype="t"/>
+ </v:shapetype><v:shape id="_x0000_s1027" type="#_x0000_t201" style='position:absolute;
+  margin-left:2390.25pt;margin-top:32.25pt;width:143.25pt;height:33pt;
+  z-index:3;mso-wrap-style:tight' o:button="t" fillcolor="buttonFace [67]"
+  strokecolor="windowText [64]" o:insetmode="auto">
+  <v:fill color2="buttonFace [67]" o:detectmouseclick="t"/>
+  <o:lock v:ext="edit" rotation="t"/>
+  <v:textbox o:singleclick="f">
+   <div style='text-align:center'><font face="Arial" size="200" color="#000000">Publish
+   Power East P&amp;L</font></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Button">
+   <x:SizeWithCells/>
+   <x:Anchor>
+    21, 45, 2, 3, 24, 44, 4, 7</x:Anchor>
+   <x:PrintObject>False</x:PrintObject>
+   <x:AutoFill>False</x:AutoFill>
+   <x:FmlaMacro>[3]!PublishPowerEastPL</x:FmlaMacro>
+   <x:TextHAlign>Center</x:TextHAlign>
+   <x:TextVAlign>Center</x:TextVAlign>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1028" type="#_x0000_t201" style='position:absolute;
+  margin-left:2028pt;margin-top:9.75pt;width:143.25pt;height:33pt;z-index:4;
+  mso-wrap-style:tight' o:button="t" fillcolor="buttonFace [67]" strokecolor="windowText [64]"
+  o:insetmode="auto">
+  <v:fill color2="buttonFace [67]" o:detectmouseclick="t"/>
+  <o:lock v:ext="edit" rotation="t"/>
+  <v:textbox o:singleclick="f">
+   <div style='text-align:center'><font face="Arial" size="200" color="#000000">East
+   link Macro</font></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Button">
+   <x:SizeWithCells/>
+   <x:Anchor>
+    17, 0, 0, 13, 18, 4, 2, 17</x:Anchor>
+   <x:PrintObject>False</x:PrintObject>
+   <x:AutoFill>False</x:AutoFill>
+   <x:FmlaMacro>[2]!Button23_Click</x:FmlaMacro>
+   <x:TextHAlign>Center</x:TextHAlign>
+   <x:TextVAlign>Center</x:TextVAlign>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1029" type="#_x0000_t202" style='position:absolute;
+  margin-left:574.5pt;margin-top:150.75pt;width:112.5pt;height:55.5pt;
+  z-index:5;visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    4, 17, 7, 25, 5, 0, 10, 13</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>8</x:Row>
+   <x:Column>4</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1030" type="#_x0000_t202" style='position:absolute;
+  margin-left:574.5pt;margin-top:189pt;width:112.5pt;height:54.75pt;z-index:6;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    4, 17, 9, 15, 5, 0, 12, 13</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>10</x:Row>
+   <x:Column>4</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1031" type="#_x0000_t202" style='position:absolute;
+  margin-left:699.75pt;margin-top:150.75pt;width:96pt;height:55.5pt;z-index:7;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    5, 17, 7, 25, 5, 145, 10, 13</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>8</x:Row>
+   <x:Column>5</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1032" type="#_x0000_t202" style='position:absolute;
+  margin-left:699.75pt;margin-top:189pt;width:96pt;height:54.75pt;z-index:8;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    5, 17, 9, 15, 5, 145, 12, 13</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>10</x:Row>
+   <x:Column>5</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1033" type="#_x0000_t202" style='position:absolute;
+  margin-left:826.5pt;margin-top:150.75pt;width:96pt;height:55.5pt;z-index:9;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    6, 19, 7, 25, 6, 147, 10, 13</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>8</x:Row>
+   <x:Column>8</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1034" type="#_x0000_t202" style='position:absolute;
+  margin-left:826.5pt;margin-top:189pt;width:96pt;height:54.75pt;z-index:10;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    6, 19, 9, 15, 6, 147, 12, 13</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>10</x:Row>
+   <x:Column>8</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1035" type="#_x0000_t202" style='position:absolute;
+  margin-left:707.25pt;margin-top:441.75pt;width:96pt;height:63pt;z-index:11;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    5, 27, 32, 19, 5, 155, 38, 2</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>33</x:Row>
+   <x:Column>11</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1036" type="#_x0000_t202" style='position:absolute;
+  margin-left:577.5pt;margin-top:441.75pt;width:96pt;height:63pt;z-index:12;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    4, 21, 32, 19, 4, 149, 38, 2</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>33</x:Row>
+   <x:Column>9</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1037" type="#_x0000_t202" style='position:absolute;
+  margin-left:577.5pt;margin-top:460.5pt;width:96pt;height:63pt;z-index:13;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    4, 21, 33, 18, 4, 149, 39, 2</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>34</x:Row>
+   <x:Column>9</x:Column>
+   <x:RowHidden/>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1038" type="#_x0000_t202" style='position:absolute;
+  margin-left:577.5pt;margin-top:460.5pt;width:96pt;height:63pt;z-index:14;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    4, 21, 33, 18, 4, 149, 39, 2</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>35</x:Row>
+   <x:Column>9</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1039" type="#_x0000_t202" style='position:absolute;
+  margin-left:698.25pt;margin-top:844.5pt;width:96pt;height:66.75pt;z-index:15;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    5, 15, 64, 24, 5, 143, 68, 12</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>63</x:Row>
+   <x:Column>6</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1040" type="#_x0000_t202" style='position:absolute;
+  margin-left:698.25pt;margin-top:959.25pt;width:96pt;height:31.5pt;z-index:16;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    5, 15, 70, 22, 5, 143, 78, 11</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>69</x:Row>
+   <x:Column>6</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1041" type="#_x0000_t202" style='position:absolute;
+  margin-left:823.5pt;margin-top:959.25pt;width:96pt;height:31.5pt;z-index:17;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    6, 15, 70, 22, 6, 143, 78, 11</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>69</x:Row>
+   <x:Column>8</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1042" type="#_x0000_t202" style='position:absolute;
+  margin-left:823.5pt;margin-top:844.5pt;width:96pt;height:66.75pt;z-index:18;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    6, 15, 64, 24, 6, 143, 68, 12</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>63</x:Row>
+   <x:Column>8</x:Column>
+   <x:ColHidden/>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1043" type="#_x0000_t202" style='position:absolute;
+  margin-left:339pt;margin-top:934.5pt;width:107.25pt;height:67.5pt;z-index:19;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    2, 15, 69, 16, 3, 13, 79, 1</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>70</x:Row>
+   <x:Column>1</x:Column>
+  </x:ClientData>
+ </v:shape><v:shape id="_x0000_s1044" type="#_x0000_t202" style='position:absolute;
+  margin-left:573pt;margin-top:934.5pt;width:108pt;height:67.5pt;z-index:20;
+  visibility:hidden' fillcolor="infoBackground [80]" o:insetmode="auto">
+  <v:fill color2="infoBackground [80]"/>
+  <v:shadow on="t" color="black" obscured="t"/>
+  <v:path o:connecttype="none"/>
+  <v:textbox>
+   <div style='text-align:left'></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Note">
+   <x:MoveWithCells/>
+   <x:SizeWithCells/>
+   <x:Anchor>
+    4, 15, 69, 16, 4, 159, 79, 1</x:Anchor>
+   <x:AutoFill>False</x:AutoFill>
+   <x:Row>70</x:Row>
+   <x:Column>3</x:Column>
+  </x:ClientData>
+ </v:shape></xml>

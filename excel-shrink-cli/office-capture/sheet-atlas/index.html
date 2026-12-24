@@ -25,14 +25,15 @@
   <main id="workspace" class="workspace">
     <div id="viewer-layout" class="viewer-layout">
       <section id="stage-shell" class="stage-shell" aria-label="Workbook and sheet gallery">
-        <header class="stage-header"><div class="stage-heading"><div id="gallery-eyebrow" class="eyebrow">CORPUS OVERVIEW</div><h1 id="gallery-title">Workbooks with changes</h1><p id="gallery-description"></p></div><div class="stage-actions"><div class="segmented" aria-label="Renderer"><button id="webgl-button" aria-pressed="true">3D · Three.js</button><button id="css-button" aria-pressed="false">Flat · CSS</button></div><button class="square-button fullscreen-button" data-fullscreen aria-label="Open full screen" title="Open full screen">⛶</button><button id="pane-toggle" class="square-button pane-toggle" aria-label="Hide sidebar" title="Hide sidebar">◧</button></div></header>
+        <header class="stage-header"><div class="stage-heading"><div id="gallery-eyebrow" class="eyebrow">CORPUS OVERVIEW</div><h1 id="gallery-title">Workbooks with changes</h1><p id="gallery-description"></p>
+          <p id="observation-context" class="atlas-observation-context" role="note" hidden></p></div><div class="stage-actions"><div class="segmented" aria-label="Renderer"><button id="webgl-button" aria-pressed="true">3D · Three.js</button><button id="css-button" aria-pressed="false">Flat · CSS</button></div><button class="square-button fullscreen-button" data-fullscreen aria-label="Open full screen" title="Open full screen">⛶</button><button id="pane-toggle" class="square-button pane-toggle" aria-label="Hide sidebar" title="Hide sidebar">◧</button></div></header>
         <div id="gallery-container" class="gallery-container" aria-label="Card overview"></div>
         <div id="empty-selection" class="empty-selection" hidden><strong>No variant selected</strong><p>Select at least one transformation variant above.</p></div>
         <footer class="stage-footer"><div><span id="renderer-status" class="renderer-status">Three.js · WebGL</span><span class="footer-separator">·</span><span id="aspect-status" class="aspect-status"></span></div><span id="gallery-hint">Open workbook</span><button id="reset-view" class="quiet-button">Center view ↗</button></footer>
       </section>
       <aside id="side-panel" class="side-panel"><div class="rail-top"><h2 id="rail-title">Quick access</h2><span id="rail-count" class="small-count"></span></div><div class="rail-tabs"><button id="rail-items" aria-pressed="true">Workbooks</button><button id="rail-findings" aria-pressed="false">Findings</button></div><div id="explorer-list" class="explorer-list"></div><div class="rail-bottom"><div id="selected-sheet-info" class="selected-sheet-info" hidden></div><div class="legend-row"><i class="legend-box verified-regression"></i><span>Verified visual regression</span></div>
 <div class="legend-row"><i class="legend-box suspected-rendering"></i><span>Suspected rendering variation</span></div>
-<div class="legend-row"><i class="legend-box formula-variation"></i><span>Explained formula variation</span></div>
+<div class="legend-row"><i class="legend-box formula-variation"></i><span>Formula/environment variation</span></div>
 <div class="legend-row"><i class="legend-box checked"></i><span>Compared captures unchanged</span></div>
 <div class="legend-row"><i class="legend-box deterministic-exclusion"></i><span>Deterministically excluded</span></div>
 <div class="legend-row"><i class="legend-box empty-extent"></i><span>Empty extent variation</span></div>

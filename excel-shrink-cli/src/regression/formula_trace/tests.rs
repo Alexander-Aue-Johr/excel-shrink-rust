@@ -11,6 +11,42 @@ fn cell(formula: &str, value: &str) -> workbook::Cell {
 }
 
 #[test]
+fn narrow_row_ranges_do_not_scan_unrelated_rows_in_middle_columns() -> Result<()> {
+    let mut cells = BTreeMap::new();
+    for column in 2..=4 {
+        for row in 1..=5000 {
+            cells.insert(Address { sheet: "S".into(), column, row }, cell("0", "0"));
+        }
+    }
+    cells.insert(Address::parse("S", "B1")?, cell("RAND()", "0.5"));
+    let mut left = cells.clone();
+    let mut right = cells;
+    for row in 1..=50 {
+        let address = Address::parse("S", &format!("A{row}"))?;
+        let formula = format!("SUM(B{row}:D{row})+B1");
+        left.insert(address.clone(), cell(&formula, "1"));
+        right.insert(address, cell(&formula, "2"));
+    }
+    let diagnosis = compare(&Workbook(left), &Workbook(right), "S", "A1:A50")?;
+    assert_eq!(diagnosis["examined_cells"], 50);
+    assert_eq!(diagnosis["volatile_paths"], 50);
+    assert_eq!(diagnosis["coverage_complete"], true);
+    Ok(())
+}
+
+#[test]
+fn row_range_search_does_not_include_volatile_cells_outside_its_bounds() -> Result<()> {
+    let start = Address::parse("S", "A1")?;
+    let cells = BTreeMap::from([
+        (start.clone(), cell("SUM(B1:D1)", "0")),
+        (Address::parse("S", "C5000")?, cell("RAND()", "0.5")),
+    ]);
+    let mut budget = 100;
+    assert!(find_path(&cells, &start, &mut budget)?.is_none());
+    Ok(())
+}
+
+#[test]
 fn highlights_the_complete_volatile_call_without_matching_string_literals() {
     let formula = "IF(A1>RANDBETWEEN(1,SUM(2,3)),\"RAND()\",0)";
     assert_eq!(
@@ -60,6 +96,8 @@ fn filename_dependency_paths_are_distinguished_from_random_time_and_keep_raw_cha
     assert_eq!(diagnosis["changed_value_cells"], 1);
     assert_eq!(diagnosis["volatile_paths"], 0);
     assert_eq!(diagnosis["environment_paths"], 1);
+    assert_eq!(diagnosis["value_change_classification"], "filename_environment_dependency");
+    assert_eq!(diagnosis["all_changed_values_have_volatile_or_environment_dependency"], true);
     assert_eq!(diagnosis["all_changed_values_have_volatile_dependency"], false);
     assert_eq!(diagnosis["exclusive_cause_proven"], false);
     let example = &diagnosis["examples"][0];
@@ -75,6 +113,27 @@ fn filename_dependency_paths_are_distinguished_from_random_time_and_keep_raw_cha
     assert_eq!(source["environment_paths"], 2);
     assert_eq!(source["volatile_paths"], 0);
     assert_eq!(source["coverage_complete"], false);
+    Ok(())
+}
+
+#[test]
+fn filename_dependency_does_not_explain_an_unrelated_changed_constant() -> Result<()> {
+    let filename = Address::parse("S", "A1")?;
+    let constant = Address::parse("S", "B1")?;
+    let left = Workbook(BTreeMap::from([
+        (filename.clone(), cell(r#"CELL("filename")"#, "left path")),
+        (constant.clone(), workbook::Cell { formula: None, ..cell("", "1") }),
+    ]));
+    let right = Workbook(BTreeMap::from([
+        (filename, cell(r#"CELL("filename")"#, "right path")),
+        (constant, workbook::Cell { formula: None, ..cell("", "2") }),
+    ]));
+    let diagnosis = compare(&left, &right, "S", "A1:B1")?;
+    assert_eq!(diagnosis["changed_value_cells"], 2);
+    assert_eq!(diagnosis["environment_paths"], 1);
+    assert_eq!(diagnosis["value_change_classification"], "unresolved_saved_value_changes");
+    assert_eq!(diagnosis["all_changed_values_have_volatile_or_environment_dependency"], false);
+    assert_eq!(diagnosis["exclusive_cause_proven"], false);
     Ok(())
 }
 
@@ -261,6 +320,10 @@ fn sparse_audit_index_keeps_targets_and_shared_dependencies_past_constant_cell_b
     let path = std::env::temp_dir().join(format!("formula-audit-{}.xlsx", uuid::Uuid::new_v4()));
     std::fs::write(&path, &bytes)?;
     let result = read_for_cells(&path, &[("S".into(), "A1".into()), ("S".into(), "C1".into())]);
+    let ranged = read_for_ranges(&path, &[("S".into(), "A1:C1".into())])?;
+    assert_eq!(ranged.0.len(), 4);
+    assert!(!ranged.0.contains_key(&Address::parse("S", "A2")?));
+    assert!(find_path(&ranged.0, &Address::parse("S", "C1")?, &mut 100)?.is_some());
     std::fs::remove_file(path)?;
     let left = result?;
     assert_eq!(left.0.len(), 4);
@@ -273,6 +336,82 @@ fn sparse_audit_index_keeps_targets_and_shared_dependencies_past_constant_cell_b
     assert_eq!(diagnosis["changed_value_cells"], 1);
     assert_eq!(diagnosis["volatile_paths"], 0);
     assert_eq!(diagnosis["examples"][0]["status"], "no_supported_path");
+    Ok(())
+}
+
+#[test]
+fn worksheet_local_diagnosis_keeps_shared_anchors_but_not_cross_sheet_paths() -> Result<()> {
+    let mut unrelated = String::new();
+    for row in 2..=100_002 {
+        unrelated.push_str(&format!(
+            r#"<row r="{row}"><c r="A{row}"><f>RAND()</f><v>0.1</v></c></row>"#
+        ));
+    }
+    let mut paths = Vec::new();
+    for value in ["0.1", "0.9"] {
+        let captured = format!(
+            r#"<worksheet><sheetData>
+            <row r="1"><c r="A1"><f t="shared" si="0" ref="A1:A2">RAND()</f><v>{value}</v></c></row>
+            <row r="2"><c r="A2"><f t="shared" si="0"/><v>{value}</v></c>
+            <c r="B2"><f>A2</f><v>{value}</v></c>
+            <c r="C2"><f>Other!A1</f><v>{value}</v></c></row>
+            </sheetData></worksheet>"#
+        );
+        let other = format!(
+            r#"<worksheet><sheetData><row r="1"><c r="A1"><f>RAND()</f><v>{value}</v></c></row>{unrelated}</sheetData></worksheet>"#
+        );
+        let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (part, xml) in [
+            ("xl/workbook.xml", r#"<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" r:id="one"/><sheet name="Other" r:id="two"/></sheets></workbook>"#),
+            ("xl/_rels/workbook.xml.rels", r#"<Relationships><Relationship Id="one" Target="worksheets/sheet1.xml"/><Relationship Id="two" Target="worksheets/sheet2.xml"/></Relationships>"#),
+            ("xl/worksheets/sheet1.xml", captured.as_str()),
+            ("xl/worksheets/sheet2.xml", other.as_str()),
+        ] {
+            archive.start_file(part, zip::write::FileOptions::default())?;
+            archive.write_all(xml.as_bytes())?;
+        }
+        let path = std::env::temp_dir().join(format!("formula-local-{}.xlsx", uuid::Uuid::new_v4()));
+        std::fs::write(&path, archive.finish()?.into_inner())?;
+        paths.push(path);
+    }
+    let result = (|| -> Result<()> {
+        let error = read_for_ranges(&paths[0], &[("S".into(), "A2:C2".into())])
+            .err().expect("Unrelated formulas must still exceed the global index budget");
+        assert!(error.to_string().contains("Formula diagnostic cell budget exceeded"));
+        let positive = compare_worksheet_local(&paths[0], &paths[1], "S", "A2:B2")?;
+        assert_eq!(positive["changed_value_cells"], 2);
+        assert_eq!(positive["volatile_paths"], 2);
+        assert_eq!(positive["all_changed_values_have_volatile_dependency"], true);
+        assert_eq!(positive["dependency_scope"], "worksheet_local");
+        assert_eq!(positive["exclusive_cause_proven"], false);
+        let cross_sheet = compare_worksheet_local(&paths[0], &paths[1], "S", "C2")?;
+        assert_eq!(cross_sheet["changed_value_cells"], 1);
+        assert_eq!(cross_sheet["all_changed_values_have_volatile_dependency"], false);
+        assert_eq!(cross_sheet["value_change_classification"], "unresolved_saved_value_changes");
+        assert_eq!(cross_sheet["cross_worksheet_dependencies_not_indexed"], true);
+        assert!(compare_worksheet_local(&paths[0], &paths[1], "Missing", "A1").is_err());
+        Ok(())
+    })();
+    for path in paths {
+        std::fs::remove_file(path)?;
+    }
+    result
+}
+
+#[test]
+#[ignore = "Requires LOCAL_FORMULA_LEFT/RIGHT/SHEET/RANGE/OUTPUT for retained native states"]
+fn retained_worksheet_local_formula_diagnosis() -> Result<()> {
+    let left = std::env::var("LOCAL_FORMULA_LEFT")?;
+    let right = std::env::var("LOCAL_FORMULA_RIGHT")?;
+    let sheet = std::env::var("LOCAL_FORMULA_SHEET")?;
+    let range = std::env::var("LOCAL_FORMULA_RANGE")?;
+    let diagnosis = compare_worksheet_local(Path::new(&left), Path::new(&right), &sheet, &range)?;
+    assert_eq!(diagnosis["dependency_scope"], "worksheet_local");
+    assert_eq!(diagnosis["exclusive_cause_proven"], false);
+    assert!(diagnosis["changed_value_cells"].as_u64().unwrap_or(0) > 0);
+    let output = std::fs::OpenOptions::new().write(true).create_new(true)
+        .open(std::env::var("LOCAL_FORMULA_OUTPUT")?)?;
+    serde_json::to_writer_pretty(output, &diagnosis)?;
     Ok(())
 }
 

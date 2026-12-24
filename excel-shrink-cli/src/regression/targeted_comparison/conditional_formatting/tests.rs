@@ -8,7 +8,7 @@ use std::{
 const NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
 #[test]
-fn blank_tail_extent_proof_accepts_only_nonempty_literal_equality() -> Result<()> {
+fn blank_tail_extent_proof_accepts_only_nonempty_strings_or_true_equality() -> Result<()> {
     for (formula, operator, expected) in [
         (r#"".""#, "equal", true),
         ("&quot;.&quot;", "equal", true),
@@ -20,6 +20,12 @@ fn blank_tail_extent_proof_accepts_only_nonempty_literal_equality() -> Result<()
         (r#""a""b""#, "equal", true),
         (r#""""#, "equal", false),
         ("0", "equal", false),
+        ("TRUE", "equal", true),
+        (" true ", "equal", true),
+        ("FALSE", "equal", false),
+        ("TRUE()", "equal", false),
+        ("TRUE+A1", "equal", false),
+        ("TRUE", "notEqual", false),
         (r#"".""#, "notEqual", false),
         (r#""."&amp;A1"#, "equal", false),
         ("NOW()", "equal", false),
@@ -47,6 +53,61 @@ fn blank_tail_extent_proof_accepts_only_nonempty_literal_equality() -> Result<()
             .insert("future".into(), "1".into());
         assert!(!blank_tail_inactive(&catalogue));
     }
+    Ok(())
+}
+
+#[test]
+fn inactive_error_tail_keeps_finite_rules_real_changes_and_unknown_rules() -> Result<()> {
+    let root = crate::regression::artifact_cache::unique_path(
+        &std::env::temp_dir(),
+        "cf-inactive-error-tail",
+    )?;
+    fs::create_dir_all(&root)?;
+    let a = root.join("a.xlsx");
+    let b = root.join("b.xlsx");
+    let values = r#"<row r="1"><c r="A1"><v>1</v></c></row>"#;
+    let layout = r#"<sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>"#;
+    let error = r#"<conditionalFormatting sqref="A1:B1048576"><cfRule type="expression" priority="1" stopIfTrue="1"><formula>#DIV/0!</formula></cfRule></conditionalFormatting>"#;
+    let finite = r#"<conditionalFormatting sqref="C1:C10"><cfRule type="cellIs" operator="greaterThan" priority="2"><formula>4</formula></cfRule></conditionalFormatting>"#;
+    let rules = format!("{error}{finite}");
+    write_book(&a, values, &rules, "", layout, "")?;
+    write_book(
+        &b,
+        &values.replace(">1</v>", ">9</v>"),
+        &rules,
+        "",
+        layout,
+        "",
+    )?;
+    let before = Snapshot::read(&a)?;
+    let after = Snapshot::read(&b)?;
+    assert!(before.sheets["Data"].bottom >= 10);
+    assert!(before.sheets["Data"].bottom < 1_048_576);
+    assert!(before.sheets["Data"].cf_blank_tail_excluded);
+    let changes = before.content_changes(&after)?.0;
+    let mut candidates = super::super::xml_changes::cell_candidates(&changes);
+    assert!(candidates.iter().any(|candidate| candidate.cell == "A1"));
+    let decisions = select(&before, &after, &changes, &mut candidates)?;
+    assert_eq!(
+        decisions[0].reason,
+        "constant-error-expression-never-applies"
+    );
+    assert!(candidates.iter().any(|candidate| candidate.cell == "A1"));
+
+    // Both genuine activation and unrecognized error-containing expressions
+    // retain the million-row extent. A changed rule catalogue also keeps captures.
+    for replacement in ["1", "ISERROR(#DIV/0!)", "#DIV/0!+A1"] {
+        let changed = rules.replace("#DIV/0!", replacement);
+        write_book(&b, values, &changed, "", layout, "")?;
+        let changed = Snapshot::read(&b)?;
+        assert_eq!(changed.sheets["Data"].bottom, 1_048_576);
+        let (decisions, _) = check(&a, &b)?;
+        assert_eq!(decisions[0].outcome, "capture");
+    }
+    let unknown = rules.replace("stopIfTrue=\"1\"", "stopIfTrue=\"1\" unknown=\"1\"");
+    write_book(&b, values, &unknown, "", layout, "")?;
+    assert_eq!(Snapshot::read(&b)?.sheets["Data"].bottom, 1_048_576);
+    fs::remove_dir_all(root)?;
     Ok(())
 }
 
@@ -373,6 +434,135 @@ fn retained_maize_fixed_width_flags_avoid_conditional_tail() -> Result<()> {
     assert_eq!(maize.len(), 2);
     assert!(maize.iter().all(|decision| decision.outcome == "excluded"));
     assert!(candidates.iter().all(|candidate| candidate.sheet != "2018 W Maize Lys 5-m"));
+    Ok(())
+}
+
+/// Explain capture causes for one explicitly supplied retained pair without Excel.
+#[test]
+#[ignore = "Requires hash-bound XML_DIAG_LEFT/RIGHT and XML_DIAG_OUTPUT"]
+fn retained_pair_capture_causes() -> Result<()> {
+    let before_path = std::env::var("XML_DIAG_LEFT")?;
+    let after_path = std::env::var("XML_DIAG_RIGHT")?;
+    let paths = (Path::new(&before_path), Path::new(&after_path));
+    let hashes = (
+        crate::regression::artifact_cache::hash_file(paths.0)?,
+        crate::regression::artifact_cache::hash_file(paths.1)?,
+    );
+    assert_eq!(hashes.0, std::env::var("XML_DIAG_LEFT_SHA256")?);
+    assert_eq!(hashes.1, std::env::var("XML_DIAG_RIGHT_SHA256")?);
+    let before = Snapshot::read(paths.0)?;
+    let after = Snapshot::read(paths.1)?;
+    let (changes, _) = before.content_changes(&after)?;
+    let mut conditional_candidates = BTreeSet::new();
+    let decisions = select(&before, &after, &changes, &mut conditional_candidates)?;
+    let mut bounds = super::super::content_bounds::ContentBounds::default();
+    bounds.include(&before);
+    bounds.include(&after);
+    let mut layout_candidates = BTreeSet::new();
+    super::super::layout_candidates::select(
+        &before,
+        &after,
+        &bounds,
+        &mut layout_candidates,
+    )?;
+    let sheets: Vec<_> = before.sheets.iter().map(|(name, left)| {
+        let right = &after.sheets[name];
+        serde_json::json!({
+            "sheet": name,
+            "defaults_equal": left.defaults == right.defaults,
+            "conditional_layout_equal": left.cf_layout == right.cf_layout,
+            "object_dependencies_equal": left.object_dependencies == right.object_dependencies,
+            "external_graphics": left.object_dependencies.external_graphics
+                || right.object_dependencies.external_graphics,
+        })
+    }).collect();
+    let result = serde_json::json!({
+        "before_sha256": hashes.0,
+        "after_sha256": hashes.1,
+        "complete_context_equal": before.context == after.context,
+        "layout_context_equal": before.layout_context == after.layout_context,
+        "conditional_context_equal": before.cf_context == after.cf_context,
+        "content_changes": changes.len(),
+        "conditional_decisions": decisions,
+        "conditional_candidates": conditional_candidates,
+        "layout_candidates": layout_candidates,
+        "sheets": sheets,
+        "scope": "Saved-state XML planning diagnostics only; no native height checks, visual verdict or capture exclusion.",
+    });
+    assert_eq!(crate::regression::artifact_cache::hash_file(paths.0)?, hashes.0);
+    assert_eq!(crate::regression::artifact_cache::hash_file(paths.1)?, hashes.1);
+    let mut output = fs::OpenOptions::new().write(true).create_new(true)
+        .open(std::env::var("XML_DIAG_OUTPUT")?)?;
+    serde_json::to_writer_pretty(&mut output, &result)?;
+    Ok(())
+}
+
+#[test]
+fn closed_independent_and_mixed_rules_ignore_unused_formats_but_keep_dependencies() -> Result<()> {
+    let root = crate::regression::artifact_cache::unique_path(
+        &std::env::temp_dir(), "cf-closed-unused-formats",
+    )?;
+    fs::create_dir_all(&root)?;
+    let before_path = root.join("before.xlsx");
+    let after_path = root.join("after.xlsx");
+    let values = r#"<row r="1"><c r="A1"><v>7</v></c></row>"#;
+    let unused = concat!(
+        r#"<numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>"#,
+        r#"<cellXfs><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs>"#,
+        r#"<dxfs><dxf><font><b/></font></dxf></dxfs>"#,
+    );
+    let cleaned = concat!(
+        r#"<cellXfs><xf numFmtId="0"/></cellXfs>"#,
+        r#"<dxfs><dxf><font><b/></font></dxf></dxfs>"#,
+    );
+    for (formula, additional_rule) in [
+        ("MOD(ROW(),2)=0", ""),
+        ("isblank", ""),
+        ("&quot;isblank&quot;", ""),
+        ("&quot;isblank&quot;", concat!(
+            r#"<cfRule type="colorScale" priority="2"><colorScale>"#,
+            r#"<cfvo type="min"/><cfvo type="max"/>"#,
+            r#"<color rgb="FFFF0000"/><color rgb="FF00FF00"/>"#,
+            r#"</colorScale></cfRule>"#,
+        )),
+    ] {
+        let rule = format!(
+            r#"<conditionalFormatting sqref="A1:A1048576"><cfRule type="expression" dxfId="0" priority="1"><formula>{formula}</formula></cfRule>{additional_rule}</conditionalFormatting>"#,
+        );
+        write_book(&before_path, values, &rule, "", "", unused)?;
+        write_book(&after_path, values, &rule, "", "", cleaned)?;
+        let before = Snapshot::read(&before_path)?;
+        let after = Snapshot::read(&after_path)?;
+        assert_ne!(before.context, after.context);
+        assert_eq!(before.cf_context, after.cf_context);
+        let (decisions, candidates) = check(&before_path, &after_path)?;
+        assert!(decisions.iter().all(|decision| decision.outcome == "excluded"), "{formula}");
+        assert!(candidates.is_empty());
+
+        // A changed dxf remains an actual rendering dependency for every rule.
+        let changed_dxf = cleaned.replace("<b/>", "<i/>");
+        write_book(&after_path, values, &rule, "", "", &changed_dxf)?;
+        assert!(check(&before_path, &after_path)?.0.iter()
+            .all(|decision| decision.outcome == "capture"));
+
+        // Input-independent CF can stay equal while ordinary cell values differ.
+        // Such cell changes must still enter the independent capture path.
+        write_book(&after_path, &values.replace("<v>7", "<v>8"), &rule, "", "", cleaned)?;
+        let after = Snapshot::read(&after_path)?;
+        let (changes, _) = before.content_changes(&after)?;
+        assert!(super::super::xml_changes::cell_candidates(&changes).iter()
+            .any(|candidate| candidate.sheet == "Data" && candidate.cell == "A1"));
+        if !additional_rule.is_empty() {
+            assert!(check(&before_path, &after_path)?.0.iter()
+                .any(|decision| decision.outcome == "capture"));
+        }
+    }
+    let unknown = r#"<conditionalFormatting sqref="A1:A1048576"><cfRule type="expression" dxfId="0" priority="1"><formula>CELL(&quot;format&quot;,A1)=&quot;F2&quot;</formula></cfRule></conditionalFormatting>"#;
+    write_book(&before_path, values, unknown, "", "", unused)?;
+    write_book(&after_path, values, unknown, "", "", cleaned)?;
+    assert!(check(&before_path, &after_path)?.0.iter()
+        .all(|decision| decision.outcome == "capture"));
+    fs::remove_dir_all(root)?;
     Ok(())
 }
 
@@ -746,6 +936,137 @@ fn whole_area_rules_exclude_equal_inputs_but_capture_every_dependent_cell() -> R
 }
 
 #[test]
+fn color_scale_display_extent_keeps_formula_inputs_and_deleted_values() -> Result<()> {
+    let root = crate::regression::artifact_cache::unique_path(&std::env::temp_dir(), "cf-scale-extent")?;
+    fs::create_dir_all(&root)?;
+    let a = root.join("a.xlsx");
+    let b = root.join("b.xlsx");
+    let scale = r#"<conditionalFormatting sqref="B1:B1048576"><cfRule type="colorScale" priority="1"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF0000"/><color rgb="FF00FF00"/></colorScale></cfRule></conditionalFormatting>"#;
+    let formula = r#"<row r="2"><c r="B2"><f>1+1</f><v>2</v></c></row>"#;
+    write_book(&a, formula, scale, "", "", "")?;
+    fs::copy(&a, &b)?;
+    let (decisions, candidates) = check(&a, &b)?;
+    assert_eq!(decisions[0].formula_input_observations, 2);
+    assert_eq!(decisions[0].color_scale_display_extent.unwrap().bottom, 3);
+    assert!(candidates.iter().all(|candidate| {
+        ranges::areas(&candidate.cell).unwrap().iter().all(|area| area.bottom <= 3)
+    }));
+    assert!(candidates.iter().any(|candidate| candidate.cell == "B2"));
+    let with_value = format!("{formula}<row r=\"100\"><c r=\"B100\"><v>99</v></c></row>");
+    write_book(&a, &with_value, scale, "", "", "")?;
+    let (decisions, candidates) = check(&a, &b)?;
+    assert_eq!(decisions[0].color_scale_display_extent.unwrap().bottom, 101);
+    assert!(candidates.iter().any(|candidate| {
+        ranges::areas(&candidate.cell).unwrap().iter().any(|area| area.contains(100, 2))
+    }));
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn color_scale_display_extent_rejects_unmodeled_formula_outputs() -> Result<()> {
+    let root = crate::regression::artifact_cache::unique_path(&std::env::temp_dir(), "cf-scale-output")?;
+    fs::create_dir_all(&root)?;
+    let a = root.join("a.xlsx");
+    let b = root.join("b.xlsx");
+    let scale = r#"<conditionalFormatting sqref="B1:B1000"><cfRule type="colorScale" priority="1"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF0000"/><color rgb="FF00FF00"/></colorScale></cfRule></conditionalFormatting>"#;
+    for cell in [
+        r#"<c r="B2"><f t="array" ref="B2:B900">SEQUENCE(899)</f><v>1</v></c>"#,
+        r#"<c r="B2"><f t="dataTable" ref="B2:B900"/><v>1</v></c>"#,
+        r#"<c r="B2"><f ca="1">1+1</f><v>2</v></c>"#,
+        r#"<c r="B2"><f ref="B2:B900">1+1</f><v>2</v></c>"#,
+        r#"<c r="B2" cm="1"><f>1+1</f><v>2</v></c>"#,
+        r#"<c r="B2" vm="1"><f>1+1</f><v>2</v></c>"#,
+    ] {
+        write_book(&a, &format!("<row r=\"2\">{cell}</row>"), scale, "", "", "")?;
+        fs::copy(&a, &b)?;
+        let (decisions, candidates) = check(&a, &b)?;
+        assert!(decisions[0].color_scale_display_extent.is_none(), "{cell}");
+        assert!(candidates.iter().any(|candidate| {
+            ranges::areas(&candidate.cell).unwrap().iter().any(|area| area.bottom == 1000)
+        }), "{cell}");
+    }
+    let merged = r#"<row r="2"><c r="B2"><f>1+1</f><v>2</v></c></row>"#;
+    let with_merge = format!("<mergeCells count=\"1\"><mergeCell ref=\"B2:B900\"/></mergeCells>{scale}");
+    write_book(&a, merged, &with_merge, "", "", "")?;
+    fs::copy(&a, &b)?;
+    let (decisions, _) = check(&a, &b)?;
+    assert!(decisions[0].color_scale_display_extent.is_none());
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn color_scale_display_extent_does_not_clip_other_rule_families_or_changed_catalogues() -> Result<()> {
+    let root = crate::regression::artifact_cache::unique_path(&std::env::temp_dir(), "cf-scale-guards")?;
+    fs::create_dir_all(&root)?;
+    let a = root.join("a.xlsx");
+    let b = root.join("b.xlsx");
+    let scale = r#"<cfRule type="colorScale" priority="1"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF0000"/><color rgb="FF00FF00"/></colorScale></cfRule>"#;
+    let values = r#"<row r="2"><c r="B2"><f>1+1</f><v>2</v></c></row>"#;
+    for rule in [
+        r#"<cfRule type="duplicateValues" priority="1"/>"#.to_owned(),
+        format!("{scale}<cfRule type=\"duplicateValues\" priority=\"2\"/>"),
+        scale.replace("priority=\"1\"", "priority=\"1\" dxfId=\"0\""),
+        scale.replace("type=\"min\"", "type=\"formula\" val=\"Other!A1\""),
+        scale.replace("<colorScale>", "<colorScale xmlns=\"urn:unknown\">"),
+        scale.replace("<colorScale>", "<colorScale unknown=\"1\">"),
+        scale.replace("<color rgb=", "<color unknown=\"1\" rgb="),
+        scale.replace("<cfvo type=\"max\"/>", ""),
+    ] {
+        let block = format!("<conditionalFormatting sqref=\"B1:B1000\">{rule}</conditionalFormatting>");
+        write_book(&a, values, &block, "", "", "")?;
+        fs::copy(&a, &b)?;
+        let (decisions, _) = check(&a, &b)?;
+        assert!(decisions[0].color_scale_display_extent.is_none(), "{rule}");
+    }
+    let block = format!("<conditionalFormatting sqref=\"B1:B1000\">{scale}</conditionalFormatting>");
+    write_book(&a, values, &block, "", "", "")?;
+    write_book(&b, values, &block.replace("B1:B1000", "B1:B500"), "", "", "")?;
+    assert!(check(&a, &b)?.0.iter().all(|decision| decision.color_scale_display_extent.is_none()));
+    // An opaque neighboring rule must retain its full fallback independently.
+    let blank = r#"<conditionalFormatting sqref="B1:B1000"><cfRule type="expression" priority="2"><formula>INDIRECT(&quot;B&quot;&amp;ROW())=&quot;&quot;</formula></cfRule></conditionalFormatting>"#;
+    write_book(&a, values, &format!("{block}{blank}"), "", "", "")?;
+    fs::copy(&a, &b)?;
+    let (decisions, candidates) = check(&a, &b)?;
+    assert!(decisions[0].color_scale_display_extent.is_some());
+    assert!(decisions[1].color_scale_display_extent.is_none());
+    assert!(candidates.iter().any(|candidate| {
+        ranges::areas(&candidate.cell).unwrap().iter().any(|area| area.bottom == 1000)
+    }));
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+fn color_scale_display_extent_rejects_external_data_packages() -> Result<()> {
+    let root = crate::regression::artifact_cache::unique_path(&std::env::temp_dir(), "cf-scale-external")?;
+    fs::create_dir_all(&root)?;
+    let a = root.join("a.xlsx");
+    let b = root.join("b.xlsx");
+    let scale = r#"<conditionalFormatting sqref="B1:B1000"><cfRule type="colorScale" priority="1"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF0000"/><color rgb="FF00FF00"/></colorScale></cfRule></conditionalFormatting>"#;
+    let values = r#"<row r="2"><c r="B2"><f>1+1</f><v>2</v></c></row>"#;
+    for part in ["xl/connections.xml", "xl/externalLinks/externalLink1.xml", "xl/queryTables/queryTable1.xml"] {
+        write_book(&a, values, scale, "", "", "")?;
+        fs::copy(&a, &b)?;
+        for path in [&a, &b] {
+            let file = fs::OpenOptions::new().read(true).write(true).open(path)?;
+            let mut archive = zip::ZipWriter::new_append(file)?;
+            archive.start_file(part, zip::write::FileOptions::default())?;
+            archive.write_all(b"<unreferencedExternalDataGuardFixture/>")?;
+            archive.finish()?;
+        }
+        let (decisions, candidates) = check(&a, &b)?;
+        assert!(decisions[0].color_scale_display_extent.is_none(), "{part}");
+        assert!(candidates.iter().any(|candidate| {
+            ranges::areas(&candidate.cell).unwrap().iter().any(|area| area.bottom == 1000)
+        }), "{part}");
+    }
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
 fn linked_and_x14_data_bars_keep_whole_area_dependencies() -> Result<()> {
     let root = crate::regression::artifact_cache::unique_path(&std::env::temp_dir(), "cf-bars")?;
     fs::create_dir_all(&root)?;
@@ -982,7 +1303,12 @@ fn constant_ref_errors_have_no_value_dependency_but_keep_rule_and_context_guards
         )?;
         assert_eq!(decisions[0].outcome, "excluded");
         write_book(&b, values, &block, "", "", "<dxfs/>")?;
-        assert_eq!(check(&a, &b)?.0[0].outcome, "capture");
+        let expected = if matches!(formula, "#REF!" | "#DIV/0!") {
+            "excluded"
+        } else {
+            "capture"
+        };
+        assert_eq!(check(&a, &b)?.0[0].outcome, expected);
         write_book(&b, values, &template.replace("FORMULA", "1"), "", "", "")?;
         assert!(check(&a, &b)?.0.iter().all(|d| d.outcome == "capture"));
     }
@@ -1154,6 +1480,7 @@ fn retained_cell_is_errors_are_supported_but_the_external_reference_is_not() -> 
         sheets: BTreeMap::new(),
         context: String::new(),
             layout_context: String::new(),
+            stylesheet_editor_metadata: Vec::new(),
         cf_context: String::new(),
         sheet_names: None,
         defined_names: None,
@@ -1458,6 +1785,44 @@ fn entity_encoded_constants_are_decoded_but_cdata_is_never_double_decoded() -> R
     write_book(&a, values, &cdata, "", "", "")?;
     fs::copy(&a, &b)?;
     assert_eq!(check(&a, &b)?.0[0].outcome, "capture");
+    fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+
+#[test]
+fn color_scale_contained_merge_keeps_formula_uncertainty_and_far_values() -> Result<()> {
+    let root = crate::regression::artifact_cache::unique_path(
+        &std::env::temp_dir(), "cf-contained-merge",
+    )?;
+    fs::create_dir_all(&root)?;
+    let a = root.join("a.xlsx");
+    let b = root.join("b.xlsx");
+    let scale = r#"<conditionalFormatting sqref="B1:B1048576"><cfRule type="colorScale" priority="1"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFF0000"/><color rgb="FF00FF00"/></colorScale></cfRule></conditionalFormatting>"#;
+    let values = r#"<row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="B2"><f>1+1</f><v>2</v></c></row><row r="30"><c r="D30"><v>3</v></c></row>"#;
+    let metadata = format!(r#"<mergeCells count="1"><mergeCell ref="A1:D1"/></mergeCells>{scale}"#);
+    write_book(&a, values, &metadata, "", "", "")?;
+    fs::copy(&a, &b)?;
+    let (decisions, candidates) = check(&a, &b)?;
+    assert_eq!(decisions[0].outcome, "capture");
+    assert_eq!(decisions[0].formula_input_observations, 2);
+    assert_eq!(decisions[0].color_scale_display_extent.unwrap().bottom, 31);
+    assert!(candidates.iter().all(|candidate| {
+        ranges::areas(&candidate.cell).unwrap().iter().all(|area| area.bottom <= 31)
+    }));
+    // A changed numeric input far below the merge remains within the capture plan.
+    let far_value = format!(r#"{values}<row r="1000"><c r="B1000"><v>99</v></c></row>"#);
+    write_book(&b, &far_value, &metadata, "", "", "")?;
+    let (decisions, candidates) = check(&a, &b)?;
+    assert_eq!(decisions[0].color_scale_display_extent.unwrap().bottom, 1001);
+    assert!(candidates.iter().any(|candidate| {
+        ranges::areas(&candidate.cell).unwrap().iter().any(|area| area.contains(1000, 2))
+    }));
+    // A merge outside the serialized footprint preserves the full-area fallback.
+    let extended = metadata.replace("A1:D1", "A1:D1001");
+    write_book(&a, values, &extended, "", "", "")?;
+    write_book(&b, values, &extended, "", "", "")?;
+    assert!(check(&a, &b)?.0[0].color_scale_display_extent.is_none());
     fs::remove_dir_all(root)?;
     Ok(())
 }

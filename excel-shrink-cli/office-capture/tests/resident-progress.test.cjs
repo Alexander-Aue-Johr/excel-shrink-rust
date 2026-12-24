@@ -3,6 +3,34 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {sheetSweepProgress} = require('../web/resident.js');
 
+test('failed rebuild keeps iteration settings in the latest heartbeat resources', async () => {
+  const {createWorker} = require('../web/resident.js');
+  const previous = globalThis.ResidentDiagnosis;
+  const iteration = {supported: true, enabled: true, max_iteration: 100, max_change: 0.001};
+  try {
+    globalThis.ResidentDiagnosis = {run: async (command, helpers) => {
+      helpers.reportProgress('rebuild_waiting_for_calculation', {
+        calculation_state: 'Pending', observation_count: 1,
+        calculation_elapsed_ms: 0, iteration_settings: iteration,
+      });
+      helpers.reportProgress('rebuild_waiting_for_calculation', {
+        calculation_state: 'Pending', observation_count: 230,
+        calculation_elapsed_ms: 10000, iteration_settings: iteration,
+      });
+      throw new Error('Rebuild remained Pending');
+    }};
+    const worker = createWorker({}, {}, 'one.xlsx');
+    await assert.rejects(worker.execute({id: 'rebuild-1', kind: 'diagnosis', operation: 'targeted'}),
+      /Rebuild remained Pending/);
+    const progress = worker.resources().targeted_progress;
+    assert.equal(progress.command_id, 'rebuild-1');
+    assert.equal(progress.calculation.observation_count, 230);
+    assert.deepEqual(progress.calculation.iteration_settings, iteration);
+  } finally {
+    globalThis.ResidentDiagnosis = previous;
+  }
+});
+
 test('one process counts completed sheets across both hash passes', () => {
   const sheets = [{index: 1, name: 'First'}, {index: 2, name: 'Second'}, {index: 3, name: 'Third'}];
   const command = {id: '1', sheets, progress_pass: 1, progress_passes: 2};

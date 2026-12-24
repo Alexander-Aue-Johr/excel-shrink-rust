@@ -1,12 +1,12 @@
 //! Native reference observations from an explicit plan independent of candidate selection.
 
+use super::reference_objects as objects;
 use super::{content_bounds::Rectangle, telemetry::LaneId, Candidate, Comparison};
 use anyhow::{ensure, Context, Result};
 use clap::Parser;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{collections::BTreeSet, fs, path::PathBuf, time::Instant};
-use super::reference_objects as objects;
 
 #[derive(Debug, Parser)]
 pub(crate) struct Args {
@@ -24,6 +24,10 @@ pub(crate) struct Args {
     /// Require supported native picture/chart bounds to fit inside the supplied areas.
     #[arg(long)]
     verify_objects: bool,
+    /// Record full-grid geometry and native shapes alongside anchored-prefix captures.
+    /// These observations do not qualify the prefix as a complete capture alias.
+    #[arg(long)]
+    observe_hidden_tail_aliases: bool,
 }
 
 #[derive(Deserialize)]
@@ -39,10 +43,19 @@ struct Region {
 pub(crate) fn run(input: Args) -> Result<()> {
     let plan_bytes = fs::read(&input.plan)?;
     let regions = parse_plan(&plan_bytes)?;
+    if input.observe_hidden_tail_aliases {
+        for region in &regions {
+            ensure!(
+                anchored_prefix(region)?,
+                "Hidden-tail control requires a proper A1 prefix"
+            );
+        }
+    }
     let args = super::Args {
         original: input.original,
         default: input.default,
         output: input.output,
+        xml_scratch_root: None,
         host_script: None,
         observatory_group_dir: None,
         workbook_label: Some("Independent reference comparison".into()),
@@ -51,6 +64,7 @@ pub(crate) fn run(input: Args) -> Result<()> {
         check_performance: false,
         serial_captures: false,
         chart_capture_mode: Default::default(),
+        worksheet_view: None,
         prepare_artifacts_only: false,
     };
     let mut receipt = json!({
@@ -75,6 +89,12 @@ pub(crate) fn run(input: Args) -> Result<()> {
         state.execution_strategy = "reference-paired-rebuild-v1";
     })?;
     receipt["verify_objects"] = json!(input.verify_objects);
+    receipt["observe_hidden_tail_aliases"] = json!(input.observe_hidden_tail_aliases);
+    if input.observe_hidden_tail_aliases {
+        receipt["limitations"].as_array_mut().unwrap().push(json!(
+            "Hidden-tail controls record full-grid/prefix geometry and complete native shape observations. Source membership and independent renderer coverage still require separate qualification; this flag grants no capture exclusion."
+        ));
+    }
     if input.verify_objects {
         receipt["limitations"].as_array_mut().unwrap().push(json!(
             "Object qualification covers native image/chart rectangles, not decorative ink outside their reported bounds."
@@ -85,6 +105,7 @@ pub(crate) fn run(input: Args) -> Result<()> {
         &regions,
         &mut receipt,
         input.verify_objects,
+        input.observe_hidden_tail_aliases,
     );
     let cleanup = comparison.release_excel_and_wait_for_exit();
     let error = result.as_ref().err().or(cleanup.as_ref().err());
@@ -138,6 +159,7 @@ fn observe(
     regions: &[Candidate],
     receipt: &mut Value,
     verify_objects: bool,
+    observe_alias_controls: bool,
 ) -> Result<()> {
     publish(&comparison.args.output, receipt)?;
     comparison.open_workbooks(true)?;
@@ -155,6 +177,13 @@ fn observe(
     receipt["default_rebuilt_sha256"] = json!(deltasieve_engine::reuse::file_sha256(
         &comparison.paths.default
     )?);
+    if observe_alias_controls {
+        observe_hidden_tail_aliases(host, regions, &comparison.telemetry, receipt)?;
+        publish(&comparison.args.output, receipt)?;
+    }
+    observe_diagnostic_shape_exports(
+        host, regions, &comparison.telemetry, &comparison.args.output, receipt,
+    )?;
     if verify_objects {
         objects::verify(
             host,
@@ -233,6 +262,125 @@ fn observe(
     Ok(())
 }
 
+/// Supplement one explicitly requested sheet; diagnostics never grant coverage.
+fn observe_diagnostic_shape_exports(
+    host: &mut super::host::ExcelHost,
+    regions: &[Candidate],
+    telemetry: &super::telemetry::Telemetry,
+    output: &std::path::Path,
+    receipt: &mut Value,
+) -> Result<()> {
+    let Ok(sheet) = std::env::var("EXCEL_SHRINK_DIAGNOSTIC_SHAPE_SHEET") else {
+        return Ok(());
+    };
+    ensure!(
+        regions.iter().any(|region| region.sheet == sheet),
+        "Diagnostic worksheet is outside the frozen reference plan"
+    );
+    let mut exports = Vec::new();
+    for (lane, snapshot_key) in [
+        (LaneId::O, "original_rebuilt_sha256"),
+        (LaneId::SD, "default_rebuilt_sha256"),
+    ] {
+        let padded_group = std::env::var("EXCEL_SHRINK_DIAGNOSTIC_PADDED_GROUP").ok();
+        let diagnosis = host.diagnostic_shape_images(lane, &sheet, padded_group.as_deref(), telemetry)?;
+        ensure!(
+            diagnosis["diagnostic_only"] == true && diagnosis["coverage_qualified"] == false,
+            "Shape export unexpectedly claims qualified coverage"
+        );
+        ensure!(
+            diagnosis["traversal"] == "group-preorder-v1",
+            "Stale or incomplete grouped-shape diagnostic asset"
+        );
+        let snapshot = receipt[snapshot_key]
+            .as_str()
+            .context("Diagnostic snapshot identity is absent")?;
+        let filename = format!("diagnostic-shape-images-{}.json", lane.key());
+        let path = output.join(&filename);
+        crate::regression::write_atomic_artifact(
+            &path,
+            &serde_json::to_vec_pretty(&json!({
+                "lane": lane.key(), "sheet": sheet, "workbook_sha256": snapshot,
+                "diagnosis": diagnosis,
+                "scope": "Supplementary grouped-object exports only; source/native correspondence and complete ink coverage require independent audit.",
+            }))?,
+        )?;
+        exports.push(json!({
+            "lane": lane.key(), "file": filename,
+            "sha256": deltasieve_engine::reuse::file_sha256(&path)?,
+            "workbook_sha256": snapshot, "coverage_qualified": false,
+        }));
+    }
+    receipt["diagnostic_shape_exports"] = json!(exports);
+    publish(output, receipt)
+}
+
+/// Observe the proposed replacement without ever exporting the full logical grid.
+/// Every measurement and census belongs to the same already-rebuilt resident pair.
+fn observe_hidden_tail_aliases(
+    host: &mut super::host::ExcelHost,
+    regions: &[Candidate],
+    telemetry: &super::telemetry::Telemetry,
+    receipt: &mut Value,
+) -> Result<()> {
+    let mut observations = Vec::new();
+    for region in regions {
+        ensure!(
+            anchored_prefix(region)?,
+            "Hidden-tail control requires a proper A1 prefix"
+        );
+        let full = Candidate {
+            sheet: region.sheet.clone(),
+            cell: "A1:XFD1048576".into(),
+        };
+        let measured = host.measure_ranges(
+            &[
+                (LaneId::O, vec![full.clone(), region.clone()]),
+                (LaneId::SD, vec![full, region.clone()]),
+            ],
+            telemetry,
+        )?;
+        ensure!(
+            measured.len() == 2 && measured.iter().all(|values| values.len() == 2),
+            "Incomplete hidden-tail geometry observations"
+        );
+        for (index, lane) in [LaneId::O, LaneId::SD].into_iter().enumerate() {
+            let inventory = host.legacy_control_objects(lane, &region.sheet, telemetry)?;
+            let full_geometry = measured[index][0];
+            let prefix_geometry = measured[index][1];
+            observations.push(json!({
+                "lane": lane.key(), "sheet": region.sheet,
+                "full_range": "A1:XFD1048576", "prefix_range": region.cell,
+                "full_geometry": full_geometry, "prefix_geometry": prefix_geometry,
+                "exact_nonempty_geometry_match": same_physical_rectangle(full_geometry, prefix_geometry),
+                "inventory": inventory,
+                "capture_alias_qualified": false,
+            }));
+        }
+    }
+    receipt["hidden_tail_alias_observations"] = json!(observations);
+    Ok(())
+}
+
+fn anchored_prefix(candidate: &Candidate) -> Result<bool> {
+    let range = Rectangle::parse(&candidate.cell)?;
+    Ok(range.top == 1 && range.left == 1 && (range.bottom < 1_048_576 || range.right < 16_384))
+}
+
+fn same_physical_rectangle(
+    full: super::capture_layout::Geometry,
+    prefix: super::capture_layout::Geometry,
+) -> bool {
+    full.validate().is_ok()
+        && prefix.validate().is_ok()
+        && !full.empty()
+        && !prefix.empty()
+        && full.left == prefix.left
+        && full.top == prefix.top
+        && full.width == prefix.width
+        && full.height == prefix.height
+}
+
 fn read_image(path: &std::path::Path) -> Result<image::RgbaImage> {
     let (width, height) = image::image_dimensions(path)?;
     ensure!(
@@ -259,6 +407,73 @@ fn publish(root: &std::path::Path, receipt: &Value) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hidden_tail_observation_is_explicitly_opt_in() -> Result<()> {
+        let arguments = [
+            "reference",
+            "--original",
+            "a.xlsx",
+            "--default",
+            "b.xlsx",
+            "--plan",
+            "plan.json",
+            "--output",
+            "result",
+        ];
+        assert!(!Args::try_parse_from(arguments)?.observe_hidden_tail_aliases);
+        assert!(
+            Args::try_parse_from(
+                arguments
+                    .into_iter()
+                    .chain(["--observe-hidden-tail-aliases"])
+            )?
+            .observe_hidden_tail_aliases
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn hidden_tail_controls_preserve_the_full_grid_origin() -> Result<()> {
+        for range in ["A1:AI168", "A1:XFD10", "A1:B1048576"] {
+            assert!(anchored_prefix(&Candidate {
+                sheet: "Data".into(),
+                cell: range.into()
+            })?);
+        }
+        for range in ["B1:AI168", "A2:AI168", "A1:XFD1048576"] {
+            assert!(!anchored_prefix(&Candidate {
+                sheet: "Data".into(),
+                cell: range.into()
+            })?);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn hidden_tail_geometry_requires_exact_nonempty_finite_equality() {
+        let full = super::super::capture_layout::Geometry {
+            left: 0.0,
+            top: 0.0,
+            width: 3220.5,
+            height: 1323.0,
+        };
+        assert!(same_physical_rectangle(full, full));
+        for changed in [
+            super::super::capture_layout::Geometry {
+                height: 1323.25,
+                ..full
+            },
+            super::super::capture_layout::Geometry { top: 0.25, ..full },
+            super::super::capture_layout::Geometry { width: 0.0, ..full },
+            super::super::capture_layout::Geometry {
+                height: f64::NAN,
+                ..full
+            },
+        ] {
+            assert!(!same_physical_rectangle(full, changed));
+        }
+    }
 
     #[test]
     fn reference_plan_preserves_explicit_areas_and_rejects_ambiguous_input() -> Result<()> {

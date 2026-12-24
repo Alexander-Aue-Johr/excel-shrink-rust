@@ -1,26 +1,32 @@
 $ErrorActionPreference = 'Stop'
 $module = Import-Module (Join-Path $PSScriptRoot '../TargetedChartSheets.psm1') -Force -PassThru
 & $module {
+    $script:validPng = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC')
     function Invoke-OwnedChartOperation {
         param($Entry, [scriptblock]$Operation)
         & $Operation $script:book $script:chartSheets
     }
-    $active = [pscustomobject]@{activations=0}
-    $active | Add-Member ScriptMethod Activate { $this.activations++ }
-    $chart = [pscustomobject]@{fail=$false; exports=0; activated=$false}
-    $chart | Add-Member ScriptMethod Refresh { }
+    $active = [pscustomobject]@{activations=0; fail=$false}
+    $active | Add-Member ScriptMethod Activate {
+        $this.activations++
+        if ($this.fail) { throw 'Restoration failed' }
+    }
+    $chart = [pscustomobject]@{fail=$false; exports=0; activated=$false; corruptAlways=$false}
+    $chart | Add-Member ScriptMethod Refresh { throw 'Direct export must not refresh the chart' }
     $chart | Add-Member ScriptMethod Export {
         param($Path, $Format, $Interactive)
-        if (-not $this.activated) { throw 'Embedded chart was not activated before export' }
+        if ($this.activated) { throw 'Direct export must not activate the chart object' }
         $this.exports++
         if ($this.fail) { throw 'Export failed' }
-        [IO.File]::WriteAllBytes($Path, [byte[]](1,2,3))
+        # A nonempty partial first export must be retried before acknowledging it.
+        $bytes = if ($this.exports -eq 1 -or $this.corruptAlways) { [byte[]](1,2,3) } else { $script:validPng }
+        [IO.File]::WriteAllBytes($Path, $bytes)
         return $true
     }
     $object = [pscustomobject]@{Name='Chart 3'; Top=12; Left=24; Width=100; Height=80; Chart=$chart}
     $object | Add-Member ScriptMethod Activate {
         $this.Chart.activated = $true
-        return $true # COM return values must not contaminate the response pipeline.
+        throw 'Chart activation can raise a modal before export starts'
     }
     $objects = [pscustomobject]@{value=$object; Count=1; last=$null}
     $objects | Add-Member ScriptMethod Item { param($Name) $this.last=$Name; $this.value }
@@ -35,6 +41,7 @@ $module = Import-Module (Join-Path $PSScriptRoot '../TargetedChartSheets.psm1') 
     try {
         $result = Export-TargetedEmbeddedChart @{} $command
         if ($result.path -ne $output -or $result.geometry.export_method -ne 'native-existing-process') { throw 'Export evidence missing' }
+        if ($chart.exports -ne 2) { throw 'Incomplete first export was not retried' }
         if ($sheet.Visible -ne 0 -or $active.activations -ne 1) { throw 'View was not restored after success' }
         $chart.fail = $true
         $failed = $false
@@ -42,7 +49,7 @@ $module = Import-Module (Join-Path $PSScriptRoot '../TargetedChartSheets.psm1') 
         if (-not $failed -or $sheet.Visible -ne 0 -or $active.activations -ne 2) { throw 'Failure was hidden or view was not restored' }
         $object.Height = 0
         $result = Export-TargetedEmbeddedChart @{} $command
-        if (-not $result.non_rendering -or $chart.exports -ne 2) { throw 'Zero-area chart was exported' }
+        if (-not $result.non_rendering -or $chart.exports -ne 3) { throw 'Zero-area chart was exported' }
         $object.Height = 80
         $chart.fail = $false
         $command.chart_index = 0
@@ -52,6 +59,24 @@ $module = Import-Module (Join-Path $PSScriptRoot '../TargetedChartSheets.psm1') 
         $failed = $false
         try { Export-TargetedEmbeddedChart @{} $command } catch { $failed = $true }
         if (-not $failed) { throw 'A changed chart order must not export another object.' }
+        $command.chart = 'Chart 3'
+        $chart.corruptAlways = $true
+        $before = $chart.exports
+        $failed = $false
+        try { Export-TargetedEmbeddedChart @{} $command } catch { $failed = $true }
+        if (-not $failed -or $chart.exports - $before -ne 10 -or $sheet.Visible -ne 0) {
+            throw 'Persistently incomplete exports must exhaust the bounded retry and restore visibility'
+        }
+        $chart.corruptAlways = $false
+        $chart.fail = $true
+        $active.fail = $true
+        $details = ''
+        try { Export-TargetedEmbeddedChart @{} $command }
+        catch { $details = $_.Exception.Message }
+        if ($details -notlike '*Export failed*' -or $details -notlike '*Restoration failed*') {
+            throw 'A restoration failure must not hide the original export failure'
+        }
+        $active.fail = $false
         'Embedded chart export restores state on success/failure and preserves zero-area evidence.'
     } finally {
         if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output }
@@ -67,7 +92,7 @@ $module = Import-Module (Join-Path $PSScriptRoot '../TargetedChartSheets.psm1') 
         param($Path, $Format, $Interactive)
         if (-not $this.SizeWithWindow -or $script:book.Windows.value.Width -ne 1000 -or
             $script:book.Windows.value.Height -ne 750) { throw 'Chart did not adopt the export viewport' }
-        [IO.File]::WriteAllBytes($Path, [byte[]](1,2,3))
+        [IO.File]::WriteAllBytes($Path, $script:validPng)
         return $true
     }
     $script:chartSheets = [pscustomobject]@{value=$standalone}

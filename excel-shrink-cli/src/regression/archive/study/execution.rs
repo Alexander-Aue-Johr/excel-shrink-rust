@@ -272,14 +272,25 @@ pub(super) fn run_record(
     result["complete"] =
         json!(diagnosis_only || mode == JobMode::Compare || result["status"] == "skipped"
             || result["preparation_hash_screen"]["analysis_complete"] == true);
+    let stop_queue = result["targeted_comparison"]["failure"]["stop_queue"] == true;
+    if stop_queue {
+        result["complete"] = json!(false);
+        result["status"] = json!("interrupted");
+        result["infrastructure_failure"] = result["targeted_comparison"]["failure"].clone();
+    }
     if mode == JobMode::Compare {
         strategy::finish(&mut result);
     }
-    cleanup_work(&work, &bundle_path(output, id), &mut result)?;
+    if !stop_queue {
+        cleanup_work(&work, &bundle_path(output, id), &mut result)?;
+    }
     write_record(&record, &result)?;
     progress::observe(output, &result);
     on_progress(&result, phase);
     active_progress.finish(&result);
+    if stop_queue {
+        bail!("Validation queue stopped after shared infrastructure failure; record {id} retained for resume");
+    }
     Ok(result)
 }
 

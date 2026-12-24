@@ -3,6 +3,7 @@
 use super::{difference_count, read_json_file, PackagedComparison, FORMAT_VERSION};
 use anyhow::{bail, ensure, Context, Result};
 use image::ImageEncoder;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -24,6 +25,8 @@ pub(super) struct Manifest {
     version: u32,
     report: FileIdentity,
     pub images: BTreeMap<String, FileIdentity>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    artifacts: BTreeMap<String, FileIdentity>,
 }
 
 pub(super) struct ImageStore {
@@ -31,6 +34,25 @@ pub(super) struct ImageStore {
     destination: PathBuf,
     images: BTreeMap<String, FileIdentity>,
     equal_png_results: BTreeMap<String, String>,
+    artifacts: BTreeMap<String, FileIdentity>,
+}
+
+const IMAGE_PREPARATION_WORKERS: usize = 2;
+
+/// Preparation is parallel; only the calling thread publishes files and aliases.
+/// Two images bound concurrent decoders without changing encoding or verdicts.
+enum PreparedImage {
+    Cached(String),
+    Encoded {
+        original_sha256: String,
+        bytes: Vec<u8>,
+        extension: &'static str,
+    },
+    Original {
+        source: PathBuf,
+        identity: FileIdentity,
+        extension: &'static str,
+    },
 }
 
 /// An image shared with a differing or unverified finding keeps its original encoding.
@@ -85,6 +107,7 @@ impl ImageStore {
             destination,
             images: BTreeMap::new(),
             equal_png_results: BTreeMap::new(),
+            artifacts: BTreeMap::new(),
         })
     }
 
@@ -96,14 +119,27 @@ impl ImageStore {
         let mut equal = BTreeSet::new();
         let mut protected = BTreeSet::new();
         classify_image_references(report, &mut equal, &mut protected);
+        let references: Vec<_> = references.into_iter().collect();
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(IMAGE_PREPARATION_WORKERS).build()?;
         let mut aliases = BTreeMap::new();
-        for original in references {
-            let source = self.source_image(&original)?;
-            let compress = report["preserve_image_encoding"] != true
-                && equal.contains(&original)
-                && !protected.contains(&original);
-            let retained = self.retain_image(&source, compress)?;
-            aliases.insert(original, retained);
+        for batch in references.chunks(IMAGE_PREPARATION_WORKERS) {
+            let prepared = pool.install(|| {
+                batch
+                    .par_iter()
+                    .map(|original| {
+                        let source = self.source_image(original)?;
+                        let compress = report["preserve_image_encoding"] != true
+                            && equal.contains(original)
+                            && !protected.contains(original);
+                        self.prepare_image(&source, compress)
+                    })
+                    .collect::<Result<Vec<_>>>()
+            })?;
+            // Publish in reference order. Workers never write shared files, maps
+            // or the manifest, even when two inputs encode to identical bytes.
+            for (original, image) in batch.iter().zip(prepared) {
+                aliases.insert(original.clone(), self.retain_prepared_image(image)?);
+            }
         }
         let telemetry_path = self.source.join("telemetry.json");
         if telemetry_path.is_file() {
@@ -142,6 +178,52 @@ impl ImageStore {
         Ok(())
     }
 
+    /// Keep the complete compressed XML audit before disposable workbooks are removed.
+    pub fn retain_change_evidence(&mut self, report: &mut Value) -> Result<()> {
+        for transition in report
+            .get_mut("transitions")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            let Some(recorded) = transition["changes_file"].as_str() else {
+                continue;
+            };
+            let source = self.source_image(recorded)?;
+            ensure!(
+                source
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.ends_with(".jsonl.gz")),
+                "XML-change evidence must be a gzip JSON-lines file"
+            );
+            // Validate the complete gzip stream with bounded memory.
+            std::io::copy(
+                &mut flate2::read::GzDecoder::new(File::open(&source)?),
+                &mut std::io::sink(),
+            )?;
+            let identity = file_identity(&source)?;
+            let relative = format!("xml-changes/{}.jsonl.gz", identity.sha256);
+            if !self.artifacts.contains_key(&relative) {
+                fs::create_dir_all(self.destination.join("xml-changes"))?;
+                copy_verified_file(&source, &self.destination.join(&relative), &identity)?;
+                self.artifacts.insert(relative.clone(), identity);
+            }
+            transition["changes_file"] = Value::String(relative);
+        }
+        Ok(())
+    }
+
+    fn copy_artifacts(&mut self, artifacts: &BTreeMap<String, FileIdentity>) -> Result<()> {
+        for (relative, identity) in artifacts {
+            let target = self.destination.join(relative_path(relative)?);
+            fs::create_dir_all(target.parent().context("Artifact has no parent")?)?;
+            copy_verified_file(&confined_file(&self.source, relative)?, &target, identity)?;
+            self.artifacts.insert(relative.clone(), identity.clone());
+        }
+        Ok(())
+    }
+
     fn source_image(&self, recorded: &str) -> Result<PathBuf> {
         let recorded = Path::new(recorded);
         // Raw targeted runs may have recorded paths relative to the invoking
@@ -172,7 +254,13 @@ impl ImageStore {
         )
     }
 
+    #[cfg(test)]
     fn retain_image(&mut self, source: &Path, compress: bool) -> Result<String> {
+        let image = self.prepare_image(source, compress)?;
+        self.retain_prepared_image(image)
+    }
+
+    fn prepare_image(&self, source: &Path, compress: bool) -> Result<PreparedImage> {
         let reader = image::ImageReader::open(source)?.with_guessed_format()?;
         let extension = match reader.format() {
             Some(image::ImageFormat::Png) => "png",
@@ -185,29 +273,57 @@ impl ImageStore {
         };
         if compress && extension == "png" {
             let original = fs::read(source)?;
-            let original_identity = bytes_identity(&original);
-            if let Some(relative) = self.equal_png_results.get(&original_identity.sha256) {
-                return Ok(relative.clone());
+            let identity = bytes_identity(&original);
+            if let Some(relative) = self.equal_png_results.get(&identity.sha256) {
+                return Ok(PreparedImage::Cached(relative.clone()));
             }
-            let (retained_bytes, extension) = encode_equal_png(original)?;
-            let identity = bytes_identity(&retained_bytes);
-            let relative = format!("evidence/{}.{}", identity.sha256, extension);
-            if !self.images.contains_key(&relative) {
-                write_new(&self.destination.join(&relative), &retained_bytes)?;
-                self.images.insert(relative.clone(), identity);
+            let (bytes, extension) = encode_equal_png(original)?;
+            return Ok(PreparedImage::Encoded {
+                original_sha256: identity.sha256,
+                bytes,
+                extension,
+            });
+        }
+        Ok(PreparedImage::Original {
+            source: source.to_owned(),
+            identity: file_identity(source)?,
+            extension,
+        })
+    }
+
+    fn retain_prepared_image(&mut self, image: PreparedImage) -> Result<String> {
+        match image {
+            PreparedImage::Cached(relative) => Ok(relative),
+            PreparedImage::Encoded {
+                original_sha256,
+                bytes,
+                extension,
+            } => {
+                if let Some(relative) = self.equal_png_results.get(&original_sha256) {
+                    return Ok(relative.clone());
+                }
+                let identity = bytes_identity(&bytes);
+                let relative = format!("evidence/{}.{}", identity.sha256, extension);
+                if !self.images.contains_key(&relative) {
+                    write_new(&self.destination.join(&relative), &bytes)?;
+                    self.images.insert(relative.clone(), identity);
+                }
+                self.equal_png_results.insert(original_sha256, relative.clone());
+                Ok(relative)
             }
-            self.equal_png_results
-                .insert(original_identity.sha256, relative.clone());
-            return Ok(relative);
+            PreparedImage::Original {
+                source,
+                identity,
+                extension,
+            } => {
+                let relative = format!("evidence/{}.{}", identity.sha256, extension);
+                if !self.images.contains_key(&relative) {
+                    copy_verified_file(&source, &self.destination.join(&relative), &identity)?;
+                    self.images.insert(relative.clone(), identity);
+                }
+                Ok(relative)
+            }
         }
-        let identity = file_identity(source)?;
-        let relative = format!("evidence/{}.{}", identity.sha256, extension);
-        if !self.images.contains_key(&relative) {
-            let destination = self.destination.join(&relative);
-            copy_verified_file(source, &destination, &identity)?;
-            self.images.insert(relative.clone(), identity);
-        }
-        Ok(relative)
     }
 
     pub fn retain_overlay(&mut self, overlay: &image::RgbaImage) -> Result<String> {
@@ -243,6 +359,7 @@ impl ImageStore {
             version: FORMAT_VERSION,
             report: bytes_identity(&bytes),
             images: self.images,
+            artifacts: self.artifacts,
         };
         write_new(&self.destination.join("report.json"), &bytes)?;
         write_new(
@@ -273,9 +390,7 @@ fn encode_equal_png(original: Vec<u8>) -> Result<(Vec<u8>, &'static str)> {
             .encode_advanced(&config)
             .map_err(|error| anyhow::anyhow!("Lossless WebP encoding failed: {error:?}"))?
             .to_vec();
-        if webp.len() < original.len()
-            && image::load_from_memory(&webp)?.into_rgba8() == pixels
-        {
+        if webp.len() < original.len() && image::load_from_memory(&webp)?.into_rgba8() == pixels {
             return Ok((webp, "webp"));
         }
     }
@@ -310,6 +425,9 @@ pub(super) fn verify_package(directory: &Path) -> Result<Manifest> {
     for (relative, identity) in &manifest.images {
         verify_file(&confined_file(&root, relative)?, identity)?;
     }
+    for (relative, identity) in &manifest.artifacts {
+        verify_file(&confined_file(&root, relative)?, identity)?;
+    }
     Ok(manifest)
 }
 
@@ -324,6 +442,7 @@ pub(super) fn reencode_verified_package(
     let differences = super::difference_count(&report);
     let mut store = ImageStore::create(&source, destination)?;
     store.retain_report_images(&mut report)?;
+    store.copy_artifacts(&previous.artifacts)?;
     let images: Vec<_> = previous
         .images
         .iter()
@@ -391,6 +510,23 @@ pub(super) fn read_verified_package_manifest(root: &Path) -> Result<Manifest> {
             "Unexpected file in evidence manifest: {relative}"
         );
     }
+    for relative in manifest.artifacts.keys() {
+        ensure!(
+            relative.starts_with("xml-changes/") && relative.ends_with(".jsonl.gz"),
+            "Unexpected file in XML-change evidence manifest: {relative}"
+        );
+        relative_path(relative)?;
+    }
+    if !manifest.artifacts.is_empty() {
+        for transition in report["transitions"].as_array().into_iter().flatten() {
+            if let Some(relative) = transition["changes_file"].as_str() {
+                ensure!(
+                    manifest.artifacts.contains_key(relative),
+                    "Report references XML-change evidence outside its integrity manifest"
+                );
+            }
+        }
+    }
     Ok(manifest)
 }
 
@@ -408,6 +544,11 @@ pub(super) fn copy_verified_package(
             &destination.join(relative),
             identity,
         )?;
+    }
+    for (relative, identity) in &manifest.artifacts {
+        let target = destination.join(relative_path(relative)?);
+        fs::create_dir_all(target.parent().context("Artifact has no parent")?)?;
+        copy_verified_file(&confined_file(&source, relative)?, &target, identity)?;
     }
     copy_verified_file(
         &source.join("report.json"),
@@ -685,6 +826,45 @@ mod compression_tests {
     use super::*;
 
     #[test]
+    fn expanded_context_evidence_survives_retention_without_clearing_raw_difference() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("context-retention-{}", uuid::Uuid::new_v4()));
+        let raw = root.join("raw");
+        fs::create_dir_all(&raw)?;
+        for (index, name) in ["old-left", "old-right", "new-left", "new-right"].iter().enumerate() {
+            image::RgbaImage::from_pixel(8, 8, image::Rgba([index as u8, 0, 0, 255]))
+                .save(raw.join(format!("{name}.png")))?;
+        }
+        let mut report = serde_json::json!({
+            "portable_report":{"version":FORMAT_VERSION},
+            "comparisons":[{"left":"OR","right":"SDR","findings":[{
+                "sheet":"Data","cell":"A1:B2","pixels_compared":true,
+                "pixels_differ":true,"geometry_differs":true,
+                "left_png":"old-left.png","right_png":"old-right.png",
+                "capture_context_checks":[{"outcome":"capture_window_difference_proven",
+                    "left_png":"new-left.png","right_png":"new-right.png"}]
+            }]}]
+        });
+        let mut store = ImageStore::create(&raw, &root.join("retained"))?;
+        store.retain_report_images(&mut report)?;
+        let finding = &report["comparisons"][0]["findings"][0];
+        assert_eq!(finding["pixels_differ"], true);
+        assert_eq!(finding["geometry_differs"], true);
+        assert_eq!(super::super::difference_count(&report), 1);
+        for (name, value) in [
+            ("old-left", &finding["left_png"]), ("old-right", &finding["right_png"]),
+            ("new-left", &finding["capture_context_checks"][0]["left_png"]),
+            ("new-right", &finding["capture_context_checks"][0]["right_png"]),
+        ] {
+            let retained = store.path(value.as_str().context("Missing retained context path")?)?;
+            assert_eq!(fs::read(retained)?, fs::read(raw.join(format!("{name}.png")))?);
+        }
+        store.publish(&report)?;
+        verify_package(&root.join("retained"))?;
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[test]
     fn existing_evidence_reencoding_is_lossless_protected_and_idempotent() -> Result<()> {
         let root = std::env::temp_dir().join(format!("reencode-evidence-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(root.join("raw"))?;
@@ -775,7 +955,9 @@ mod compression_tests {
         assert_eq!(retained_again, retained);
         assert_eq!(fs::read(store.destination.join(&retained_again))?, encoded);
         assert_eq!(
-            store.equal_png_results.get(&bytes_identity(&original).sha256),
+            store
+                .equal_png_results
+                .get(&bytes_identity(&original).sha256),
             Some(&retained)
         );
         store.publish(&serde_json::json!({
@@ -793,6 +975,72 @@ mod compression_tests {
         let mut protected = ImageStore::create(&source, &root.join("protected"))?;
         let retained = protected.retain_image(&path, false)?;
         assert_eq!(fs::read(protected.destination.join(retained))?, original);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[test]
+    fn batched_retention_matches_serial_bytes_aliases_and_protection() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("retention-batches-{}", uuid::Uuid::new_v4()));
+        let raw = root.join("raw");
+        fs::create_dir_all(&raw)?;
+        for (index, name) in ["a", "b", "c", "d", "e"].iter().enumerate() {
+            let color = if index < 3 { 91 } else { index as u8 };
+            image::RgbaImage::from_pixel(256, 64, image::Rgba([color, 70, 2, 255]))
+                .save(raw.join(format!("{name}.png")))?;
+        }
+        let report = serde_json::json!({"portable_report":{"version":FORMAT_VERSION},"comparisons":[{"findings":[
+            {"pixels_compared":true,"pixels_differ":false,"left_png":"a.png","right_png":"b.png"},
+            {"pixels_compared":true,"pixels_differ":false,"left_png":"c.png","right_png":"d.png"},
+            {"pixels_compared":true,"pixels_differ":true,"left_png":"a.png","right_png":"e.png"}
+        ]}]});
+        let mut serial = ImageStore::create(&raw, &root.join("serial"))?;
+        let mut references = BTreeSet::new();
+        collect_image_references(&report, &mut references)?;
+        let mut equal = BTreeSet::new();
+        let mut protected = BTreeSet::new();
+        classify_image_references(&report, &mut equal, &mut protected);
+        let mut aliases = BTreeMap::new();
+        for original in references {
+            let source = serial.source_image(&original)?;
+            let compress = equal.contains(&original) && !protected.contains(&original);
+            aliases.insert(original, serial.retain_image(&source, compress)?);
+        }
+        let mut expected = report.clone();
+        replace_references(&mut expected, &aliases);
+        let mut batched_report = report;
+        let mut batched = ImageStore::create(&raw, &root.join("batched"))?;
+        batched.retain_report_images(&mut batched_report)?;
+        assert_eq!(batched_report["comparisons"], expected["comparisons"]);
+        assert_eq!(serde_json::to_value(&batched.images)?, serde_json::to_value(&serial.images)?);
+        for relative in batched.images.keys() {
+            assert_eq!(fs::read(batched.destination.join(relative))?, fs::read(serial.destination.join(relative))?);
+        }
+        let protected_path = &batched_report["comparisons"][0]["findings"][2]["left_png"];
+        assert!(protected_path.as_str().context("Protected path")?.ends_with(".png"));
+        assert_eq!(super::super::difference_count(&batched_report), 1);
+        batched.publish(&batched_report)?;
+        verify_package(&root.join("batched"))?;
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
+    #[test]
+    fn failed_batch_never_publishes_a_completion_manifest() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("retention-failure-{}", uuid::Uuid::new_v4()));
+        let raw = root.join("raw");
+        fs::create_dir_all(&raw)?;
+        image::RgbaImage::from_pixel(64, 64, image::Rgba([10, 20, 30, 255]))
+            .save(raw.join("a.png"))?;
+        fs::write(raw.join("b.png"), b"not an image")?;
+        let mut report = serde_json::json!({"comparisons":[{"findings":[{
+            "pixels_compared":true,"pixels_differ":false,"left_png":"a.png","right_png":"b.png"
+        }]}]});
+        let mut store = ImageStore::create(&raw, &root.join("retained"))?;
+        assert!(store.retain_report_images(&mut report).is_err());
+        assert!(!root.join("retained/bundle.json").exists());
+        assert!(!root.join("retained/report.json").exists());
+        assert_eq!(fs::read(raw.join("b.png"))?, b"not an image");
         fs::remove_dir_all(root)?;
         Ok(())
     }

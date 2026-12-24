@@ -674,8 +674,18 @@
             if (!root.ResidentDiagnosis?.run) throw new Error('Resident diagnosis helper is unavailable');
             result = await root.ResidentDiagnosis.run(command, {
               office, bounds, checkedWorksheet, rowHeights, helpers, transport,
-              reportProgress: stage => {
+              reportProgress: (stage, calculation) => {
                 targetedProgress = {command_id: command.id, stage, updated_unix_ms: Date.now()};
+                if (calculation) {
+                  targetedProgress.calculation = {
+                    calculation_state: calculation.calculation_state,
+                    observation_count: calculation.observation_count,
+                    calculation_elapsed_ms: calculation.calculation_elapsed_ms,
+                    iteration_settings: calculation.iteration_settings,
+                    last_sync_ms: calculation.last_sync_ms,
+                    max_sync_ms: calculation.max_sync_ms
+                  };
+                }
               }
             });
             if (command.operation !== 'read_cells') geometries.clear();

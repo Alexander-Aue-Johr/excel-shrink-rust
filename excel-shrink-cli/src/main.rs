@@ -739,13 +739,14 @@ mod tests {
         let mut help = Vec::new();
         Cli::command().write_long_help(&mut help).unwrap();
         let help = String::from_utf8(help).unwrap();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
 
         assert!(help.contains("Aggressive cleanup opt-in"));
         assert!(help
             .contains("Default without this flag: unreferenced hidden-content cells are removed"));
-        assert!(help.contains("remove (default): remove inactive protection-only cells"));
+        assert!(help.contains("remove: remove inactive protection-only cells"));
         assert!(
-            help.contains("keep-in-data-range: keep inactive protection-only cells only inside")
+            help.contains("keep-in-data-range (default): retain protection-only cells inside")
         );
         assert!(help.contains("keep-all: keep all inactive protection-only cells"));
     }

@@ -21,10 +21,19 @@ struct Rule {
     formulas: usize,
     values: usize,
     references: usize,
+    accepts_any_value: bool,
     areas: Vec<Rect>,
 }
 
+/// Capturing application areas is distinct from proving an inactive rule invisible.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum InspectionPurpose {
+    InactiveBackground,
+    CaptureApplicationAreas,
+}
+
 pub(super) struct ValidationExtensions {
+    purpose: InspectionPurpose,
     namespaces: Namespaces,
     supported: bool,
     extension_roots: usize,
@@ -46,6 +55,7 @@ pub(super) struct ValidationExtensions {
 impl Default for ValidationExtensions {
     fn default() -> Self {
         Self {
+            purpose: InspectionPurpose::InactiveBackground,
             namespaces: Namespaces::default(),
             supported: true,
             extension_roots: 0,
@@ -67,6 +77,56 @@ impl Default for ValidationExtensions {
 }
 
 impl ValidationExtensions {
+    /// Inventory known validation areas for explicit captures, including active ones.
+    /// This mode never certifies that validation metadata is visually irrelevant.
+    pub fn for_capture_application_areas() -> Self {
+        Self {
+            purpose: InspectionPurpose::CaptureApplicationAreas,
+            ..Self::default()
+        }
+    }
+
+    fn area_limit(&self) -> usize {
+        match self.purpose {
+            InspectionPurpose::InactiveBackground => 32,
+            InspectionPurpose::CaptureApplicationAreas => 1024,
+        }
+    }
+
+    pub fn capture_application_areas(&self) -> Option<&[Rect]> {
+        (self.purpose == InspectionPurpose::CaptureApplicationAreas && self.complete())
+            .then_some(self.areas.as_slice())
+    }
+
+    /// Strict prompt-free list metadata can have a finite visual scope even when
+    /// the active cell is inside it. These areas are capture obligations, not an
+    /// inactivity certificate. A caller must retain all of them and qualify the
+    /// native capture behavior before relying on the surrounding background.
+    pub fn finite_list_capture_areas(&self) -> Option<&[Rect]> {
+        (self.purpose == InspectionPurpose::InactiveBackground
+            && self.complete()
+            && self.selections_supported
+            && !self.selections.is_empty()
+            && !self.areas.is_empty()
+            && self.areas.iter().all(|area| {
+                area.top > 0 && area.left > 0
+                    && area.bottom < 1_048_576 && area.right < 16_384
+            }))
+        .then_some(self.areas.as_slice())
+    }
+
+    fn complete(&self) -> bool {
+        self.supported
+            && self.path.is_empty()
+            && (self.extension_roots == 0
+                || (self.extensions == 1
+                    && self.containers == 1
+                    && self.rules == self.declared_rules))
+            && (self.standard_containers == 0
+                || (self.standard_containers == 1
+                    && self.standard_rules == self.standard_declared_rules))
+    }
+
     pub fn observe(&mut self, event: &Event<'_>) -> Result<()> {
         if !self.supported {
             return Ok(());
@@ -178,10 +238,12 @@ impl ValidationExtensions {
                     .attr(b"sqref")?
                     .and_then(|value| std::str::from_utf8(value).ok())
                     .and_then(conditional_formatting::application_areas)
-                    .filter(|areas| !areas.is_empty() && areas.len() <= 32);
+                    .filter(|areas| !areas.is_empty() && areas.len() <= self.area_limit());
                 let has_areas = areas.is_some();
                 self.current = Some(Rule {
                     references: 1,
+                    accepts_any_value: self.purpose == InspectionPurpose::CaptureApplicationAreas
+                        && matches!(tag.attr(b"type")?, None | Some(b"none")),
                     areas: areas.unwrap_or_default(),
                     ..Rule::default()
                 });
@@ -240,13 +302,22 @@ impl ValidationExtensions {
     }
 
     fn list_attributes(&self, tag: Tag<'_>) -> Result<bool> {
-        if tag.attr(b"type")? != Some(b"list".as_slice()) {
+        let validation_type = tag.attr(b"type")?;
+        let capture_any = self.purpose == InspectionPurpose::CaptureApplicationAreas
+            && matches!(validation_type, None | Some(b"none"));
+        if validation_type != Some(b"list".as_slice()) && !capture_any {
             return Ok(false);
         }
         for attribute in Attributes::new(tag.attrs) {
             let (key, value) = attribute?;
             match key {
                 b"type" => {}
+                b"errorStyle"
+                    if self.purpose == InspectionPurpose::CaptureApplicationAreas
+                        && matches!(value, b"stop" | b"warning" | b"information") => {}
+                b"errorTitle" | b"error" | b"promptTitle" | b"prompt"
+                    if self.purpose == InspectionPurpose::CaptureApplicationAreas
+                        && value.len() <= 1024 => {}
                 b"sqref" if self.path.first().map(String::as_str) == Some("dataValidations") => {}
                 b"allowBlank" | b"showInputMessage" | b"showErrorMessage"
                     if matches!(value, b"0" | b"1" | b"false" | b"true") => {}
@@ -267,16 +338,26 @@ impl ValidationExtensions {
 
     fn close(&mut self, local: &[u8]) {
         match local {
-            b"f" => self.supported &= list_source_is_reference(&self.text),
+            b"f" => {
+                self.supported &= list_source_is_reference(&self.text)
+                    || (self.purpose == InspectionPurpose::CaptureApplicationAreas
+                        && capture_list_source_is_reference(&self.text));
+            }
             b"formula1" if self.path.first().map(String::as_str) == Some("dataValidations") => {
                 self.supported &= list_source_is_reference(&self.text)
-                    || local_list_source_is_reference(&self.text);
+                    || local_list_source_is_reference(&self.text)
+                    || (self.purpose == InspectionPurpose::InactiveBackground
+                        && list_source_is_reference_error(&self.text))
+                    || (self.purpose == InspectionPurpose::CaptureApplicationAreas
+                        && capture_list_source_is_reference(&self.text));
             }
             b"sqref" => {
                 let areas = std::str::from_utf8(&self.text)
                     .ok()
                     .and_then(conditional_formatting::application_areas);
-                if let Some(areas) = areas.filter(|areas| !areas.is_empty() && areas.len() <= 32) {
+                if let Some(areas) =
+                    areas.filter(|areas| !areas.is_empty() && areas.len() <= self.area_limit())
+                {
                     self.current.as_mut().unwrap().areas = areas;
                 } else {
                     self.supported = false;
@@ -284,8 +365,9 @@ impl ValidationExtensions {
             }
             b"dataValidation" => {
                 let rule = self.current.take().unwrap();
-                self.supported &= rule.formulas == 1
-                    && rule.values == 1
+                let expected_formulas = usize::from(!rule.accepts_any_value);
+                self.supported &= rule.formulas == expected_formulas
+                    && rule.values == expected_formulas
                     && rule.references == 1
                     && !rule.areas.is_empty();
                 self.areas.extend(rule.areas);
@@ -306,7 +388,8 @@ impl ValidationExtensions {
     /// every active selection contributes no visible dropdown or input prompt.
     /// Keep its metadata in layout comparisons and retain the rebuild blockers.
     pub fn background_supported(&self) -> bool {
-        self.supported
+        self.purpose == InspectionPurpose::InactiveBackground
+            && self.supported
             && self.path.is_empty()
             && ((self.extension_roots == 0 && self.standard_containers == 0)
                 || ((self.extension_roots == 0
@@ -335,6 +418,29 @@ impl ValidationExtensions {
     pub fn qualified_standard(&self) -> bool {
         self.standard_containers > 0 && self.background_supported()
     }
+}
+
+/// These sources describe list contents, not a proof of an invisible dropdown.
+/// Keep application areas for captures; reject expressions and function calls.
+fn capture_list_source_is_reference(bytes: &[u8]) -> bool {
+    if bytes.contains(&b'&') {
+        return false;
+    }
+    static SOURCE: OnceLock<Regex> = OnceLock::new();
+    let pattern = SOURCE.get_or_init(|| {
+        Regex::new(
+            r"\A=?(?:[A-Za-z_\\][A-Za-z0-9_.\\]*|#REF!|'(?:[^'\r\n]|'')*\[[^\]\r\n]+\](?:[^'\[\]\r\n]|'')+'!#REF!)\z",
+        )
+        .unwrap()
+    });
+    pattern.is_match(bytes.trim_ascii())
+}
+
+/// A literal reference error cannot supply list contents or resolve an external source.
+/// Inactivity still requires every recorded active cell to be outside the application area.
+fn list_source_is_reference_error(bytes: &[u8]) -> bool {
+    let bytes = bytes.trim_ascii();
+    bytes.strip_prefix(b"=").unwrap_or(bytes) == b"#REF!"
 }
 
 fn local_list_source_is_reference(bytes: &[u8]) -> bool {
@@ -553,6 +659,272 @@ mod tests {
         assert!(!result.background_supported());
         assert!(result.rules <= 2);
         assert!(result.areas.len() <= 2);
+        Ok(())
+    }
+
+    fn capture_scope(xml: &str) -> Result<ValidationExtensions> {
+        let mut result = ValidationExtensions::for_capture_application_areas();
+        crate::regression::streaming_xml::scan(xml.as_bytes(), |event| result.observe(&event))?;
+        Ok(result)
+    }
+
+    #[test]
+    fn capture_scope_keeps_active_validation_without_background_clearance() -> Result<()> {
+        let active = STANDARD.replace("activeCell=\"A1\"", "activeCell=\"B3\"");
+        let scope = capture_scope(&active)?;
+        let areas = scope.capture_application_areas().unwrap();
+        assert_eq!(areas.len(), 1);
+        assert_eq!((areas[0].top, areas[0].bottom), (2, 1_048_576));
+        assert!(!scope.background_supported());
+        assert!(!scope.qualified_standard());
+        assert!(!inspect(&active)?.background_supported());
+        Ok(())
+    }
+
+    #[test]
+    fn finite_active_lists_remain_capture_obligations_in_both_metadata_families() -> Result<()> {
+        let standard = STANDARD.replace("B2:B1048576", "B2:B20")
+            .replace("activeCell=\"A1\"", "activeCell=\"B3\"");
+        let extended = SHEET.replace("activeCell=\"D42\"", "activeCell=\"B26\"");
+        for xml in [&standard, &extended] {
+            let inspected = inspect(xml)?;
+            assert!(inspected.finite_list_capture_areas().is_some());
+            assert!(!inspected.background_supported());
+            assert!(!inspected.qualified_standard());
+            assert!(!inspected.qualified_extensions());
+            // The permissive capture inventory has a different contract and
+            // cannot be substituted for the strict prompt-free inspection.
+            assert!(capture_scope(xml)?.finite_list_capture_areas().is_none());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn finite_list_inventory_rejects_prompts_unknown_rules_and_unbounded_areas() -> Result<()> {
+        let finite = STANDARD.replace("B2:B1048576", "B2:B20");
+        for xml in [
+            STANDARD.to_owned(),
+            finite.replace("B2:B20", "B2:XFD20"),
+            finite.replace("allowBlank=\"1\"", "allowBlank=\"1\" prompt=\"Message\""),
+            finite.replace("type=\"list\"", "type=\"custom\""),
+            finite.replace("count=\"1\"", "count=\"2\""),
+            finite.replace("activeCell=\"A1\"", "activeCell=\"A1:B2\""),
+        ] {
+            assert!(inspect(&xml)?.finite_list_capture_areas().is_none(), "{xml}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn capture_scope_supports_bounded_many_areas_and_known_error_styles() -> Result<()> {
+        let areas = (1..=64)
+            .map(|row| format!("B{row}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let xml = STANDARD
+            .replace("B2:B1048576", &areas)
+            .replace("type=\"list\"", "type=\"list\" errorStyle=\"warning\"");
+        assert_eq!(
+            capture_scope(&xml)?
+                .capture_application_areas()
+                .unwrap()
+                .len(),
+            64
+        );
+        assert!(!inspect(&xml)?.background_supported());
+        for style in ["stop", "information"] {
+            assert!(capture_scope(&xml.replace("warning", style))?
+                .capture_application_areas()
+                .is_some());
+        }
+        assert!(capture_scope(&xml.replace("warning", "future"))?
+            .capture_application_areas()
+            .is_none());
+        let excessive = (1..=1025)
+            .map(|row| format!("B{row}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(capture_scope(&STANDARD.replace("B2:B1048576", &excessive))?
+            .capture_application_areas()
+            .is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn capture_scope_does_not_accept_unknown_formulas_or_incomplete_metadata() -> Result<()> {
+        for xml in [
+            STANDARD.replace("$E$1:$E$2", "INDIRECT(A1)"),
+            STANDARD.replace("count=\"1\"", "count=\"2\""),
+            STANDARD.replace("type=\"list\"", "type=\"list\" future=\"1\""),
+            SHEET.replace("2009/9/main", "2009/9/unknown"),
+        ] {
+            assert!(
+                capture_scope(&xml)?.capture_application_areas().is_none(),
+                "{xml}"
+            );
+        }
+        assert!(
+            capture_scope(&STANDARD.replace("count=\"1\"", "count=\"1\" count=\"1\"")).is_err()
+        );
+        assert!(inspect(STANDARD)?.capture_application_areas().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn capture_scope_keeps_named_and_broken_external_lists_visible_to_capture_planning(
+    ) -> Result<()> {
+        for source in [
+            "Treatment",
+            "BurialStatus",
+            "'[book.xlsx]Lists'!#REF!",
+            "'C:\\folder\\[book.xlsx]Lists'!#REF!",
+        ] {
+            let xml = STANDARD.replace("$E$1:$E$2", source);
+            let scope = capture_scope(&xml)?;
+            assert_eq!(scope.capture_application_areas().unwrap().len(), 1);
+            assert!(!scope.background_supported());
+            assert!(!inspect(&xml)?.background_supported());
+        }
+        for source in [
+            "INDIRECT(A1)",
+            "NOW()",
+            "Treatment+1",
+            "'[book.xlsx]Lists'!#REF!+1",
+            "A1&amp;B1",
+        ] {
+            assert!(!capture_list_source_is_reference(source.as_bytes()));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn literal_reference_error_list_requires_an_inactive_selection() -> Result<()> {
+        for source in ["#REF!", "=#REF!", "  #REF!  "] {
+            let xml = STANDARD.replace("$E$1:$E$2", source);
+            assert!(inspect(&xml)?.qualified_standard(), "{source}");
+            let capture = capture_scope(&xml)?;
+            assert_eq!(capture.capture_application_areas().unwrap().len(), 1);
+            assert!(!capture.background_supported());
+
+            let active = xml.replace("activeCell=\"A1\"", "activeCell=\"B2\"");
+            assert!(!inspect(&active)?.background_supported(), "{source}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn literal_reference_error_does_not_admit_expressions_or_unknown_metadata() -> Result<()> {
+        for source in ["#REF!+1", "IFERROR(#REF!,1)", "#REF!A1", "#N/A", "\"#REF!\""] {
+            assert!(!inspect(&STANDARD.replace("$E$1:$E$2", source))?
+                .background_supported(), "{source}");
+        }
+        let xml = STANDARD.replace("$E$1:$E$2", "#REF!");
+        for unknown in [
+            xml.replace("type=\"list\"", "type=\"list\" future=\"1\""),
+            xml.replace("<formula1>", "<formula1 xmlns=\"urn:unknown\">"),
+            xml.replace("count=\"1\"", "count=\"2\""),
+        ] {
+            assert!(!inspect(&unknown)?.background_supported());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn capture_scope_retains_any_value_rules_and_prompt_metadata() -> Result<()> {
+        let xml = STANDARD
+            .replace(
+                "type=\"list\"",
+                "errorStyle=\"warning\" promptTitle=\"Entry\" error=\"Invalid entry\"",
+            )
+            .replace("<formula1>$E$1:$E$2</formula1>", "");
+        assert_eq!(
+            capture_scope(&xml)?
+                .capture_application_areas()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(!inspect(&xml)?.background_supported());
+        assert!(
+            capture_scope(&xml.replace("errorStyle=\"warning\"", "type=\"custom\""))?
+                .capture_application_areas()
+                .is_none()
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires retained BayClams saved states via DELTASIEVE_VALIDATION_SCOPE_FIXTURE"]
+    fn retained_bayclams_validation_areas_are_complete_but_not_background_qualified() -> Result<()>
+    {
+        use std::{fs::File, io::Read};
+        let root = std::path::PathBuf::from(std::env::var("DELTASIEVE_VALIDATION_SCOPE_FIXTURE")?);
+        let mut previous = None;
+        for name in ["OR-rebuilt.xlsx", "SDR-rebuilt.xlsx"] {
+            let mut archive = zip::ZipArchive::new(File::open(root.join(name))?)?;
+            let mut xml = Vec::new();
+            archive
+                .by_name("xl/worksheets/sheet1.xml")?
+                .read_to_end(&mut xml)?;
+            let mut scope = ValidationExtensions::for_capture_application_areas();
+            crate::regression::streaming_xml::scan(xml.as_slice(), |event| scope.observe(&event))?;
+            let areas = scope
+                .capture_application_areas()
+                .expect("Complete validation application scope");
+            assert_eq!(areas.len(), 383);
+            assert!(areas.iter().any(|area| area.top == 19 && area.bottom == 27));
+            assert!(!scope.background_supported());
+            let coordinates = areas
+                .iter()
+                .map(|area| (area.top, area.bottom, area.left, area.right))
+                .collect::<Vec<_>>();
+            if let Some(prior) = previous.as_ref() {
+                assert_eq!(prior, &coordinates);
+            }
+            previous = Some(coordinates);
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires hash-bound FINITE_LIST_PLAN and FINITE_LIST_OUTPUT"]
+    fn inspect_retained_finite_list_obligations() -> Result<()> {
+        use anyhow::{ensure, Context};
+        use std::{fs::File, io::Read, path::Path};
+
+        let plan: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(std::env::var("FINITE_LIST_PLAN")?)?)?;
+        let mut observations = Vec::new();
+        for state in plan["states"].as_array().context("Missing list states")? {
+            let path = Path::new(state["path"].as_str().context("Missing workbook")?);
+            let source_sha = deltasieve_engine::reuse::file_sha256(path)?;
+            ensure!(source_sha == state["sha256"], "Workbook identity changed");
+            let mut archive = zip::ZipArchive::new(File::open(path)?)?;
+            let mut xml = String::new();
+            archive.by_name(state["sheet_part"].as_str().context("Missing sheet part")?)?
+                .read_to_string(&mut xml)?;
+            let inspected = inspect(&xml)?;
+            let areas = inspected.finite_list_capture_areas()
+                .context("Retained list metadata is not finite and closed")?;
+            ensure!(!inspected.background_supported(), "Expected active list obligation");
+            let prompt = xml.replacen("<dataValidation ", "<dataValidation prompt=\"Counterexample\" ", 1);
+            ensure!(prompt != xml, "Missing standard validation for prompt control");
+            ensure!(inspect(&prompt)?.finite_list_capture_areas().is_none(),
+                "Prompt-bearing metadata incorrectly qualified");
+            observations.push(serde_json::json!({
+                "role": state["role"], "sha256": source_sha,
+                "areas": areas.iter().map(|area| serde_json::json!({
+                    "top": area.top, "left": area.left,
+                    "bottom": area.bottom, "right": area.right,
+                })).collect::<Vec<_>>(),
+                "background_supported": inspected.background_supported(),
+                "prompt_counterexample_rejected": true,
+            }));
+            ensure!(deltasieve_engine::reuse::file_sha256(path)? == source_sha,
+                "Workbook changed during inspection");
+        }
+        std::fs::write(std::env::var("FINITE_LIST_OUTPUT")?,
+            serde_json::to_vec_pretty(&observations)?)?;
         Ok(())
     }
 }

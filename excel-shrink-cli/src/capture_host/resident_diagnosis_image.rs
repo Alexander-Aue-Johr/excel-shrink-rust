@@ -61,6 +61,13 @@ pub(super) async fn upload(
     ) {
         return Err(ApiError::bad_request("Expected a PNG or JPEG capture."));
     }
+    // Header dimensions alone also accept a truncated IDAT stream. Reject an
+    // invalid PNG before immutable publication, so this one image can be retried.
+    if reader.format() == Some(image::ImageFormat::Png) {
+        super::super::classic::check_png(&bytes).map_err(|error| {
+            ApiError::bad_request(format!("INVALID_CAPTURE_PNG: {error}"))
+        })?;
+    }
     let (width, height) = reader.into_dimensions().map_err(ApiError::bad_request)?;
     if width == 0 || height == 0 {
         return Err(ApiError::bad_request("Empty capture."));
@@ -165,6 +172,20 @@ mod tests {
         )
         .await
         .is_err());
+        let mut bad_crc = bytes.clone();
+        let idat = bad_crc.windows(4).position(|part| part == b"IDAT").unwrap();
+        bad_crc[idat + 4] ^= 1;
+        for invalid in [bytes[..bytes.len() - 1].to_vec(), bad_crc] {
+            assert!(upload(
+                State(host.clone()),
+                args(),
+                Query(HashMap::new()),
+                request("worker-token", invalid),
+            )
+            .await
+            .is_err());
+            assert!(!directory.join("diagnosis-images/one/capture-1.image").exists());
+        }
         let first = upload(
             State(host.clone()),
             args(),
@@ -184,6 +205,16 @@ mod tests {
         .unwrap()
         .0;
         assert_eq!(first, second);
+        let mut other = Cursor::new(Vec::new());
+        image::RgbImage::new(3, 4).write_to(&mut other, image::ImageFormat::Png)?;
+        assert!(upload(
+            State(host.clone()),
+            args(),
+            Query(HashMap::new()),
+            request("worker-token", other.into_inner()),
+        )
+        .await
+        .is_err());
         assert_eq!(
             tokio::fs::read(first["image_path"].as_str().unwrap()).await?,
             bytes

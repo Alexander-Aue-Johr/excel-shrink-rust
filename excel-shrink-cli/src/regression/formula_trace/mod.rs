@@ -2,6 +2,7 @@
 //! visual verdict, and never equate a volatile path with exclusive causation.
 mod syntax;
 mod workbook;
+pub(crate) mod filename_control;
 
 use anyhow::{ensure, Result};
 use serde_json::{json, Value};
@@ -28,6 +29,29 @@ pub(crate) fn read_for_cells(path: &Path, targets: &[(String, String)]) -> Resul
         .map(|(sheet, cell)| Address::parse(sheet, cell))
         .collect::<Result<BTreeSet<_>>>()?;
     Ok(Workbook(workbook::read_selected(path, &selected)?))
+}
+
+/// Retain constants in the selected captures and formulas across the workbook.
+/// Unrelated constants cannot contribute a path to a volatile formula.
+pub(crate) fn read_for_ranges(path: &Path, ranges: &[(String, String)]) -> Result<Workbook> {
+    let ranges = ranges.iter().map(|(sheet, range)| bounds(sheet, range)).collect::<Result<Vec<_>>>()?;
+    Ok(Workbook(workbook::read_ranges(path, &ranges)?))
+}
+
+/// Explain only paths contained in the captured worksheet. A missing external
+/// sheet cannot establish a supported path, and never proves non-volatility.
+pub(crate) fn compare_worksheet_local(
+    left: &Path,
+    right: &Path,
+    sheet: &str,
+    range: &str,
+) -> Result<Value> {
+    let left = Workbook(workbook::read_worksheet(left, sheet)?);
+    let right = Workbook(workbook::read_worksheet(right, sheet)?);
+    let mut diagnosis = compare(&left, &right, sheet, range)?;
+    diagnosis["dependency_scope"] = json!("worksheet_local");
+    diagnosis["cross_worksheet_dependencies_not_indexed"] = json!(true);
+    Ok(diagnosis)
 }
 
 /// Explain changed saved values in a selected capture; missing/unsupported
@@ -96,10 +120,23 @@ pub(crate) fn compare(
             examples.push(example);
         }
     }
+    let value_change_classification = if changed == 0 {
+        "unchanged_saved_values"
+    } else if traced != changed || paths + environment_paths != changed {
+        "unresolved_saved_value_changes"
+    } else if environment_paths == changed {
+        "filename_environment_dependency"
+    } else if paths == changed {
+        "random_time_dependency"
+    } else {
+        "mixed_environment_random_time_dependencies"
+    };
     Ok(
         json!({"version":1,"evidence":"saved_compared_states","sheet":sheet,"range":range,
         "changed_value_cells":changed,"examined_cells":traced,"volatile_paths":paths,
         "environment_paths":environment_paths,
+        "value_change_classification":value_change_classification,
+        "all_changed_values_have_volatile_or_environment_dependency":changed>0 && changed==traced && paths+environment_paths==changed,
         "coverage_complete":changed==traced,"examples":examples,
         "all_changed_values_have_volatile_dependency":changed>0 && changed==traced && paths==changed,
         "exclusive_cause_proven":false,"note":"A formula dependency is not proof that all visual differences have this cause."}),
@@ -206,22 +243,23 @@ fn find_path(
                 Dependency::Cell(next) => add(&next),
                 Dependency::Range(a, b) => {
                     let rows = a.row.min(b.row)..=a.row.max(b.row);
-                    // Address order is sheet, column, row. Bound the map lookup
-                    // before applying row bounds to intermediate columns.
-                    let first = Address {
-                        sheet: a.sheet.clone(),
-                        column: a.column.min(b.column),
-                        row: *rows.start(),
-                    };
-                    let last = Address {
-                        sheet: a.sheet.clone(),
-                        column: a.column.max(b.column),
-                        row: *rows.end(),
-                    };
-                    for (next, _) in cells.range(first..=last) {
+                    // Address order is sheet, column, row. Separate column
+                    // lookups avoid visiting unrelated rows in middle columns.
+                    for column in a.column.min(b.column)..=a.column.max(b.column) {
                         ensure!(*work > 0, "Formula range search budget exceeded");
                         *work -= 1;
-                        if rows.contains(&next.row) {
+                        let first = Address {
+                            sheet: a.sheet.clone(),
+                            column,
+                            row: *rows.start(),
+                        };
+                        let last = Address {
+                            row: *rows.end(),
+                            ..first.clone()
+                        };
+                        for (next, _) in cells.range(first..=last) {
+                            ensure!(*work > 0, "Formula range search budget exceeded");
+                            *work -= 1;
                             add(next);
                         }
                     }

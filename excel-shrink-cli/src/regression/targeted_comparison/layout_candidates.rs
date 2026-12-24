@@ -11,6 +11,17 @@ pub(super) fn select(
     content: &ContentBounds,
     candidates: &mut BTreeSet<Candidate>,
 ) -> Result<()> {
+    select_with_shared_string_append(before, after, content, candidates, &BTreeSet::new())
+}
+
+/// Only the independent global SST cause may be waived for explicitly closed sheets.
+pub(super) fn select_with_shared_string_append(
+    before: &Snapshot,
+    after: &Snapshot,
+    content: &ContentBounds,
+    candidates: &mut BTreeSet<Candidate>,
+    qualified_sheets: &BTreeSet<String>,
+) -> Result<()> {
     ensure!(
         before.sheets.keys().eq(after.sheets.keys()),
         "Layout partner sheets are missing"
@@ -26,9 +37,12 @@ pub(super) fn select(
                 cell: area.address(),
             });
         };
-        if before.layout_context != after.layout_context
+        if (before.layout_context != after.layout_context && !qualified_sheets.contains(name))
             || left.defaults != right.defaults
             || left.cf_layout != right.cf_layout
+            || left.object_dependencies != right.object_dependencies
+            || left.object_dependencies.external_graphics
+            || right.object_dependencies.external_graphics
         {
             add(bounds);
             continue;
@@ -103,10 +117,96 @@ mod tests {
             sheets: [("Data".into(), sheet)].into(),
             context: "same".into(),
             layout_context: "same".into(),
+            stylesheet_editor_metadata: Vec::new(),
             cf_context: "same".into(),
             sheet_names: None,
             defined_names: None,
         }
+    }
+
+    #[test]
+    fn image_payload_change_selects_the_sheet_even_with_equal_cell_xml_and_sst_waiver() -> Result<()> {
+        let before = snapshot();
+        let mut after = snapshot();
+        after.sheets.get_mut("Data").unwrap().object_dependencies.parts
+            .insert("xl/media/image.jpg".into(), "changed-image-hash".into());
+        let mut content = ContentBounds::default();
+        content.include(&before);
+        content.include(&after);
+        let mut selected = BTreeSet::new();
+        select_with_shared_string_append(&before, &after, &content, &mut selected,
+            &BTreeSet::from(["Data".into()]))?;
+        assert_eq!(selected, BTreeSet::from([Candidate { sheet: "Data".into(), cell: "C10:E30".into() }]));
+        Ok(())
+    }
+
+    #[test]
+    fn external_picture_requires_capture_even_when_its_url_has_not_changed() -> Result<()> {
+        let mut before = snapshot();
+        before.sheets.get_mut("Data").unwrap().object_dependencies.external_graphics = true;
+        let after = before.clone();
+        let mut content = ContentBounds::default();
+        content.include(&before);
+        let mut selected = BTreeSet::new();
+        select(&before, &after, &content, &mut selected)?;
+        assert!(!selected.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn shared_string_append_waives_only_the_qualified_global_cause_and_keeps_cells() -> Result<()> {
+        let before = snapshot();
+        let mut after = before.clone();
+        after.layout_context = "appended plain string".into();
+        let mut bounds = ContentBounds::default();
+        bounds.include(&before);
+        let changed_cell = Candidate { sheet: "Data".into(), cell: "C10".into() };
+        let mut selected = [changed_cell.clone()].into();
+        select_with_shared_string_append(&before, &after, &bounds, &mut selected, &["Data".into()].into())?;
+        assert_eq!(selected, [changed_cell].into());
+        let mut conservative = BTreeSet::new();
+        select_with_shared_string_append(&before, &after, &bounds, &mut conservative, &BTreeSet::new())?;
+        assert_eq!(conservative, [Candidate { sheet: "Data".into(), cell: "C10:E30".into() }].into());
+        Ok(())
+    }
+
+    #[test]
+    fn shared_string_append_does_not_waive_local_defaults_or_cf_layout() -> Result<()> {
+        let before = snapshot();
+        let mut bounds = ContentBounds::default();
+        bounds.include(&before);
+        for field in ["defaults", "cf_layout"] {
+            let mut after = before.clone();
+            after.layout_context = "appended plain string".into();
+            let sheet = after.sheets.get_mut("Data").unwrap();
+            if field == "defaults" { sheet.defaults = b"changed default font".to_vec(); }
+            else { sheet.cf_layout = "changed layout context".into(); }
+            let mut selected = BTreeSet::new();
+            select_with_shared_string_append(&before, &after, &bounds, &mut selected, &["Data".into()].into())?;
+            assert_eq!(selected, [Candidate { sheet: "Data".into(), cell: "C10:E30".into() }].into());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn shared_string_append_does_not_waive_a_column_width_change() -> Result<()> {
+        let before = snapshot();
+        let mut after = before.clone();
+        after.layout_context = "appended plain string".into();
+        let mut reader = crate::regression::xml_views::Reader::<16>::new(
+            br#"<cols><col min="4" max="4" width="22"/></cols>"#)?;
+        while let Some(tag) = reader.next()? {
+            if tag.name == b"col" && tag.kind == crate::regression::xml_views::Kind::Empty {
+                after.sheets.get_mut("Data").unwrap().cf_columns.observe(tag,
+                    &super::super::style_identity::StyleIdentity::default())?;
+            }
+        }
+        let mut bounds = ContentBounds::default();
+        bounds.include(&before);
+        let mut selected = BTreeSet::new();
+        select_with_shared_string_append(&before, &after, &bounds, &mut selected, &["Data".into()].into())?;
+        assert_eq!(selected, [Candidate { sheet: "Data".into(), cell: "D10:D30".into() }].into());
+        Ok(())
     }
 
     #[test]

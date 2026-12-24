@@ -14,6 +14,9 @@ pub(super) struct ActiveFilter {
     standard_namespace: bool,
     revision_namespace: bool,
     bounds: Option<Rectangle>,
+    sort_bounds: Option<Rectangle>,
+    sort_inside: bool,
+    sort_conditions: usize,
     metadata: Sha256,
 }
 
@@ -144,6 +147,66 @@ mod tests {
         }
         Ok(())
     }
+
+    fn inspect_sorted_filter(body: &str) -> Result<ActiveFilter> {
+        let xml = format!(
+            r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                <autoFilter ref="A1:E506">{body}</autoFilter>
+            </worksheet>"#
+        );
+        let mut filter = ActiveFilter::default();
+        streaming_xml::scan(xml.as_bytes(), |event| {
+            filter.observe(&event)?;
+            Ok(())
+        })?;
+        Ok(filter)
+    }
+
+    #[test]
+    fn stored_value_sort_captures_filter_sort_and_key_union() -> Result<()> {
+        let filter = inspect_sorted_filter(
+            r#"<sortState ref="A2:G506"><sortCondition ref="B1:B506"/></sortState>"#,
+        )?;
+        assert_eq!(filter.bounds().unwrap().address(), "A1:G506");
+        let declared_namespace = inspect_sorted_filter(
+            r#"<sortState ref="A2:G506" xmlns:xlrd2="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata2"><sortCondition ref="B1:B506"/></sortState>"#,
+        )?;
+        assert_eq!(declared_namespace.bounds(), filter.bounds());
+        assert_ne!(declared_namespace.metadata_digest(), filter.metadata_digest());
+        let changed = inspect_sorted_filter(
+            r#"<sortState ref="A2:G506"><sortCondition ref="H1:H700"/></sortState>"#,
+        )?;
+        assert_eq!(changed.bounds().unwrap().address(), "A1:H700");
+        assert_ne!(filter.metadata_digest(), changed.metadata_digest());
+        Ok(())
+    }
+
+    #[test]
+    fn stored_sort_rejects_unknown_semantics_and_incomplete_inventory() -> Result<()> {
+        for body in [
+            r#"<sortState ref="A2:G506" columnSort="1"><sortCondition ref="B1:B506"/></sortState>"#,
+            r#"<sortState ref="A2:G506"><sortCondition ref="B1:B506" sortBy="cellColor"/></sortState>"#,
+            r#"<sortState ref="A2:G506"><sortCondition ref="B1:B506" customList="x,y"/></sortState>"#,
+            r#"<sortState ref="A2:G1048576"><sortCondition ref="B1:B506"/></sortState>"#,
+            r#"<sortState ref="A2:G506"><sortCondition ref="B1:B1048576"/></sortState>"#,
+            r#"<sortState ref="A2:G506"/>"#,
+            r#"<sortState ref="A2:G506"></sortState>"#,
+            r#"<sortCondition ref="B1:B506"/>"#,
+            r#"<sortState ref="A2:G506"><filters/></sortState>"#,
+            r#"<sortState ref="A2:G506"><sortCondition ref="B1:B506"/></sortState><sortState ref="A2:G506"><sortCondition ref="B1:B506"/></sortState>"#,
+            r#"<sortState xmlns="urn:unknown" ref="A2:G506"><sortCondition ref="B1:B506"/></sortState>"#,
+            r#"<sortState xmlns:future="urn:unknown" ref="A2:G506"><future:sortCondition ref="B1:B506"/></sortState>"#,
+            r#"<sortState xmlns:future="urn:unknown" ref="A2:G506"><sortCondition future:ref="B1:B506"/></sortState>"#,
+        ] {
+            assert!(inspect_sorted_filter(body)?.bounds().is_none(), "{body}");
+        }
+        let excessive = format!(
+            "<sortState ref=\"A2:G506\">{}</sortState>",
+            "<sortCondition ref=\"B1:B506\"/>".repeat(65)
+        );
+        assert!(inspect_sorted_filter(&excessive)?.bounds().is_none());
+        Ok(())
+    }
 }
 
 impl Default for ActiveFilter {
@@ -155,6 +218,9 @@ impl Default for ActiveFilter {
             standard_namespace: false,
             revision_namespace: false,
             bounds: None,
+            sort_bounds: None,
+            sort_inside: false,
+            sort_conditions: 0,
             metadata: Sha256::new(),
         }
     }
@@ -233,17 +299,34 @@ impl ActiveFilter {
     }
 
     pub fn supported(&self) -> bool {
-        self.supported && !self.inside
+        self.supported && !self.inside && !self.sort_inside
     }
 
     pub fn bounds(&self) -> Option<Rectangle> {
-        self.bounds.filter(|_| self.supported())
+        self.bounds.filter(|_| self.supported()).map(|area| {
+            self.sort_bounds.map_or(area, |sort| Rectangle {
+                top: area.top.min(sort.top),
+                left: area.left.min(sort.left),
+                bottom: area.bottom.max(sort.bottom),
+                right: area.right.max(sort.right),
+            })
+        })
     }
 
-    fn supported_tag(&self, tag: Tag<'_>) -> Result<bool> {
+    fn supported_tag(&mut self, tag: Tag<'_>) -> Result<bool> {
+        if self.sort_inside
+            && !matches!((tag.depth, tag.name), (2, b"sortState") | (3, b"sortCondition"))
+        {
+            return Ok(false);
+        }
         let allowed: &[&[u8]] = match (tag.depth, tag.name) {
             (1, b"autoFilter") => &[b"ref"],
+            (2, b"sortState") => return self.observe_value_sort(tag),
+            (3, b"sortCondition") => return self.observe_value_sort(tag),
             (2, b"filterColumn") => {
+                if self.sort_inside {
+                    return Ok(false);
+                }
                 if tag.kind != Kind::End {
                     let column = tag
                         .attr(b"colId")?
@@ -277,5 +360,56 @@ impl ActiveFilter {
             }
         }
         Ok(true)
+    }
+
+    /// Stored value-sort metadata affects a finite area. Keep all its bytes in
+    /// the layout identity and capture the union, even if a key extends beyond
+    /// the filter rectangle. Color/icon/custom/comparer sorts remain unsupported.
+    fn observe_value_sort(&mut self, tag: Tag<'_>) -> Result<bool> {
+        if tag.name == b"sortState" && tag.kind == Kind::End {
+            let complete = self.sort_inside && self.sort_conditions > 0;
+            self.sort_inside = false;
+            return Ok(complete);
+        }
+        for attribute in Attributes::new(tag.attrs) {
+            let (name, _) = attribute?;
+            // Excel retains unused rich-data namespace declarations here. They
+            // cannot change the unprefixed element/default namespace or the only
+            // accepted data attribute, ref. Prefixed semantic markup is rejected.
+            if name != b"ref" && !name.starts_with(b"xmlns:") {
+                return Ok(false);
+            }
+        }
+        let area = tag
+            .attr(b"ref")?
+            .and_then(|value| std::str::from_utf8(value).ok())
+            .and_then(|value| Rectangle::parse(value).ok())
+            .filter(|area| {
+                area.top > 0 && area.left > 0 && area.bottom < 1_048_576
+                    && area.right <= 16_384
+            });
+        let Some(area) = area else {
+            return Ok(false);
+        };
+        match (tag.name, tag.kind) {
+            (b"sortState", Kind::Start) if self.sort_bounds.is_none() => {
+                self.sort_bounds = Some(area);
+                self.sort_inside = true;
+                Ok(true)
+            }
+            (b"sortCondition", Kind::Empty) if self.sort_inside => {
+                self.sort_conditions += 1;
+                if self.sort_conditions > 64 {
+                    return Ok(false);
+                }
+                let sort = self.sort_bounds.as_mut().unwrap();
+                sort.top = sort.top.min(area.top);
+                sort.left = sort.left.min(area.left);
+                sort.bottom = sort.bottom.max(area.bottom);
+                sort.right = sort.right.max(area.right);
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
     }
 }

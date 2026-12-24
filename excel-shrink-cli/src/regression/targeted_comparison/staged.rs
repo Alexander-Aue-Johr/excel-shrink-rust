@@ -1,6 +1,14 @@
 //! Compare rebuilt resident states while retaining earlier save/rebuild XML as attribution controls.
 #[path = "staged_formulas.rs"]
 mod formula_diagnostics;
+#[path = "staged_backgrounds.rs"]
+mod background_diagnostics;
+#[path = "staged_context.rs"]
+mod context_checks;
+#[path = "staged_drawing_frames.rs"]
+mod drawing_frames;
+#[path = "staged_white_tail.rs"]
+mod white_tail;
 use super::{
     capture_layout::{self, Geometry},
     charts,
@@ -47,6 +55,8 @@ pub(super) struct VisualFinding {
     right_geometry: serde_json::Value,
     left_png: Option<PathBuf>,
     right_png: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    capture_context_checks: Vec<super::capture_context::Check>,
 }
 
 #[derive(Serialize)]
@@ -80,6 +90,8 @@ struct Workflow<'a, 'b> {
     requested_candidates: BTreeSet<Candidate>,
     content_bounds: super::content_bounds::ContentBounds,
     original_save_keys: BTreeSet<[u8; 32]>,
+    capture_pixel_budget: u64,
+    context_checks: BTreeMap<(LaneId, LaneId, Candidate), Vec<super::capture_context::Check>>,
 }
 
 impl Comparison<'_> {
@@ -92,6 +104,8 @@ impl Comparison<'_> {
             requested_candidates: BTreeSet::new(),
             content_bounds: super::content_bounds::ContentBounds::default(),
             original_save_keys: BTreeSet::new(),
+            capture_pixel_budget: capture_layout::MAX_PIXELS,
+            context_checks: BTreeMap::new(),
         }
         .execute()
     }
@@ -102,42 +116,74 @@ impl Workflow<'_, '_> {
     fn execute(&mut self) -> Result<()> {
         self.open_and_save_controls()?;
         self.optimize_and_register_states()?;
+        self.rebuild_comparison_partners()?;
+        self.select_and_capture_evidence()?;
+        // A diagnostic host failure must not discard the completed primary observations.
+        self.publish_available_comparisons("Primary native captures retained before context diagnostics")?;
+        self.check_capture_boundaries()?;
+        self.publish_available_comparisons("Original and variants rebuilt in their existing processes")?;
+        self.close_states()?;
+        self.finish_comparison_report()
+    }
+
+    fn rebuild_comparison_partners(&mut self) -> Result<()> {
         // Input and save controls explain provenance. Only the compared rebuilt
         // partners select captures, together with layout, CF and live-height guards.
         self.comparison.candidates.clear();
         self.rebuild_in_place(LaneId::O, LaneId::OR)?;
         self.rebuild_in_place(LaneId::SD, LaneId::SDR)?;
-        self.rebuild_in_place(LaneId::CP, LaneId::CPR)?;
+        self.rebuild_in_place(LaneId::CP, LaneId::CPR)
+    }
+
+    fn select_and_capture_evidence(&mut self) -> Result<()> {
+        self.refresh_compared_content_bounds();
+        let inventories = self.chart_inventories()?;
+        self.inspect_available_pairs(&inventories)?;
+        self.capture_chart_states(inventories)?;
+        self.capture_missing_regions()
+    }
+
+    fn refresh_compared_content_bounds(&mut self) {
         // Opening/save controls explain drift. Only the compared rebuilt
         // states define visual coverage, including their native drawing bounds.
         self.content_bounds = super::content_bounds::ContentBounds::default();
         for state in self.states.values() {
             self.content_bounds.include(&state.xml);
         }
-        let inventories = self.chart_inventories()?;
-        self.inspect_available_pairs(&inventories)?;
-        self.capture_chart_states(inventories)?;
-        self.capture_missing_regions()?;
-        self.publish_available_comparisons("Original and variants rebuilt in their existing processes")?;
-        self.close_states()?;
+    }
+
+    fn finish_comparison_report(&mut self) -> Result<()> {
         self.project_legacy_findings()?;
         self.record_formula_diagnostics();
+        self.record_background_extent_diagnostics();
         self.comparison.complete()
     }
 
     fn open_and_save_controls(&mut self) -> Result<()> {
+        let include_default = self.select_required_input_states()?;
+        self.comparison.open_workbooks(include_default)?;
+        self.comparison.save_input_controls(include_default)?;
+        self.audit_saved_input_controls(include_default)?;
+        self.register(LaneId::O, self.comparison.paths.original.clone())?;
+        if include_default {
+            self.register(LaneId::SD, self.comparison.paths.default.clone())?;
+        }
+        Ok(())
+    }
+
+    fn select_required_input_states(&mut self) -> Result<bool> {
         self.comparison.record_input_identity()?;
         let include_default = !self.comparison.report.input_identity.identical();
         if !include_default {
             self.skip_state(
                 LaneId::SD,
                 StateDecision::SkippedIdenticalInput { source: LaneId::O },
-                "Default unchanged — identical input bytes",
+                "Default unchanged â€” identical input bytes",
             )?;
             self.skip_state(
                 LaneId::SDR,
                 StateDecision::SkippedIdenticalInput { source: LaneId::O },
-                "Default rebuild omitted — identical input bytes",
+                "Default rebuild omitted â€” identical input bytes",
             )?;
         }
         if self.comparison.args.skip_check_performance {
@@ -150,8 +196,10 @@ impl Workflow<'_, '_> {
                 .state_decisions
                 .insert(LaneId::CPR, StateDecision::Disabled);
         }
-        self.comparison.open_workbooks(include_default)?;
-        self.comparison.save_input_controls(include_default)?;
+        Ok(include_default)
+    }
+
+    fn audit_saved_input_controls(&mut self, include_default: bool) -> Result<()> {
         let raw_original = self.comparison.args.original.clone();
         let raw_default = self.comparison.args.default.clone();
         let original = self.comparison.paths.original.clone();
@@ -173,10 +221,6 @@ impl Workflow<'_, '_> {
                 state.step(id, Phase::InspectSave, StepStatus::Done);
             }
         })?;
-        self.register(LaneId::O, original)?;
-        if include_default {
-            self.register(LaneId::SD, default)?;
-        }
         Ok(())
     }
 
@@ -276,6 +320,16 @@ impl Workflow<'_, '_> {
 
     /// Qualify closed drawing frames against this exact saved/rebuilt native state.
     fn read_bounded_snapshot(&mut self, id: LaneId, path: &Path) -> Result<Snapshot> {
+        let mut xml = self.read_drawing_bounded_snapshot(id, path)?;
+        // Range captures can activate another worksheet. Probe only after the
+        // final rebuild/save, so instrumentation cannot alter saved controls.
+        if matches!(id, LaneId::OR | LaneId::SDR | LaneId::CPR) {
+            self.qualify_native_white_tails(id, path, &mut xml)?;
+        }
+        Ok(xml)
+    }
+
+    fn read_drawing_bounded_snapshot(&mut self, id: LaneId, path: &Path) -> Result<Snapshot> {
         let xml = self.comparison.snapshots.read(path)?;
         if !xml.sheets.values().any(|sheet| {
             sheet.bottom == 1_048_576 || sheet.right == 16_384
@@ -285,6 +339,7 @@ impl Workflow<'_, '_> {
         let plan = crate::regression::office_plan::build_workbook_visual_plan(path)?;
         let mut qualified = BTreeSet::new();
         let mut qualified_legacy_areas = BTreeMap::new();
+        let mut qualified_form_controls = BTreeSet::new();
         let digest = crate::regression::artifact_cache::hash_file(path)?;
         for sheet in plan.sheets.into_iter()
             .filter(|sheet| {
@@ -294,76 +349,126 @@ impl Workflow<'_, '_> {
                     })
             })
         {
-            let lines = super::ole_metadata::line_frames(path, &sheet.sheet).and_then(|lines| {
-                ensure!(!lines.is_empty(), "No closed line objects");
-                Ok(lines)
-            });
-            let (lines, icons, notes) = match lines {
-                Ok(lines) => (lines, Vec::new(), Vec::new()),
-                Err(line_error) => match super::ole_metadata::icon_frames(path, &sheet.sheet) {
-                    Ok(icons) => (Vec::new(), icons, Vec::new()),
-                    Err(icon_error) => match super::ole_metadata::note_frames(path, &sheet.sheet) {
-                        Ok(notes) => (Vec::new(), Vec::new(), notes),
-                        Err(note_error) => {
-                            self.comparison.report.native_drawing_bounds.push(serde_json::json!({
-                                "lane": id.key(), "sheet": sheet.sheet, "workbook_sha256": digest,
-                                "stage": "xml_object_qualification", "qualified": false,
-                                "reason": format!("Lines: {line_error:#}; PDF icon: {icon_error:#}; Notes: {note_error:#}"),
-                            }));
-                            continue;
-                        }
-                    },
+            // Explicit single-sheet opt-in only. Exported images are diagnostic evidence,
+            // not a qualification rule and never a replacement for planned captures.
+            if std::env::var("EXCEL_SHRINK_DIAGNOSTIC_SHAPE_SHEET").ok().as_deref()
+                == Some(sheet.sheet.as_str())
+            {
+                let diagnosis = self.comparison.excel.as_mut().context("Excel host missing")?
+                    .diagnostic_shape_images(id, &sheet.sheet, None, &self.comparison.telemetry)?;
+                let output = self.comparison.args.output.join(format!(
+                    "diagnostic-shape-images-{}.json", id.key(),
+                ));
+                crate::regression::artifact_cache::atomic_write(
+                    &output,
+                    &serde_json::to_vec_pretty(&serde_json::json!({
+                        "lane": id.key(), "sheet": sheet.sheet,
+                        "workbook_sha256": digest, "diagnosis": diagnosis,
+                        "scope": "Experimental object export only; no capture exclusion or visual verdict.",
+                    }))?,
+                )?;
+                if let Ok(range) = std::env::var("EXCEL_SHRINK_DIAGNOSTIC_SHAPE_RANGE") {
+                    ensure!(!range.trim().is_empty(), "Empty diagnostic shape range");
+                    let image = self.comparison.args.output.join(format!(
+                        "diagnostic-shape-context-{}.png", id.key(),
+                    ));
+                    let geometry = self.comparison.excel.as_mut().context("Excel host missing")?
+                        .capture_range(id, &sheet.sheet, &range, &image, &self.comparison.telemetry)?;
+                    crate::regression::artifact_cache::atomic_write(
+                        &image.with_extension("json"),
+                        &serde_json::to_vec_pretty(&serde_json::json!({
+                            "lane": id.key(), "sheet": sheet.sheet, "range": range,
+                            "workbook_sha256": digest, "geometry": geometry,
+                            "scope": "Explicit diagnostic context only; not admitted capture coverage.",
+                        }))?,
+                    )?;
+                }
+            }
+            let frames = match drawing_frames::Frames::read(path, &sheet.sheet) {
+                Ok(frames) => frames,
+                Err(error) => {
+                    self.comparison.report.native_drawing_bounds.push(serde_json::json!({
+                        "lane": id.key(), "sheet": sheet.sheet, "workbook_sha256": digest,
+                        "stage": "xml_object_qualification", "qualified": false,
+                        "reason": format!("{error:#}"),
+                    }));
+                    continue;
                 }
             };
-            if lines.is_empty() && icons.is_empty() && notes.is_empty() {
+            // These native queries may activate a worksheet. Do not let the new
+            // queries alter a view that a later rebuild/save would persist.
+            // Opening controls retain raw XML; rebuilt partners define coverage.
+            if (frames.has_form_controls() || !frames.notes.is_empty() || !frames.pictures.is_empty())
+                && !matches!(id, LaneId::OR | LaneId::SDR | LaneId::CPR)
+            {
+                self.comparison.report.native_drawing_bounds.push(serde_json::json!({
+                    "lane": id.key(), "sheet": sheet.sheet, "workbook_sha256": digest,
+                    "stage": "deferred_until_final_rebuild", "qualified": false,
+                    "reason": "Native control and note queries run only after the final rebuild/save; opening controls remain raw.",
+                }));
                 continue;
             }
-            let rectangle = super::content_bounds::Rectangle {
-                top: 1,
-                left: 1,
-                // A line on the first context-row boundary still needs room
-                // for its stroke and rasterization padding.
-                bottom: (sheet.bottom_row.max(icons.iter().map(|icon| icon.anchor_last_row)
-                    .max().unwrap_or(0)).max(notes.iter().map(|note| note.row).max().unwrap_or(0))
-                    + 2).min(1_048_576),
-                right: (sheet.base_right_column.max(icons.iter().map(|icon| icon.anchor_last_column)
-                    .max().unwrap_or(0)).max(notes.iter().map(|note| note.column).max().unwrap_or(0))
-                    + 1).min(16_384),
-            };
-            let area = Candidate {
+            if frames.is_empty() {
+                continue;
+            }
+            let mut rectangle = frames.rectangle(sheet.bottom_row, sheet.base_right_column);
+            let mut area = Candidate {
                 sheet: sheet.sheet.clone(),
                 cell: rectangle.address(),
             };
             let host = self.comparison.excel.as_mut()
                 .context("Excel host missing")?;
-            let inventory = if notes.is_empty() {
+            let inventory = if frames.mixed_button_notes.is_some() {
+                host.mixed_button_note_objects(id, &sheet.sheet, &self.comparison.telemetry)?
+            } else if frames.selection_controls.is_some() {
+                host.legacy_control_objects(id, &sheet.sheet, &self.comparison.telemetry)?
+            } else if frames.notes.is_empty() && frames.pictures.is_empty() {
                 host.reference_objects(id, &sheet.sheet, &self.comparison.telemetry)?
             } else {
                 host.legacy_note_objects(id, &sheet.sheet, &self.comparison.telemetry)?
             };
-            let geometries = host.measure_ranges(
+            let mut geometries = host.measure_ranges(
                 &[(id, vec![area.clone()])], &self.comparison.telemetry,
             )?;
-            let result = if !notes.is_empty() {
-                super::reference_objects::validate_note_sheet(
-                    &inventory, &sheet.sheet, &geometries[0], &notes,
-                )
-            } else if icons.is_empty() {
-                super::reference_objects::validate_line_sheet(&inventory, &geometries[0], &lines)
-            } else {
-                super::reference_objects::validate_icon_sheet(&inventory, &geometries[0], &icons)
-            };
+            let mut expansion_steps = 0;
+            // Invalid object correspondence is reported by the final validator.
+            // Only a fully matched native envelope may drive range expansion.
+            if let Ok(Some(required)) = frames.required_native_envelope(&inventory, &sheet.sheet) {
+                for _ in 0..16 {
+                    let measured = geometries[0][0];
+                    let Some(expanded) = drawing_frames::expand_rectangle(rectangle, measured, required) else {
+                        break;
+                    };
+                    rectangle = expanded;
+                    area.cell = rectangle.address();
+                    geometries = host.measure_ranges(
+                        &[(id, vec![area.clone()])], &self.comparison.telemetry,
+                    )?;
+                    expansion_steps += 1;
+                }
+            }
+            let result = frames.validate(&inventory, &sheet.sheet, &geometries[0]);
             self.comparison.report.native_drawing_bounds.push(serde_json::json!({
                 "lane": id.key(), "sheet": sheet.sheet, "workbook_sha256": digest,
                 "area": area, "geometries": geometries[0], "inventory": inventory,
-                "line_frames": lines, "icon_frames": icons, "note_frames": notes,
+                "line_frames": frames.lines, "icon_frames": frames.icons, "note_frames": frames.notes,
+                "embedded_content_frames": frames.embedded_content,
+                "picture_frames": frames.pictures, "mixed_static_frames": frames.mixed_static,
+                "chart_frames": frames.charts,
+                "form_button_frames": frames.form_buttons,
+                "selection_control_package": frames.selection_controls,
+                "mixed_button_note_package": frames.mixed_button_notes,
+                "measured_range_expansion_steps": expansion_steps,
                 "qualified": result.is_ok(),
                 "reason": result.as_ref().err().map(|error| format!("{error:#}")),
             }));
             if result.is_ok() {
+                if frames.has_form_controls() {
+                    qualified_form_controls.insert(sheet.sheet.clone());
+                }
                 // Capture the qualified object area even when cell XML is unchanged.
                 self.requested_candidates.insert(area);
-                if !icons.is_empty() || !notes.is_empty() {
+                if frames.needs_explicit_bounds() {
                     qualified_legacy_areas.insert(sheet.sheet.clone(), rectangle);
                 }
                 qualified.insert(sheet.sheet);
@@ -380,8 +485,9 @@ impl Workflow<'_, '_> {
         // Keep qualified snapshots out of the archive-only audit cache. A later
         // state needs its own native observations even when archive bytes match.
         let legacy_sheets = qualified_legacy_areas.keys().cloned().collect();
-        let mut bounded = Snapshot::read_with_qualified_drawings(
-            path, &self.comparison.args.output.join("xml-scratch"), &qualified, &legacy_sheets,
+        let mut bounded = Snapshot::read_with_qualified_form_controls(
+            path, &self.comparison.args.xml_scratch_directory(), &qualified, &legacy_sheets,
+            &qualified_form_controls,
         )?;
         // Keep icon frames and hidden-note indicator cells inside later clipping.
         for (name, area) in qualified_legacy_areas {
@@ -427,7 +533,20 @@ impl Workflow<'_, '_> {
         for check in checks {
             skipped.retain(|chart| check.decisions.iter().any(|d| d.chart == *chart && d.unchanged));
         }
-        for (id, inventory) in inventories {
+        for (id, mut inventory) in inventories {
+            if let Some(view) = &self.comparison.report.observation_view {
+                let mut excluded: BTreeMap<String, usize> = BTreeMap::new();
+                inventory.retain(|item| {
+                    let included = view.includes_capture_sheet(&item.chart.sheet);
+                    if !included {
+                        *excluded.entry(item.chart.sheet.clone()).or_default() += 1;
+                    }
+                    included
+                });
+                if !excluded.is_empty() {
+                    self.comparison.report.observation_scope_exclusions.charts.insert(id, excluded);
+                }
+            }
             let captures = self.capture_charts(id, inventory, &skipped)?;
             self.states.get_mut(&id).unwrap().charts = captures;
         }
@@ -485,45 +604,44 @@ impl Workflow<'_, '_> {
         let a = self.comparison.snapshots.read(before)?;
         let b = self.comparison.snapshots.read(after)?;
         let read_snapshots = read_started.elapsed().as_millis() as u64;
-        let differences_started = Instant::now();
+        let stream_started = Instant::now();
         self.content_bounds.include(&a);
         self.content_bounds.include(&b);
-        let (mut changes, skipped_outside_content_cell_changes) = a.content_changes(&b)?;
-        let differences = differences_started.elapsed().as_millis() as u64;
         self.publish_candidate_count()?;
-        let attribution_started = Instant::now();
-        if label == "original opening/saving control" {
-            self.original_save_keys.clear();
-            for change in &mut changes {
-                self.original_save_keys.insert(change_key(change)?);
-                change.also_in_original_open_save = true;
-            }
-        } else if !self.original_save_keys.is_empty() {
-            for change in &mut changes {
-                change.also_in_original_open_save =
-                    self.original_save_keys.contains(&change_key(change)?);
-            }
-        }
-        let attribution = attribution_started.elapsed().as_millis() as u64;
-        let write_started = Instant::now();
-        let changes_file = super::change_evidence::write(
+        let mut writer = super::change_evidence::ChangeWriter::new(
             &self.comparison.args.output,
             self.comparison.report.transitions.len(),
-            &changes,
+            &[&a.context, &b.context, "absent"],
         )?;
-        let write_evidence = write_started.elapsed().as_millis() as u64;
+        let original_control = label == "original opening/saving control";
+        if original_control {
+            self.original_save_keys.clear();
+        }
+        let skipped_outside_content_cell_changes = a.for_each_content_change(&b, |mut change| {
+            if original_control {
+                self.original_save_keys.insert(change_key(&change)?);
+                change.also_in_original_open_save = true;
+            } else if !self.original_save_keys.is_empty() {
+                change.also_in_original_open_save =
+                    self.original_save_keys.contains(&change_key(&change)?);
+            }
+            writer.push(&change)
+        })?;
+        let (changes_file, change_count) = writer.finish()?;
+        let stream_changes = stream_started.elapsed().as_millis() as u64;
         self.comparison.report.transitions.push(Transition {
             label: label.into(),
             before_file: before.into(),
             after_file: after.into(),
-            change_count: changes.len(),
+            change_count,
             changes_file,
             skipped_outside_content_cell_changes,
             timings_ms: Some(AuditTimings {
                 read_snapshots,
-                differences,
-                attribution,
-                write_evidence,
+                differences: None,
+                attribution: None,
+                write_evidence: None,
+                stream_changes: Some(stream_changes),
                 total: total_started.elapsed().as_millis() as u64,
             }),
         });
@@ -627,11 +745,49 @@ impl Workflow<'_, '_> {
                     conditional_after.sheets.get_mut(&name).expect("Partner sheet checked above"),
                 );
             }
-            let (changes, _) = a.content_changes(&b)?;
-            self.requested_candidates.extend(cell_candidates(&changes));
-            super::layout_candidates::select(
-                &a, &b, &self.content_bounds, &mut self.requested_candidates,
+            let mut column_overrides = super::column_overrides::inspect_pair(
+                &a,
+                &b,
+                (&self.states[&left].path, &self.states[&right].path),
+                &self.content_bounds,
+                &self.comparison.report.height_checks[height_checks_start..],
             )?;
+            let (changes, _) = a.content_changes(&b)?;
+            let layout_after = super::column_overrides::apply_to_selection(
+                &a,
+                &b,
+                &self.content_bounds,
+                &column_overrides,
+                cell_candidates(&changes),
+                &mut self.requested_candidates,
+            );
+            let shared_string_append = super::shared_string_append::inspect_pair(
+                &a,
+                &b,
+                (&self.states[&left].path, &self.states[&right].path),
+                (left, right),
+            );
+            super::layout_candidates::select_with_shared_string_append(
+                &a,
+                &layout_after,
+                &self.content_bounds,
+                &mut self.requested_candidates,
+                &shared_string_append.qualified_sheets(),
+            )?;
+            self.comparison.report.shared_string_append_checks.push(shared_string_append);
+            if !column_overrides.is_empty() {
+                for proof in column_overrides.values_mut() {
+                    proof.native_height_check_index += height_checks_start;
+                }
+                self.comparison
+                    .report
+                    .column_override_checks
+                    .push(super::column_overrides::PairCheck {
+                        left: left.key().into(),
+                        right: right.key().into(),
+                        checks: column_overrides.into_values().collect(),
+                    });
+            }
             let decisions = super::conditional_formatting::select(
                 &a,
                 &conditional_after,
@@ -703,8 +859,32 @@ impl Workflow<'_, '_> {
         Ok(runs)
     }
 
-    /// Stable candidate-derived filenames prevent late insertions from overwriting earlier images.
+    /// Retry only a settled invalid-image response, with complete coverage in smaller images.
     fn capture_missing_regions(&mut self) -> Result<()> {
+        loop {
+            match self.capture_missing_partition() {
+                Ok(()) => return Ok(()),
+                Err(error) => {
+                    if !error.is::<super::host::InvalidCapturePng>() || self.capture_pixel_budget == 500_000 {
+                        return Err(error);
+                    }
+                    let previous = self.capture_pixel_budget;
+                    self.capture_pixel_budget = (previous / 4).max(500_000);
+                    self.comparison.report.capture_partition_recoveries.push(serde_json::json!({
+                        "reason": "invalid_capture_png",
+                        "previous_max_pixels": previous,
+                        "next_max_pixels": self.capture_pixel_budget,
+                        "at_ms": chrono::Utc::now().timestamp_millis(),
+                        "error": error.to_string(),
+                        "coverage": "All selected regions are remeasured in every live state; no selected area is omitted."
+                    }));
+                }
+            }
+        }
+    }
+
+    /// Candidate and partition identities keep retries from overwriting earlier evidence.
+    fn capture_missing_partition(&mut self) -> Result<()> {
         let started = Instant::now();
         self.prepare_capture_partition()?;
         let mut pending: BTreeMap<_, VecDeque<_>> = self
@@ -763,7 +943,7 @@ impl Workflow<'_, '_> {
                             .map(|(_, candidate, _)| candidate).collect();
                         if let Some(first) = ranges.first() {
                             state.lane(id).current_sheet = Some(first.sheet.clone());
-                            state.lane(id).current_range = Some(format!("capture {} ranges · {}", ranges.len(), first.cell));
+                            state.lane(id).current_range = Some(format!("capture {} ranges Â· {}", ranges.len(), first.cell));
                         }
                     }
                 })?;
@@ -875,7 +1055,7 @@ impl Workflow<'_, '_> {
                 count += 1;
                 let name = format!(
                     "{:x}",
-                    Sha256::digest(format!("{}\0{}", candidate.sheet, candidate.cell).as_bytes())
+                    Sha256::digest(format!("{}\0{}\0{}", candidate.sheet, candidate.cell, self.capture_pixel_budget).as_bytes())
                 );
                 let path = self
                     .comparison
@@ -888,20 +1068,106 @@ impl Workflow<'_, '_> {
         Ok(jobs)
     }
 
+    /// Recover externally audited logical addresses without changing the visible canvas.
+    fn qualify_requested_grid_aliases(
+        &mut self,
+        mut selected: BTreeSet<Candidate>,
+    ) -> Result<BTreeSet<Candidate>> {
+        use super::qualified_grid_alias;
+        let Some(plan) = qualified_grid_alias::load(
+            &self.comparison.args.original,
+            &self.comparison.args.default,
+        )? else {
+            return Ok(selected);
+        };
+        ensure!(
+            self.states.keys().map(|lane| lane.key()).collect::<BTreeSet<_>>()
+                == BTreeSet::from(["OR", "SDR"]),
+            "Qualified grid aliases require exactly the rebuilt original/transformed pair"
+        );
+        for alias in &plan.aliases {
+            let full = Candidate { sheet: alias.sheet.clone(), cell: "A1:XFD1048576".into() };
+            let prefix = Candidate { sheet: alias.sheet.clone(), cell: alias.range.clone() };
+            let requested = alias.requested_parent(&selected)?;
+            for (&lane, state) in &self.states {
+                let sheet = state.xml.sheets.get(&alias.sheet).context("Alias source worksheet is missing")?;
+                qualified_grid_alias::validate_source(
+                    &state.path, alias.source(lane)?, &sheet.source_part,
+                )?;
+            }
+            let measured = self.measure_candidates(&[full.clone(), requested.clone(), prefix.clone()])?;
+            ensure!(measured.len() == 3, "Incomplete full-grid alias measurements");
+            let mut checks = Vec::new();
+            for &lane in self.states.keys() {
+                let full_geometry = *measured[0].get(&lane).context("Missing full-grid geometry")?;
+                let requested_geometry = *measured[1].get(&lane).context("Missing requested parent geometry")?;
+                let alias_geometry = *measured[2].get(&lane).context("Missing alias geometry")?;
+                qualified_grid_alias::validate_rectangles(
+                    full_geometry, requested_geometry, self.capture_pixel_budget,
+                )?;
+                qualified_grid_alias::validate_rectangles(
+                    full_geometry, alias_geometry, self.capture_pixel_budget,
+                )?;
+                let inventory = self.comparison.excel.as_mut().context("Excel host missing")?
+                    .legacy_control_objects(lane, &alias.sheet, &self.comparison.telemetry)?;
+                qualified_grid_alias::validate_inventory(alias.source(lane)?, &alias.sheet, &inventory)?;
+                checks.push(serde_json::json!({
+                    "lane": lane.key(), "full_geometry": full_geometry,
+                    "requested_geometry": requested_geometry,
+                    "alias_geometry": alias_geometry, "inventory": inventory,
+                }));
+            }
+            self.comparison.report.full_grid_geometry_checks.push(serde_json::json!({
+                "sheet": alias.sheet, "range": requested.cell,
+                "full_range": full.cell, "capture_alias": prefix.cell,
+                "decision": "externally_source_qualified_logical_alias",
+                "manifest_sha256": plan.manifest_sha256, "checks": checks,
+                "source_scope_mode": "external_exact_source_audit",
+                "pixel_equivalence_inferred": false,
+            }));
+            ensure!(selected.remove(&requested), "Requested alias parent disappeared during qualification");
+            selected.insert(prefix);
+        }
+        self.comparison.report.limitations.push(
+            "Opt-in logical capture aliases use an external exact-source scope audit, bound metadata payloads, complete native object identities and same-owner full-grid/alias rectangle equality. The source audit is external rather than inferred by the generic planner. All pixels and geometry are still compared; the alias asserts neither visual equality nor researcher review. The declared scope and evidence require independent report audit.".into(),
+        );
+        Ok(selected)
+    }
+
     /// Preserve selected coverage, measure its visible partition, and record non-rendering leaves.
     fn prepare_capture_partition(&mut self) -> Result<()> {
+        // XML/dependency analysis still sees the whole workbook. A declared
+        // group observes only its requested sheets; other risks are outside
+        // this view, not classified as unchanged or rendered equal.
+        if let Some(view) = &self.comparison.report.observation_view {
+            let mut excluded: BTreeMap<String, usize> = BTreeMap::new();
+            self.requested_candidates.retain(|candidate| {
+                let included = view.includes_capture_sheet(&candidate.sheet);
+                if !included {
+                    *excluded.entry(candidate.sheet.clone()).or_default() += 1;
+                }
+                included
+            });
+            for (sheet, count) in excluded {
+                *self.comparison.report.observation_scope_exclusions
+                    .worksheet_candidate_visits.entry(sheet).or_default() += count;
+            }
+        }
         let inputs = self.content_bounds.selection_inputs(&self.requested_candidates);
         if let Err(error) = super::region_plan::publish_inputs(&self.comparison.args.output, &inputs) {
             tracing::warn!(%error, "Cannot publish optional capture selection inputs");
         }
         let (selected, coverage) = self.content_bounds.select(&self.requested_candidates)?;
         let parents = capture_layout::coalesce(&selected)?;
-        if let Err(error) = super::region_plan::publish(&self.comparison.args.output, &parents, "before_geometry_partition") {
+        let selected = self.qualify_requested_grid_aliases(parents)?;
+        if let Err(error) = super::region_plan::publish(&self.comparison.args.output, &selected, "before_geometry_partition") {
             tracing::warn!(%error, "Cannot publish optional capture inspection index");
         }
         let controls = self.control_path();
+        let pixel_budget = self.capture_pixel_budget;
         let plan = capture_layout::plan_batched(
             &selected,
+            pixel_budget,
             || {
                 crate::capture_settings::read_batch_size(
                     controls.as_deref(),
@@ -910,7 +1176,26 @@ impl Workflow<'_, '_> {
                     crate::capture_settings::MAX_GEOMETRY_RANGES,
                 )
             },
-            |batch| self.measure_candidates(batch),
+            |batch| {
+                let measured = self.measure_candidates(batch)?;
+                for (candidate, states) in batch.iter().zip(&measured) {
+                    if capture_layout::is_full_grid(candidate) {
+                        let valid = !states.is_empty()
+                            && states.values().all(|geometry| geometry.validate().is_ok());
+                        let fits = valid && states.values().all(|geometry| geometry.fits_pixel_budget(pixel_budget));
+                        self.comparison.report.full_grid_geometry_checks.push(serde_json::json!({
+                            "sheet":candidate.sheet,"range":candidate.cell,
+                            "measured_at_ms":chrono::Utc::now().timestamp_millis(),
+                            "decision":if !valid { "invalid_geometry" } else if fits { "within_single_image_budget" } else { "rejected_oversized_full_grid" },
+                            "geometries":states,
+                            "max_edge_pixels":capture_layout::MAX_EDGE,
+                            "max_pixels":pixel_budget,
+                            "estimated_pixels_per_point":capture_layout::PIXELS_PER_POINT,
+                        }));
+                    }
+                }
+                Ok(measured)
+            },
         )?;
         self.comparison.candidates = plan.keys().cloned().collect();
         if let Err(error) = super::region_plan::publish(&self.comparison.args.output, &self.comparison.candidates, "measured_capture_regions") {
@@ -1076,6 +1361,8 @@ impl Workflow<'_, '_> {
                     geometry_differs: verdict.geometry_differs,
                     left_png: a.path.clone(),
                     right_png: b.path.clone(),
+                    capture_context_checks: self.context_checks
+                        .get(&(left, right, candidate.clone())).cloned().unwrap_or_default(),
                 });
             }
             comparisons.push(VisualComparison {
@@ -1228,6 +1515,49 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    /// Exercise the actual audit and attribution path on retained states, without Excel.
+    #[test]
+    #[ignore = "Requires XML_AUDIT_RETAINED_DIRECTORY, fresh XML_AUDIT_OUTPUT and XML_AUDIT_SCRATCH directories"]
+    fn audit_retained_states_without_excel() -> Result<()> {
+        let retained = PathBuf::from(std::env::var("XML_AUDIT_RETAINED_DIRECTORY")?);
+        let output = PathBuf::from(std::env::var("XML_AUDIT_OUTPUT")?);
+        ensure!(!output.exists(), "Probe output must be new");
+        let original = retained.join("original.before-save.xlsx");
+        let saved_original = retained.join("original.xlsx");
+        let transformed = retained.join("default.before-save.xlsx");
+        let saved_transformed = retained.join("default.xlsx");
+        let args = super::super::Args {
+            original: original.clone(), default: transformed.clone(), output: output.clone(),
+            xml_scratch_root: None,
+            host_script: None, observatory_group_dir: None, workbook_label: None,
+            operation_timeout_seconds: 120, skip_check_performance: true,
+            check_performance: false, serial_captures: false,
+            chart_capture_mode: Default::default(),
+            worksheet_view: None,
+            prepare_artifacts_only: false,
+        };
+        let mut comparison = Comparison::prepare(&args)?;
+        let scratch = PathBuf::from(std::env::var("XML_AUDIT_SCRATCH")?);
+        fs::create_dir(&scratch)?;
+        comparison.snapshots = super::super::snapshot_cache::Snapshots::new(scratch);
+        let mut workflow = Workflow {
+            comparison: &mut comparison, states: BTreeMap::new(), inspected: BTreeSet::new(),
+            requested_candidates: BTreeSet::new(), content_bounds: Default::default(),
+            original_save_keys: BTreeSet::new(), capture_pixel_budget: capture_layout::MAX_PIXELS,
+            context_checks: BTreeMap::new(),
+        };
+        workflow.audit("original opening/saving control", &original, &saved_original)?;
+        workflow.audit("transformed opening/saving control", &transformed, &saved_transformed)?;
+        let summary = serde_json::json!({
+            "scope": "Actual XML audit and attribution only; no Excel opening, pixels or corpus credit",
+            "transitions": workflow.comparison.report.transitions,
+            "original_save_key_count": workflow.original_save_keys.len(),
+        });
+        ensure!(workflow.comparison.excel.is_none(), "File-only probe opened Excel");
+        fs::write(output.join("file-only-audit-summary.json"), serde_json::to_vec_pretty(&summary)?)?;
+        Ok(())
+    }
+
     #[test]
     fn input_identity_does_not_build_pre_rebuild_capture_candidates() -> Result<()> {
         let directory = crate::regression::artifact_cache::unique_path(
@@ -1249,6 +1579,7 @@ mod tests {
             original,
             default,
             output: directory.join("output"),
+            xml_scratch_root: None,
             host_script: None,
             observatory_group_dir: None,
             workbook_label: None,
@@ -1257,6 +1588,7 @@ mod tests {
             check_performance: false,
             serial_captures: false,
             chart_capture_mode: Default::default(),
+            worksheet_view: None,
             prepare_artifacts_only: false,
         };
         let mut comparison = Comparison::prepare(&args)?;
@@ -1283,6 +1615,7 @@ mod tests {
             original: input.clone(),
             default: input,
             output: directory.join("output"),
+            xml_scratch_root: None,
             host_script: None,
             observatory_group_dir: None,
             workbook_label: None,
@@ -1291,6 +1624,7 @@ mod tests {
             check_performance: false,
             serial_captures: false,
             chart_capture_mode: Default::default(),
+            worksheet_view: None,
             prepare_artifacts_only: false,
         };
         let mut comparison = Comparison::prepare(&args)?;
@@ -1303,6 +1637,8 @@ mod tests {
             requested_candidates: BTreeSet::new(),
             content_bounds: Default::default(),
             original_save_keys: BTreeSet::new(),
+            capture_pixel_budget: capture_layout::MAX_PIXELS,
+            context_checks: BTreeMap::new(),
         };
         workflow.project_legacy_findings()?;
         // Projection against empty bounds would discard the coordinate. With

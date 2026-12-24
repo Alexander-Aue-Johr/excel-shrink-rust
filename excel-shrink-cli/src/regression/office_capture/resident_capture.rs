@@ -1712,6 +1712,12 @@ impl Drop for ResidentCapture {
                 eprintln!("Could not retain resident launcher exit confirmation: {error}");
             }
         }
+        #[cfg(windows)]
+        if let Some(temporary) = std::env::var_os("TEMP") {
+            if let Err(error) = excel_automation::diagnostics::remove_closed_logs(Path::new(&temporary)) {
+                eprintln!("Capture diagnostic cleanup failed: {error}");
+            }
+        }
     }
 }
 

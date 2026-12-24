@@ -10,7 +10,7 @@ if ($DialogWorker) {
 if ($BrowserProbe) {
     Add-Type -Path @((Join-Path $PSScriptRoot '../CaptureProcesses.cs'), (Join-Path $PSScriptRoot '../CaptureDesktop.cs'))
     Import-Module (Join-Path $PSScriptRoot '../TargetedDialogText.psm1') -Force
-    foreach ($className in @('BasicEmbeddedBrowser', 'NUIDialog')) {
+    foreach ($className in @('BasicEmbeddedBrowser', 'NUIDialog', 'bosa_sdm_XL9')) {
         $entry = @{process=Get-Process -Id $ExcelProcessId; session=$Session}
         $dialog = [pscustomobject]@{Handle=$DialogHandle; IsModal=$true; ClassName=$className}
         $labels = @(Read-TargetedEmbeddedDialog $entry $dialog)

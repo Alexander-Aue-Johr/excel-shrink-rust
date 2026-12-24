@@ -296,13 +296,11 @@ pub(in crate::regression) fn formula_worksheet_parts<R: Read + std::io::Seek>(zi
 
 pub(in crate::regression) fn parse_column_width(value: &[u8]) -> Result<f64> {
     let width: f64 = std::str::from_utf8(value)?.parse()?;
-    // OOXML stores padding as part of the width, unlike Excel's 255-character
-    // UI limit. Excel writes 255.7109375 for Calibri 11 and 256.5 for Arial 1.
-    // Allow the five padding pixels even for a one-pixel digit width, without
-    // clamping the source geometry or accepting unbounded capture dimensions.
-    const MAX_STORED_COLUMN_WIDTH: f64 = 255.0 + 5.0;
+    // The UI's character limit is not a bound on stored width metadata: native
+    // import/rebuild controls retain widths up to 402.28515625. Preserve the
+    // value; capture_layout budgets the independently measured native geometry.
     ensure!(
-        width.is_finite() && (0.0..=MAX_STORED_COLUMN_WIDTH).contains(&width),
+        width.is_finite() && width >= 0.0,
         "invalid column width {width}"
     );
     Ok(width)
@@ -724,18 +722,32 @@ mod tests {
     }
 
     #[test]
-    fn column_widths_remain_finite_nonnegative_and_bounded() {
-        for value in ["0", "8.43", "255", "260"] {
-            assert!(parse_column_width(value.as_bytes()).is_ok(), "{value}");
+    fn stored_width_metadata_is_preserved_without_a_ui_character_limit() {
+        for value in [
+            "0", "8.43", "255", "260", "260.00390625", "273.5703125",
+            "393.140625", "402.28515625", "65536", "1e308",
+        ] {
+            let expected: f64 = value.parse().unwrap();
+            assert_eq!(parse_column_width(value.as_bytes()).unwrap(), expected);
+            let xml = format!(
+                r#"<worksheet><sheetFormatPr defaultColWidth="{value}"/><cols><col min="1" max="1" width="{value}"/></cols></worksheet>"#
+            );
+            let summary = scan_sheet(xml.as_bytes()).unwrap();
+            assert_eq!(summary.columns.default_width, expected);
+            assert_eq!(summary.columns.spans[0].width, Some(expected));
         }
+    }
+
+    #[test]
+    fn column_widths_reject_negative_nonfinite_or_invalid_numbers() {
         for value in [
             "-0.1",
-            "260.00390625",
-            "65536",
-            "1e308",
+            "1e309",
             "NaN",
             "inf",
             "-inf",
+            "",
+            "not-a-width",
         ] {
             for xml in [
                 format!(

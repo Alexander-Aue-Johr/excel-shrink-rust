@@ -6,6 +6,23 @@ use std::collections::BTreeMap;
 
 type Properties = BTreeMap<Vec<u8>, Vec<u8>>;
 
+fn has_explicit_width(properties: &Properties) -> bool {
+    properties.get(b"width".as_slice()).is_some_and(|width| {
+        std::str::from_utf8(width)
+            .ok()
+            .and_then(|width| width.parse::<f64>().ok())
+            .is_some_and(|width| width.is_finite() && width >= 0.0)
+    }) && properties.get(b"bestFit".as_slice())
+        .is_none_or(|value| matches!(value.as_slice(), b"0" | b"1" | b"false" | b"true"))
+        && properties.get(b"customWidth".as_slice())
+            .is_none_or(|value| matches!(value.as_slice(), b"0" | b"1" | b"false" | b"true"))
+}
+
+fn has_fixed_width(properties: &Properties) -> bool {
+    has_explicit_width(properties) && properties.get(b"bestFit".as_slice())
+        .is_none_or(|value| matches!(value.as_slice(), b"0" | b"false"))
+}
+
 #[derive(Clone)]
 struct Run {
     first: u32,
@@ -23,6 +40,26 @@ impl ColumnLayout {
     /// Unknown or overlapping definitions cannot support a background-extent proof.
     pub fn is_resolved(&self) -> bool {
         self.resolved
+    }
+
+    /// Every column must have a known serialized width, including best-fit columns.
+    /// Best fit records a non-default current width; this does not ignore changes
+    /// to that width or its inputs. Gaps and unknown definitions remain unresolved.
+    pub fn all_widths_explicitly_defined(&self) -> bool {
+        if !self.resolved {
+            return false;
+        }
+        let mut next_column = 1;
+        for run in &self.runs {
+            if run.first != next_column {
+                return false;
+            }
+            if !has_explicit_width(&run.properties) {
+                return false;
+            }
+            next_column = run.last + 1;
+        }
+        next_column == 16_385
     }
 
     /// Only a parsed worksheet can establish that an absent column definition is known.
@@ -80,15 +117,7 @@ impl ColumnLayout {
         }
         // With an explicit fixed width, customWidth records how that width was set.
         // Keep it when auto-fit or unresolved values could affect width selection.
-        let fixed_width = properties.get(b"width".as_slice()).is_some_and(|width| {
-            std::str::from_utf8(width)
-                .ok()
-                .and_then(|width| width.parse::<f64>().ok())
-                .is_some_and(|width| width.is_finite() && width >= 0.0)
-        }) && properties
-            .get(b"bestFit".as_slice())
-            .is_none_or(|value| value == b"0" || value == b"false");
-        if fixed_width
+        if has_fixed_width(&properties)
             && properties
                 .get(b"customWidth".as_slice())
                 .is_some_and(|value| matches!(value.as_slice(), b"0" | b"1" | b"false" | b"true"))
@@ -141,6 +170,42 @@ impl ColumnLayout {
         Some(spans)
     }
 
+    /// Resolve one changed default format only when every other column property agrees.
+    pub fn single_style_change(
+        &self,
+        other: &Self,
+        through: u32,
+    ) -> Option<(u16, Vec<u8>, Vec<u8>)> {
+        if !self.resolved || !other.resolved || through > 16_384 {
+            return None;
+        }
+        let (mut left, mut right) = (0, 0);
+        let mut changed = None;
+        for column in 1..=through {
+            let a = self.properties_at(column, &mut left);
+            let b = other.properties_at(column, &mut right);
+            if a == b {
+                continue;
+            }
+            let (a, b) = (a?, b?);
+            if changed.is_some()
+                || !has_explicit_width(a)
+                || !has_explicit_width(b)
+                || a.iter()
+                    .filter(|(key, _)| key.as_slice() != b"style")
+                    .ne(b.iter().filter(|(key, _)| key.as_slice() != b"style"))
+            {
+                return None;
+            }
+            changed = Some((
+                column as u16,
+                a.get(b"style".as_slice())?.clone(),
+                b.get(b"style".as_slice())?.clone(),
+            ));
+        }
+        changed
+    }
+
     fn properties_at(&self, column: u32, index: &mut usize) -> Option<&Properties> {
         while self.runs.get(*index).is_some_and(|run| run.last < column) {
             *index += 1;
@@ -163,6 +228,34 @@ impl ColumnLayout {
 mod tests {
     use super::*;
     use crate::regression::xml_views::Reader;
+
+    #[test]
+    fn default_width_requires_complete_resolved_explicit_column_coverage() -> Result<()> {
+        for xml in [
+            r#"<cols><col min="1" max="16384" width="10"/></cols>"#,
+            r#"<cols><col min="1" max="16384" width="10" bestFit="1"/></cols>"#,
+            r#"<cols><col min="1" max="2" width="10"/><col min="3" max="16384" width="12" bestFit="false"/></cols>"#,
+        ] {
+            assert!(columns(xml.as_bytes())?.all_widths_explicitly_defined());
+        }
+        for xml in [
+            r#"<cols/>"#,
+            r#"<cols><col min="1" max="16383" width="10"/></cols>"#,
+            r#"<cols><col min="2" max="16384" width="10"/></cols>"#,
+            r#"<cols><col min="1" max="2" width="10"/><col min="4" max="16384" width="10"/></cols>"#,
+            r#"<cols><col min="1" max="16384"/></cols>"#,
+            r#"<cols><col min="1" max="16384" width="10" bestFit="unknown"/></cols>"#,
+            r#"<cols><col min="1" max="16384" width="10" customWidth="unknown"/></cols>"#,
+            r#"<cols><col min="1" max="16384" width="NaN"/></cols>"#,
+            r#"<cols><col min="1" max="16384" width="-1"/></cols>"#,
+            r#"<cols><col min="1" max="16384" width="10" unknown="1"/></cols>"#,
+            r#"<cols><col min="1" max="4" width="10"/><col min="4" max="16384" width="10"/></cols>"#,
+        ] {
+            assert!(!columns(xml.as_bytes())?.all_widths_explicitly_defined(), "{xml}");
+        }
+        assert!(!ColumnLayout::default().all_widths_explicitly_defined());
+        Ok(())
+    }
 
     #[test]
     fn explicit_fixed_width_ignores_width_provenance_flag() -> Result<()> {

@@ -1,3 +1,66 @@
+/** Project the original/transformed checklist without changing retained telemetry. */
+export function checklistView(comparison) {
+  const lanes = comparison.lanes.filter(lane => !['CP', 'CPR'].includes(lane.id));
+  const inplace = comparison.execution_strategy === 'paired-inplace-rebuild-v1';
+  const beforeWasUsed = lanes.some(lane => ['running', 'done', 'failed'].includes(lane.steps?.capture_before)
+    || ['O', 'SD'].includes(lane.id) && lane.captures_done > 0);
+  const columns = (comparison.columns || []).filter(column =>
+    !['optimize', 'inspect_optimization'].includes(column.id)
+      && !(column.id === 'capture_before' && inplace && !beforeWasUsed));
+  const rebuiltIds = { O: 'OR', SD: 'SDR' };
+  const consumed = new Set();
+  const mergedRows = new Map();
+  for (const lane of lanes) {
+    const rebuilt = lanes.find(candidate => candidate.id === rebuiltIds[lane.id]);
+    if (rebuilt && sharesProcessRow(lane, rebuilt, inplace)) {
+      mergedRows.set(lane.id, mergeProcessRow(lane, rebuilt, columns));
+      consumed.add(rebuilt.id);
+    }
+  }
+  return {
+    ...comparison,
+    columns,
+    lanes: lanes.filter(lane => !consumed.has(lane.id)).map(lane => mergedRows.get(lane.id) || lane),
+  };
+}
+
+function sharesProcessRow(source, rebuilt, inplace) {
+  if (source.pid && rebuilt.pid) {
+    return source.pid === rebuilt.pid && Number.isFinite(source.process_started_at)
+      && source.process_started_at === rebuilt.process_started_at;
+  }
+  // This strategy transfers the existing session. Its unused future lane has no process yet.
+  return inplace && !rebuilt.pid && (rebuilt.lifecycle === 'not_started'
+    || source.lifecycle === 'skipped' && rebuilt.lifecycle === 'skipped');
+}
+
+function mergeProcessRow(source, rebuilt, columns) {
+  const latest = rebuilt.pid ? rebuilt : source;
+  const steps = {};
+  const stepDetails = {};
+  for (const column of columns) {
+    const phase = column.id;
+    const sourceStatus = source.steps?.[phase] || 'pending';
+    const rebuiltStatus = rebuilt.steps?.[phase] || 'pending';
+    let statuses = [sourceStatus, rebuiltStatus];
+    if (rebuilt.lifecycle === 'not_started' && ['discover', 'open', 'save', 'inspect_save'].includes(phase)) {
+      statuses = [sourceStatus];
+    } else if (['measure_heights', 'recalculate', 'capture_after', 'compare', 'close'].includes(phase)
+      && !['running', 'done', 'failed'].includes(sourceStatus)) {
+      statuses = [rebuiltStatus];
+    }
+    // Unfinished or failed applicable work must never become a completed checkbox.
+    steps[phase] = ['failed', 'running', 'pending', 'done', 'skipped', 'unavailable']
+      .find(status => statuses.includes(status)) || 'pending';
+    stepDetails[phase] = [source, rebuilt].map(lane => {
+      const status = lane.steps?.[phase] || 'pending';
+      const reason = status === 'skipped' && lane.decision_note ? ` (${lane.decision_note})` : '';
+      return `${lane.label || lane.id}: ${status}${reason}`;
+    }).join('\n');
+  }
+  return { ...latest, id: source.id, label: source.label || source.id, steps, step_details: stepDetails };
+}
+
 /** A finished report alone cannot certify that its Excel processes exited. */
 export function comparisonFinished(comparison) {
   return Number.isFinite(comparison.finished_at) && comparison.status !== 'running'

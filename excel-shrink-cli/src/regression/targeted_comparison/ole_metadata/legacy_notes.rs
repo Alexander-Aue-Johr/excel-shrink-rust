@@ -28,20 +28,53 @@ pub(in crate::regression::targeted_comparison) fn read(
     path: &Path,
     sheet: &str,
 ) -> Result<Vec<Frame>> {
+    read_closed_family(path, sheet, Family::Notes)
+}
+
+/// A separate picture proof must close the single DrawingML drawing.
+pub(in crate::regression::targeted_comparison) fn read_with_pictures(path: &Path, sheet: &str) -> Result<Vec<Frame>> {
+    read_closed_family(path, sheet, Family::PicturesAndNotes)
+}
+
+/// A separate picture reader must close the drawing and its image relationships.
+pub(in crate::regression::targeted_comparison) fn require_picture_sheet(path: &Path, sheet: &str) -> Result<()> {
+    read_closed_family(path, sheet, Family::PicturesOnly).map(|_| ())
+}
+
+enum Family {
+    Notes,
+    PicturesAndNotes,
+    PicturesOnly,
+}
+
+fn read_closed_family(path: &Path, sheet: &str, family: Family) -> Result<Vec<Frame>> {
+    let with_pictures = matches!(family, Family::PicturesAndNotes | Family::PicturesOnly);
+    let with_notes = matches!(family, Family::Notes | Family::PicturesAndNotes);
     let mut archive = ZipArchive::new(File::open(path)?)?;
     let part = formula_worksheet_parts(&mut archive)?
         .into_iter()
         .find_map(|(name, part)| (name == sheet).then_some(part))
         .context("Legacy-note worksheet missing")?;
     let relationships = read_relationships(&mut archive, &part)?;
+    let hyperlinks = super::passive_cell_hyperlinks::read(&mut archive, &part, &relationships)?;
     ensure!(
-        relationships.values().all(|relation| {
+        relationships.iter().all(|(id, relation)| {
             !relation.external
                 && relation.element_namespace.as_deref()
                     == Some("http://schemas.openxmlformats.org/package/2006/relationships")
-                && ["comments", "vmlDrawing", "printerSettings"]
+                && ["printerSettings"]
                     .iter()
                     .any(|kind| relation.kind == format!("{RELATIONSHIPS}{kind}"))
+                || (with_notes && !relation.external
+                    && relation.element_namespace.as_deref()
+                        == Some("http://schemas.openxmlformats.org/package/2006/relationships")
+                    && ["comments", "vmlDrawing"].iter()
+                        .any(|kind| relation.kind == format!("{RELATIONSHIPS}{kind}")))
+                || (with_pictures && !relation.external
+                    && relation.element_namespace.as_deref()
+                        == Some("http://schemas.openxmlformats.org/package/2006/relationships")
+                    && relation.kind == format!("{RELATIONSHIPS}drawing"))
+                || hyperlinks.contains(id)
         }),
         "Worksheet has relationships outside the closed note family"
     );
@@ -54,11 +87,16 @@ pub(in crate::regression::targeted_comparison) fn read(
         .filter(|(_, relation)| relation.kind == format!("{RELATIONSHIPS}vmlDrawing"))
         .collect();
     ensure!(
-        comments.len() == 1 && drawings.len() == 1,
-        "Expected one note part and one VML part"
+        comments.len() == usize::from(with_notes) && drawings.len() == usize::from(with_notes),
+        "Unexpected note or VML part count for the closed family"
     );
     let mut namespace = Namespaces::default();
     let mut references = 0;
+    let picture_drawings: Vec<_> = relationships.iter()
+        .filter(|(_, relation)| relation.kind == format!("{RELATIONSHIPS}drawing"))
+        .collect();
+    ensure!(picture_drawings.len() == usize::from(with_pictures), "Ambiguous mixed picture drawing");
+    let mut picture_references = 0;
     streaming_xml::scan(archive.by_name(&part)?, |event| {
         if let Event::Tag(tag) = event {
             namespace.observe(tag)?;
@@ -68,13 +106,21 @@ pub(in crate::regression::targeted_comparison) fn read(
             ensure!(
                 !matches!(
                     tag.local(),
-                    b"oleObjects" | b"controls" | b"drawing" | b"legacyDrawingHF" | b"picture"
+                    b"oleObjects" | b"controls" | b"legacyDrawingHF" | b"picture"
                 ),
                 "Mixed worksheet drawing objects"
             );
+            if tag.local() == b"drawing" {
+                ensure!(with_pictures && tag.depth == 1
+                    && namespace.element(tag.name)?.as_deref() == Some(MAIN)
+                    && namespace.element(b"r:id")?.as_deref() == Some(RELATIONSHIPS.trim_end_matches('/'))
+                    && tag.attr(b"r:id")? == Some(picture_drawings[0].0.as_bytes()),
+                    "Unresolved mixed picture drawing");
+                picture_references += 1;
+            }
             if tag.local() == b"legacyDrawing" {
                 ensure!(
-                    tag.depth == 1
+                    with_notes && tag.depth == 1
                         && tag.name == b"legacyDrawing"
                         && namespace.element(tag.name)?.as_deref() == Some(MAIN)
                         && namespace.element(b"r:id")?.as_deref()
@@ -87,7 +133,11 @@ pub(in crate::regression::targeted_comparison) fn read(
         }
         Ok(())
     })?;
-    ensure!(references == 1, "Ambiguous legacy-note drawing references");
+    ensure!(references == usize::from(with_notes), "Ambiguous legacy-note drawing references");
+    ensure!(picture_references == usize::from(with_pictures), "Ambiguous mixed picture drawing references");
+    if !with_notes {
+        return Ok(Vec::new());
+    }
     let mut load = |name: &str| -> Result<Vec<u8>> {
         let mut entry = archive.by_name(name)?;
         ensure!(
@@ -115,7 +165,7 @@ pub(in crate::regression::targeted_comparison) fn read(
     Ok(frames)
 }
 
-fn comment_anchors(bytes: &[u8]) -> Result<BTreeSet<(u32, u32)>> {
+pub(super) fn comment_anchors(bytes: &[u8]) -> Result<BTreeSet<(u32, u32)>> {
     let mut reader = Reader::<128>::new(bytes)?;
     let mut namespace = Namespaces::default();
     let mut anchors = BTreeSet::new();
@@ -165,7 +215,7 @@ fn comment_anchors(bytes: &[u8]) -> Result<BTreeSet<(u32, u32)>> {
     Ok(anchors)
 }
 
-fn vml_frames(bytes: &[u8]) -> Result<Vec<Frame>> {
+pub(super) fn vml_frames(bytes: &[u8]) -> Result<Vec<Frame>> {
     let mut namespace = Namespaces::default();
     let mut frames = Vec::new();
     let mut active: Option<(u32, Option<u32>, Option<u32>, usize)> = None;

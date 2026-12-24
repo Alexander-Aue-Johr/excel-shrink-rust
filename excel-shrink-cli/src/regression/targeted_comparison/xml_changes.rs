@@ -9,7 +9,7 @@ use crate::regression::{
     streaming_xml::{self, Event},
     xml_views::{Attributes, Kind},
 };
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -23,14 +23,24 @@ use zip::ZipArchive;
 
 #[derive(Clone, Default)]
 pub(super) struct Sheet {
+    pub source_part: String,
+    pub object_dependencies: super::object_dependencies::Dependencies,
     pub value_namespace_supported: bool,
     pub visual_bounds: Option<super::content_bounds::Rectangle>,
+    pub native_white_blank_tail_excluded: bool,
     pub background_tail_sampling: bool,
     pub cf_blank_tail_excluded: bool,
     pub inactive_list_validation_extensions: bool,
     pub inactive_standard_list_validations: bool,
+    pub finite_list_validation_areas: Vec<super::content_bounds::Rectangle>,
+    pub inactive_empty_data_consolidation: bool,
     pub redundant_inherited_rows: bool,
+    pub unpainted_blank_row_tail_excluded: bool,
+    pub solid_empty_row_tail_excluded: bool,
+    pub width_only_column_tail_excluded: bool,
+    pub default_column_width_shadowed: bool,
     pub inactive_stored_views: bool,
+    pub custom_properties_background_qualified: bool,
     pub stored_view_metadata: Vec<u8>,
     pub bounded_active_filter: bool,
     pub active_filter_metadata: Vec<u8>,
@@ -52,6 +62,8 @@ pub(super) struct Snapshot {
     pub context: String,
     /// Shared rendering dependencies and the default format, excluding unused XFs.
     pub layout_context: String,
+    /// Qualified editing metadata is reported separately from visual identities.
+    pub stylesheet_editor_metadata: Vec<&'static str>,
     pub cf_context: String,
     pub sheet_names: Option<BTreeSet<String>>,
     pub defined_names: Option<BTreeSet<String>>,
@@ -75,9 +87,15 @@ pub(super) struct XmlChange {
 #[derive(Serialize)]
 pub(super) struct AuditTimings {
     pub read_snapshots: u64,
-    pub differences: u64,
-    pub attribution: u64,
-    pub write_evidence: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub differences: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attribution: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub write_evidence: Option<u64>,
+    /// These stages overlap when records are attributed and encoded as they arrive.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stream_changes: Option<u64>,
     pub total: u64,
 }
 
@@ -174,8 +192,40 @@ impl Snapshot {
         bounded_drawings: &BTreeSet<String>,
         bounded_legacy_objects: &BTreeSet<String>,
     ) -> Result<Self> {
+        Self::read_with_qualified_form_controls(
+            path, scratch, bounded_drawings, bounded_legacy_objects, &BTreeSet::new(),
+        )
+    }
+
+    /// Only a closed control family and a complete native census authorize
+    /// bypassing its known control subtree in the background-extent observer.
+    pub(super) fn read_with_qualified_form_controls(
+        path: &Path,
+        scratch: &Path,
+        bounded_drawings: &BTreeSet<String>,
+        bounded_legacy_objects: &BTreeSet<String>,
+        qualified_form_controls: &BTreeSet<String>,
+    ) -> Result<Self> {
+        ensure!(qualified_form_controls.is_subset(bounded_drawings)
+            && qualified_form_controls.is_subset(bounded_legacy_objects),
+            "Form-control bounds require complete native drawing and legacy qualification");
+        for sheet in qualified_form_controls {
+            if let Err(button_error) = super::ole_metadata::form_button_frames(path, sheet) {
+                if let Err(selection_error) = super::ole_metadata::selection_control_package(path, sheet) {
+                    super::ole_metadata::read_external_button_note_package(path, sheet)
+                        .with_context(|| format!("Revalidate mixed control package before bounding; standard buttons: {button_error:#}; selection controls: {selection_error:#}"))?;
+                }
+            }
+        }
         let plan = build_workbook_visual_plan(path)?;
         let mut archive = ZipArchive::new(File::open(path)?)?;
+        // A background refresh can populate cells beyond the saved value index.
+        // Keep the new display-tail proof disabled for these whole packages.
+        let external_data = archive.file_names().any(|name| {
+            name == "xl/connections.xml"
+                || name.starts_with("xl/externalLinks/")
+                || name.starts_with("xl/queryTables/")
+        });
         let mut workbook = Vec::new();
         archive
             .by_name("xl/workbook.xml")?
@@ -198,7 +248,7 @@ impl Snapshot {
         let cf_context = read_conditional_context(&mut archive, &workbook, &conditional_values)?;
         let mut sheets = BTreeMap::new();
         for sheet in plan.sheets {
-            let model = read_sheet::<true>(
+            let mut model = read_sheet_with_qualified_controls::<true>(
                 &mut archive,
                 &sheet.sheet_file,
                 sheet.bottom_row + 1,
@@ -209,13 +259,30 @@ impl Snapshot {
                 &solid_fills,
                 !sheet.drawing_fallback_required || bounded_drawings.contains(&sheet.sheet),
                 bounded_legacy_objects.contains(&sheet.sheet),
+                qualified_form_controls.contains(&sheet.sheet),
             )?;
+            if qualified_form_controls.contains(&sheet.sheet) {
+                // Object bounds alone do not prove a right edge for overflowing
+                // foreground cell text. This family excludes trailing rows only.
+                if let Some(bounds) = &mut model.visual_bounds {
+                    bounds.left = 1;
+                    bounds.right = 16_384;
+                }
+                model.right = 16_384;
+                model.width_only_column_tail_excluded = false;
+            }
+            if external_data {
+                model.cells.require_full_display_extent()?;
+            }
+            model.object_dependencies = super::object_dependencies::read(&mut archive, &sheet.sheet_file)?;
+            model.source_part = sheet.sheet_file;
             sheets.insert(sheet.sheet, model);
         }
         Ok(Self {
             sheets,
             context,
             layout_context: conditional_values,
+            stylesheet_editor_metadata: style_identity.editor_metadata_qualifications.clone(),
             cf_context,
             sheet_names,
             defined_names,
@@ -241,14 +308,38 @@ impl Snapshot {
     fn compare(
         &self,
         after: &Self,
-        mut skipped: Option<&mut BTreeMap<String, usize>>,
+        skipped: Option<&mut BTreeMap<String, usize>>,
     ) -> Result<Vec<XmlChange>> {
+        let mut changes = Vec::new();
+        self.visit_changes(after, skipped, |change| {
+            changes.push(change);
+            Ok(())
+        })?;
+        Ok(changes)
+    }
+
+    /// Preserve the complete audit while allowing its consumer to retain one record at a time.
+    pub fn for_each_content_change(
+        &self,
+        after: &Self,
+        emit: impl FnMut(XmlChange) -> Result<()>,
+    ) -> Result<BTreeMap<String, usize>> {
+        let mut skipped = BTreeMap::new();
+        self.visit_changes(after, Some(&mut skipped), emit)?;
+        Ok(skipped)
+    }
+
+    fn visit_changes(
+        &self,
+        after: &Self,
+        mut skipped: Option<&mut BTreeMap<String, usize>>,
+        mut emit: impl FnMut(XmlChange) -> Result<()>,
+    ) -> Result<()> {
         let mut content = super::content_bounds::ContentBounds::default();
         if skipped.is_some() {
             content.include(self);
             content.include(after);
         }
-        let mut changes = Vec::new();
         let names: BTreeSet<_> = self.sheets.keys().chain(after.sheets.keys()).collect();
         for name in names {
             let empty = Sheet::default();
@@ -269,7 +360,7 @@ impl Snapshot {
                     }
                 }
                 let address = coordinate.address();
-                changes.push(XmlChange {
+                emit(XmlChange {
                     sheet: name.clone(),
                     location: format!("cell:{address}"),
                     before: change.before.map(cell_digest),
@@ -287,7 +378,7 @@ impl Snapshot {
                     also_in_original_open_save: false,
                     visible_cell: change.visible(),
                     may_change_cell_input: change.may_change_input(),
-                });
+                })?;
                 Ok(())
             })?;
             let rows: BTreeSet<_> = left.rows.keys().chain(right.rows.keys()).collect();
@@ -304,64 +395,69 @@ impl Snapshot {
                     .map(|attributes| serde_json::to_vec(attributes.as_ref()))
                     .transpose()
                     .expect("string attributes serialize");
-                self.push_change(
+                self.emit_change(
                     after,
-                    &mut changes,
+                    &mut emit,
                     name,
                     &format!("row:{row}"),
                     a.as_deref(),
                     b.as_deref(),
-                );
+                )?;
             }
-            self.push_change(
+            self.emit_change(
                 after,
-                &mut changes,
+                &mut emit,
                 name,
                 "columns",
                 Some(&left.columns),
                 Some(&right.columns),
-            );
-            self.push_change(
+            )?;
+            self.emit_change(
                 after,
-                &mut changes,
+                &mut emit,
                 name,
                 "defaults",
                 Some(&left.defaults),
                 Some(&right.defaults),
-            );
-            self.push_change(
+            )?;
+            self.emit_change(
+                after, &mut emit, name, "drawing-package-dependencies",
+                Some(&serde_json::to_vec(&left.object_dependencies)?),
+                Some(&serde_json::to_vec(&right.object_dependencies)?),
+            )?;
+            self.emit_change(
                 after,
-                &mut changes,
+                &mut emit,
                 name,
                 "stored-view-metadata",
                 Some(&left.stored_view_metadata),
                 Some(&right.stored_view_metadata),
-            );
-            self.push_change(
+            )?;
+            self.emit_change(
                 after,
-                &mut changes,
+                &mut emit,
                 name,
                 "active-filter-metadata",
                 Some(&left.active_filter_metadata),
                 Some(&right.active_filter_metadata),
-            );
+            )?;
         }
-        Ok(changes)
+        Ok(())
     }
 
-    fn push_change(
+    fn emit_change(
         &self,
         after: &Self,
-        changes: &mut Vec<XmlChange>,
+        emit: &mut impl FnMut(XmlChange) -> Result<()>,
         sheet: &str,
         location: &str,
         a: Option<&[u8]>,
         b: Option<&[u8]>,
-    ) {
+    ) -> Result<()> {
         if a == b {
-            return;
+            return Ok(());
         }
-        changes.push(XmlChange {
+        emit(XmlChange {
             sheet: sheet.into(),
             location: location.into(),
             before: a.map(hash),
@@ -379,7 +475,7 @@ impl Snapshot {
             also_in_original_open_save: false,
             visible_cell: false,
             may_change_cell_input: false,
-        });
+        })
     }
 
     /// An exact matching transition is evidence of overlap, never proof of exclusive causality.
@@ -401,7 +497,7 @@ impl Snapshot {
 }
 
 /// Hash shared value/style dependencies without decoding their XML.
-fn read_value_context(
+pub(super) fn read_value_context(
     archive: &mut ZipArchive<File>,
     styles: &super::style_identity::StyleIdentity,
 ) -> Result<(String, String)> {
@@ -493,7 +589,28 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     drawings_bounded: bool,
     legacy_objects_bounded: bool,
 ) -> Result<Sheet> {
+    read_sheet_with_qualified_controls::<INCLUDE_CELLS>(
+        archive, part, bottom, right, scratch, styles, style_identity,
+        solid_fills, drawings_bounded, legacy_objects_bounded, false,
+    )
+}
+
+fn read_sheet_with_qualified_controls<const INCLUDE_CELLS: bool>(
+    archive: &mut ZipArchive<File>,
+    part: &str,
+    bottom: u32,
+    right: u32,
+    scratch: Option<&Path>,
+    styles: &[excel_shrink_core::models::Xf],
+    style_identity: &super::style_identity::StyleIdentity,
+    solid_fills: &BTreeSet<u32>,
+    drawings_bounded: bool,
+    legacy_objects_bounded: bool,
+    form_controls_bounded: bool,
+) -> Result<Sheet> {
     let mut visual = super::visual_bounds::VisualBounds::new(styles);
+    visual.set_native_object_bounds_qualified(legacy_objects_bounded);
+    visual.set_solid_empty_style_identities(&style_identity.solid_empty_style_identities);
     let mut model = Sheet::default();
     let mut previous_row_attributes: Option<Arc<BTreeMap<String, String>>> = None;
     model.cf_columns = super::column_layout::ColumnLayout::new();
@@ -516,18 +633,36 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     let mut namespace_scopes = Vec::new();
     let mut data_depth = None;
     let mut columns_depth = None;
+    let mut deferred_sheet_defaults = Vec::new();
     let mut layout = Sha256::new();
     let mut canonical_layout = Sha256::new();
     let mut merge_order = super::merge_order::MergeOrder::default();
     let mut uniform_background_supported = true;
     let mut validation_extensions = super::validation_extensions::ValidationExtensions::default();
     let mut stored_views = super::stored_views::StoredViews::default();
+    let mut custom_properties = super::custom_properties::CustomProperties::default();
     let mut active_filter = super::active_filters::ActiveFilter::default();
     let mut inside_qualified_icon_metadata = false;
+    let mut inside_qualified_form_controls = false;
     let mut sheet_views = 0;
     let mut sheet_views_supported = true;
     streaming_xml::scan_with_offsets(archive.by_name(part)?, |event| {
+        let form_control_metadata = if let Event::Tag(tag) = &event {
+            if form_controls_bounded && tag.depth == 1 && tag.name == b"mc:AlternateContent"
+                && tag.kind == Kind::Start
+            {
+                inside_qualified_form_controls = true;
+            }
+            let member = inside_qualified_form_controls;
+            if tag.depth == 1 && tag.name == b"mc:AlternateContent" && tag.kind == Kind::End {
+                inside_qualified_form_controls = false;
+            }
+            member
+        } else {
+            inside_qualified_form_controls
+        };
         let stored_view_metadata = stored_views.observe(&event)?;
+        let custom_property_metadata = custom_properties.observe(&event)?;
         let active_filter_metadata = active_filter.observe(&event)?;
         if let Event::Tag(tag) = &event {
             if legacy_objects_bounded && tag.depth == 1 && tag.name == b"oleObjects"
@@ -538,7 +673,9 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         }
         // The qualified icon's choice/fallback subtree has its own closed
         // metadata proof. Unrelated validation extensions retain their checks.
-        if data_depth.is_none() && !inside_qualified_icon_metadata && !stored_view_metadata {
+        if data_depth.is_none() && !inside_qualified_icon_metadata && !stored_view_metadata
+            && !form_control_metadata
+        {
             validation_extensions.observe(&event)?;
         }
         if let Event::Tag(tag) = &event {
@@ -556,10 +693,21 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                 visual.include_rectangle(area.top, area.left, area.bottom, area.right);
             }
             if let Some(reason) = super::execution_plan::worksheet_blocker(*tag) {
+                // This exact empty marker has neither options nor source ranges.
+                // Qualify background extent only; keep the rebuild blocker below.
+                let empty_consolidation = standard_namespace
+                    && tag.name == b"dataConsolidate"
+                    && tag.depth == 1
+                    && tag.kind == Kind::Empty
+                    && Attributes::new(tag.attrs).next().is_none();
+                model.inactive_empty_data_consolidation |= empty_consolidation;
                 // Known drawing anchors already contribute to bottom/right. Their
                 // presence does not give a uniform background a finite sheet edge.
                 if !stored_view_metadata
+                    && !custom_property_metadata
                     && !active_filter_metadata
+                    && !form_control_metadata
+                    && !empty_consolidation
                     && reason != "worksheet formula"
                     && !(reason == "unsupported worksheet extension" && data_depth.is_none())
                     && !(tag.name == b"drawing" && drawings_bounded)
@@ -648,6 +796,11 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                     {
                         *eligible = false;
                     }
+                    if !*extension
+                        && !super::conditional_formatting::color_scale_extent::attributes_supported(*tag)?
+                    {
+                        *eligible = false;
+                    }
                 }
             }
             if tag.name == b"x14:conditionalFormattings" {
@@ -671,9 +824,17 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
                     data_depth = None;
                 }
             } else if data_depth.is_none() && tag.local() != b"dimension" && !worksheet_column {
-                hash_layout_tag(&mut layout, *tag, style_identity)?;
-                if !merge_member && !stored_view_metadata {
-                    hash_layout_tag(&mut canonical_layout, *tag, style_identity)?;
+                // Column coverage is known only after the header has been read. Defer
+                // this singleton so a completely shadowed default width can be resolved.
+                let deferred = tag.name == b"sheetFormatPr" && tag_namespace
+                    && tag.depth == 1 && tag.kind == Kind::Empty;
+                if deferred {
+                    deferred_sheet_defaults.push(tag.attrs.to_vec());
+                } else {
+                    hash_layout_tag(&mut layout, *tag, style_identity)?;
+                    if !merge_member && !stored_view_metadata {
+                        hash_layout_tag(&mut canonical_layout, *tag, style_identity)?;
+                    }
                 }
             }
             if tag.local() == b"conditionalFormatting" {
@@ -831,6 +992,24 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
     if let Some(cells) = cells {
         model.cells = cells.finish()?;
     }
+    let singleton_defaults = deferred_sheet_defaults.len() == 1
+        && model.defaults == [b"sheetFormatPr".as_slice(), deferred_sheet_defaults[0].as_slice()].concat();
+    for attributes in deferred_sheet_defaults {
+        let attributes = if singleton_defaults && model.cf_columns.all_widths_explicitly_defined() {
+            model.default_column_width_shadowed = Attributes::new(&attributes)
+                .collect::<Result<Vec<_>>>()?.iter().any(|(name, _)| *name == b"defaultColWidth");
+            let normalized = defaults_without_column_width(&attributes)?;
+            model.defaults = [b"sheetFormatPr".as_slice(), normalized.as_slice()].concat();
+            normalized
+        } else {
+            attributes
+        };
+        for hash in [&mut layout, &mut canonical_layout] {
+            hash.update(b"sheetFormatPr");
+            hash.update(&attributes);
+            hash.update([2]); // The deferred element was a supported empty tag.
+        }
+    }
     model.cf_layout = if !stored_views.supported() {
         format!("{:x}", layout.finalize())
     } else if let Some(merges) = merge_order.finish() {
@@ -840,12 +1019,28 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         format!("{:x}", layout.finalize())
     };
     model.conditional = Arc::new(xml::catalogue(archive, part, &spans)?);
-    uniform_background_supported &= validation_extensions.background_supported();
+    if !validation_extensions.background_supported() {
+        if let Some(areas) = validation_extensions.finite_list_capture_areas() {
+            model.finite_list_validation_areas = areas.iter().map(|area| {
+                super::content_bounds::Rectangle {
+                    top: area.top, left: area.left,
+                    bottom: area.bottom, right: area.right,
+                }
+            }).collect();
+            for area in &model.finite_list_validation_areas {
+                visual.include_rectangle(area.top, area.left, area.bottom, area.right);
+            }
+        } else {
+            uniform_background_supported = false;
+        }
+    }
     uniform_background_supported &= stored_views.supported();
+    uniform_background_supported &= custom_properties.supported();
     uniform_background_supported &= active_filter.supported();
     model.inactive_list_validation_extensions = validation_extensions.qualified_extensions();
     model.inactive_standard_list_validations = validation_extensions.qualified_standard();
     model.inactive_stored_views = stored_views.qualified();
+    model.custom_properties_background_qualified = custom_properties.qualified();
     model.stored_view_metadata = stored_views.metadata_digest();
     let filter_area = active_filter.bounds();
     model.bounded_active_filter = filter_area.is_some();
@@ -857,9 +1052,31 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         && model.cf_columns.is_resolved()
         && uniform_background_supported
         && super::conditional_formatting::blank_tail_inactive(&model.conditional);
+    // Exclude only structurally closed error rules, not arbitrary input-independent
+    // expressions. Finite active CF blocks still extend the visual envelope below.
+    let inactive_error_blocks: BTreeSet<usize> = model
+        .conditional
+        .blocks
+        .iter()
+        .enumerate()
+        .filter(|(index, block)| {
+            model.value_namespace_supported
+                && model.cf_columns.is_resolved()
+                && uniform_background_supported
+                && model.conditional.namespace_supported.get(*index) == Some(&true)
+                && super::conditional_formatting::application_areas(&block.sqref)
+                    .is_some_and(|areas| !areas.is_empty())
+                && super::conditional_formatting::inactive_error::block(block)
+        })
+        .map(|(index, _)| index)
+        .collect();
     model.cf_blank_tail_excluded = cf_blank_tail_inactive && !model.conditional.blocks.is_empty();
+    model.cf_blank_tail_excluded |= !inactive_error_blocks.is_empty();
     if !cf_blank_tail_inactive {
-        for block in &model.conditional.blocks {
+        for (index, block) in model.conditional.blocks.iter().enumerate() {
+            if inactive_error_blocks.contains(&index) {
+                continue;
+            }
             if let Some(areas) = super::conditional_formatting::application_areas(&block.sqref) {
                 for area in areas {
                     visual.include_rectangle(area.top, area.left, area.bottom, area.right);
@@ -878,7 +1095,10 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         finite.right = finite.right.max(area.right);
     }
     if !cf_blank_tail_inactive {
-        for block in &model.conditional.blocks {
+        for (index, block) in model.conditional.blocks.iter().enumerate() {
+            if inactive_error_blocks.contains(&index) {
+                continue;
+            }
             if let Some(areas) = super::conditional_formatting::application_areas(&block.sqref) {
                 for area in areas {
                     finite.bottom = finite.bottom.max(area.bottom.saturating_add(1).min(1_048_576));
@@ -896,8 +1116,9 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         && finite.right < 16_384
         && model.conditional.namespace_supported.len() == model.conditional.blocks.len()
         && model.conditional.namespace_supported.iter().all(|supported| *supported)
-        && model.conditional.blocks.iter().all(|block| {
-            super::conditional_formatting::application_areas(&block.sqref).is_some_and(|areas| {
+        && model.conditional.blocks.iter().enumerate().all(|(index, block)| {
+            inactive_error_blocks.contains(&index)
+                || super::conditional_formatting::application_areas(&block.sqref).is_some_and(|areas| {
                 !areas.is_empty()
                     && areas.iter().all(|area| {
                         area.bottom <= finite.bottom && area.right <= finite.right
@@ -911,6 +1132,9 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         background_tail_supported && sheet_views > 0 && sheet_views_supported,
     );
     model.redundant_inherited_rows = model.background_tail_sampling && visual.redundant_inherited_rows;
+    model.unpainted_blank_row_tail_excluded = visual.unpainted_blank_row_tail_excluded;
+    model.solid_empty_row_tail_excluded = visual.solid_empty_row_tail_excluded;
+    model.width_only_column_tail_excluded = visual.width_only_column_tail_excluded;
     if !model.background_tail_sampling {
         visual.finish_columns(solid_fills, finite, background_tail_supported);
     }
@@ -920,6 +1144,25 @@ fn read_sheet<const INCLUDE_CELLS: bool>(
         model.right = model.right.max(bounds.right);
     }
     Ok(model)
+}
+
+/// Canonical fields avoid XML quote/whitespace ambiguity without decoding text.
+/// This representation is a fingerprint input, never replacement worksheet XML.
+fn defaults_without_column_width(attributes: &[u8]) -> Result<Vec<u8>> {
+    let mut fields = BTreeMap::new();
+    for attribute in Attributes::new(attributes) {
+        let (name, value) = attribute?;
+        ensure!(fields.insert(name, value).is_none(), "Duplicate sheet default attribute");
+    }
+    fields.remove(b"defaultColWidth".as_slice());
+    let mut normalized = Vec::new();
+    for (name, value) in fields {
+        normalized.extend_from_slice(&(name.len() as u64).to_le_bytes());
+        normalized.extend_from_slice(name);
+        normalized.extend_from_slice(&(value.len() as u64).to_le_bytes());
+        normalized.extend_from_slice(value);
+    }
+    Ok(normalized)
 }
 
 /// A filter without criteria adds buttons within its explicit rectangle.
@@ -993,6 +1236,237 @@ pub(super) fn cell_candidates(changes: &[XmlChange]) -> BTreeSet<Candidate> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn form_control_qualification_requires_both_native_object_sets() {
+        let forms = BTreeSet::from(["MainMenu".to_owned()]);
+        let error = Snapshot::read_with_qualified_form_controls(
+            Path::new("unused-input.xlsx"), Path::new("unused-scratch"),
+            &BTreeSet::new(), &BTreeSet::new(), &forms,
+        ).err().expect("Incomplete native qualification must fail before reading input");
+        assert!(error.to_string().contains("complete native drawing and legacy qualification"));
+    }
+
+    #[test]
+    #[ignore = "Requires hash-bound FORM_NATIVE_OR/SDR reports and FORM_BOUND_PROFILE output"]
+    fn retained_native_form_controls_bound_only_the_closed_metadata_subtree() -> Result<()> {
+        use std::{fs, path::PathBuf};
+        let mut observations = Vec::new();
+        for role in ["OR", "SDR"] {
+            let folder = PathBuf::from(std::env::var(format!("FORM_NATIVE_{role}"))?);
+            let report_path = folder.join("comparison/reference.json");
+            let expected = std::env::var(format!("FORM_NATIVE_{role}_REPORT_SHA256"))?;
+            ensure!(deltasieve_engine::reuse::file_sha256(&report_path)? == expected, "Native bounds report identity mismatch");
+            let report: serde_json::Value = serde_json::from_slice(&fs::read(&report_path)?)?;
+            let path = folder.join("comparison/original.xlsx");
+            let source_sha = deltasieve_engine::reuse::file_sha256(&path)?;
+            ensure!(report["original_rebuilt_sha256"] == source_sha, "Native bounds snapshot identity mismatch");
+            let frames = super::super::ole_metadata::form_button_frames(&path, "MainMenu")?;
+            let inventory = &report["object_coverage"][0]["inventory"];
+            let areas: Vec<super::super::capture_layout::Geometry> =
+                serde_json::from_value(report["object_coverage"][0]["areas"].clone())?;
+            super::super::reference_objects::validate_form_button_sheet(inventory, &areas, &frames)?;
+            let scratch = std::env::temp_dir().join(format!("native-form-bounds-{}", uuid::Uuid::new_v4()));
+            fs::create_dir(&scratch)?;
+            let raw = Snapshot::read_with_scratch(&path, &scratch)?;
+            let qualified = BTreeSet::from(["MainMenu".to_owned()]);
+            let legacy_only = Snapshot::read_with_qualified_drawings(
+                &path, &scratch, &qualified, &qualified,
+            )?;
+            let bounded = Snapshot::read_with_qualified_form_controls(
+                &path, &scratch, &qualified, &qualified, &qualified,
+            )?;
+            let before = &raw.sheets["MainMenu"];
+            let after = &bounded.sheets["MainMenu"];
+            let bounds = after.visual_bounds.context("Qualified form-control visual bounds missing")?;
+            assert!(bounds.bottom < 100 && bounds.right == 16_384, "{:?}", bounds);
+            assert!(after.bottom < 100 && after.right == 16_384);
+            assert!(!after.width_only_column_tail_excluded);
+            let unqualified = legacy_only.sheets["MainMenu"].visual_bounds.context("Unqualified control bounds missing")?;
+            assert!(unqualified.bottom >= 100);
+            assert_eq!(before.cf_layout, after.cf_layout);
+            assert_eq!(before.object_dependencies, after.object_dependencies);
+            assert_eq!(before.rebuild_blockers, after.rebuild_blockers);
+            assert_eq!(before.rows, after.rows);
+            assert_eq!(before.columns, after.columns);
+            assert_eq!(before.defaults, after.defaults);
+            let mut cell_changes = 0;
+            before.cells.changes(&after.cells, |_| { cell_changes += 1; Ok(()) })?;
+            assert_eq!(cell_changes, 0);
+            for (name, sheet) in &raw.sheets {
+                if name != "MainMenu" {
+                    assert_eq!(sheet.visual_bounds, bounded.sheets[name].visual_bounds);
+                }
+            }
+            observations.push(serde_json::json!({"role":role,"source_sha256":source_sha,
+                "before_bounds":before.visual_bounds,"legacy_only_bounds":unqualified,
+                "qualified_bounds":bounds,"cell_changes":cell_changes,
+                "qualified_sheet_bottom":after.bottom,"qualified_sheet_right":after.right,
+                "raw_layout_and_dependencies_preserved":true,"rebuild_blockers_preserved":true,
+                "other_worksheet_bounds_preserved":true}));
+            drop(raw);
+            drop(legacy_only);
+            drop(bounded);
+            fs::remove_dir_all(&scratch)?;
+            ensure!(deltasieve_engine::reuse::file_sha256(&path)? == source_sha, "Native bounds snapshot changed");
+        }
+        fs::write(std::env::var("FORM_BOUND_PROFILE")?, serde_json::to_vec_pretty(&observations)?)?;
+        Ok(())
+    }
+
+    #[test]
+    fn streamed_audit_preserves_changes_and_stops_on_consumer_error() -> Result<()> {
+        fn snapshot(xml: &[u8], context: &str) -> Result<Snapshot> {
+            let mut writer = Writer::new()?;
+            streaming_xml::scan(xml, |event| writer.event(&event))?;
+            Ok(Snapshot {
+                sheets: BTreeMap::from([("Data".into(), Sheet {
+                    cells: writer.finish()?, ..Sheet::default()
+                })]),
+                context: context.into(), layout_context: "same".into(),
+                stylesheet_editor_metadata: Vec::new(), cf_context: "same".into(),
+                sheet_names: None, defined_names: None,
+            })
+        }
+        let before = snapshot(br#"<sheetData><row><c r="A1"><v>1</v></c><c r="B1"><v>2</v></c></row></sheetData>"#, "before")?;
+        let mut after = snapshot(br#"<sheetData><row><c r="A1"><v>3</v></c><c r="C1"><v>4</v></c></row></sheetData>"#, "after")?;
+        after.sheets.get_mut("Data").unwrap().defaults = b"changed-defaults".to_vec();
+        let (collected, counts) = before.content_changes(&after)?;
+        let mut streamed = Vec::new();
+        let streamed_counts = before.for_each_content_change(&after, |change| {
+            streamed.push(change);
+            Ok(())
+        })?;
+        assert_eq!(streamed_counts, counts);
+        assert_eq!(serde_json::to_value(&streamed)?, serde_json::to_value(&collected)?);
+        assert_eq!(streamed.iter().map(|c| c.location.as_str()).collect::<Vec<_>>(),
+            ["cell:A1", "cell:B1", "cell:C1", "defaults"]);
+        assert_eq!(streamed[1].context_after, "absent");
+        assert_eq!(streamed[2].context_before, "absent");
+        let mut calls = 0;
+        let error = before.for_each_content_change(&after, |_| {
+            calls += 1;
+            anyhow::bail!("consumer refused record")
+        }).unwrap_err();
+        assert_eq!(calls, 1);
+        assert!(error.to_string().contains("consumer refused record"));
+        // Metadata callbacks must propagate errors as well as cell callbacks.
+        let error = after.for_each_content_change(&snapshot(br#"<sheetData><row><c r="A1"><v>3</v></c><c r="C1"><v>4</v></c></row></sheetData>"#, "after")?, |_| {
+            anyhow::bail!("metadata refused")
+        }).unwrap_err();
+        assert!(error.to_string().contains("metadata refused"));
+        Ok(())
+    }
+
+    #[test]
+    fn streaming_evidence_keeps_schema_semantics_and_atomic_publication() -> Result<()> {
+        use super::super::change_evidence::{self, ChangeWriter};
+        use std::io::{BufRead, BufReader};
+        fn decode(path: &std::path::Path) -> Result<Vec<serde_json::Value>> {
+            let mut lines = BufReader::new(flate2::read::GzDecoder::new(File::open(path)?)).lines();
+            let header: serde_json::Value = serde_json::from_str(&lines.next().unwrap()?)?;
+            assert_eq!(header["schema"], 1);
+            assert_eq!(header["cell_digest_scope"], "payload-with-separate-coordinate-key-v2");
+            lines.map(|line| {
+                let mut row: serde_json::Value = serde_json::from_str(&line?)?;
+                for index in [4, 5] {
+                    row[index] = header["contexts"][row[index].as_u64().unwrap() as usize].clone();
+                }
+                Ok(row)
+            }).collect()
+        }
+        let directory = std::env::temp_dir().join(format!("audit-stream-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&directory)?;
+        let mut changes = vec![XmlChange {
+            sheet: "Data".into(), location: "cell:A1".into(),
+            before: None, after: Some("digest".into()), context_before: "absent".into(),
+            context_after: "saved".into(), also_in_original_open_save: true,
+            visible_cell: true, may_change_cell_input: true,
+        }];
+        changes.push(XmlChange { location: "row:2".into(), before: Some("old".into()),
+            after: None, context_before: "raw".into(), context_after: "absent".into(),
+            also_in_original_open_save: false, ..changes[0].clone() });
+        let old = change_evidence::write(&directory, 0, &changes)?;
+        let mut writer = ChangeWriter::new(&directory, 1, &["raw", "saved", "absent", "raw"])?;
+        let path = directory.join("xml-changes/01.jsonl.gz");
+        assert!(!path.exists());
+        for change in &changes { writer.push(change)?; }
+        assert!(!path.exists());
+        let (published, count) = writer.finish()?;
+        assert_eq!(published, path);
+        assert_eq!(count, 2);
+        assert_eq!(decode(&old)?, decode(&published)?);
+        assert_eq!(decode(&published)?[0], serde_json::json!(["Data", "cell:A1", null, "digest", "absent", "saved", true]));
+        let empty = ChangeWriter::new(&directory, 2, &["raw", "saved", "absent"])?;
+        let (empty_path, count) = empty.finish()?;
+        assert_eq!(count, 0);
+        assert!(decode(&empty_path)?.is_empty());
+        let mut rejected = ChangeWriter::new(&directory, 3, &["raw"])?;
+        assert!(rejected.push(&changes[0]).is_err());
+        drop(rejected);
+        assert!(!directory.join("xml-changes/03.jsonl.gz").exists());
+        std::fs::remove_dir_all(directory)?;
+        Ok(())
+    }
+    #[test]
+    fn shadowed_default_width_preserves_other_layout_and_rejects_column_gaps() -> anyhow::Result<()> {
+        use super::*;
+        use std::io::Write;
+
+        fn model(defaults: &str, columns: &str) -> Result<Sheet> {
+            let path = std::env::temp_dir().join(format!("default-width-{}.zip", uuid::Uuid::new_v4()));
+            let mut zip = zip::ZipWriter::new(File::create(&path)?);
+            zip.start_file("sheet.xml", zip::write::FileOptions::default())?;
+            write!(zip, r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetFormatPr {defaults}/><cols>{columns}</cols><sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData></worksheet>"#)?;
+            zip.finish()?;
+            let mut archive = ZipArchive::new(File::open(&path)?)?;
+            let result = read_sheet::<true>(&mut archive, "sheet.xml", 1, 1, None,
+                &[Default::default()], &Default::default(), &BTreeSet::new(), false, false)?;
+            drop(archive);
+            std::fs::remove_file(path)?;
+            Ok(result)
+        }
+
+        let fixed = r#"<col min="1" max="16384" width="10"/>"#;
+        let before = model(r#"defaultRowHeight="15""#, fixed)?;
+        let after = model(r#"defaultColWidth="14" defaultRowHeight="15""#, fixed)?;
+        assert_eq!(before.defaults, after.defaults);
+        assert_eq!(before.cf_layout, after.cf_layout);
+        assert!(after.default_column_width_shadowed);
+        let best_fit = r#"<col min="1" max="16384" width="10" bestFit="1"/>"#;
+        let before_best_fit = model(r#"defaultRowHeight="15""#, best_fit)?;
+        let after_best_fit = model(r#"defaultColWidth="14" defaultRowHeight="15""#, best_fit)?;
+        assert_eq!(before_best_fit.defaults, after_best_fit.defaults);
+        assert_eq!(before_best_fit.cf_layout, after_best_fit.cf_layout);
+        assert!(after_best_fit.default_column_width_shadowed);
+        let wider = model(r#"defaultRowHeight="15""#,
+            r#"<col min="1" max="16384" width="11" bestFit="1"/>"#)?;
+        assert!(!before_best_fit.cf_columns.same_prefix(&wider.cf_columns, 16_384));
+        for defaults in [
+            r#"defaultColWidth="14" defaultRowHeight="16""#,
+            r#"defaultColWidth="14" defaultRowHeight="15" zeroHeight="1""#,
+            r#"defaultColWidth="14" defaultRowHeight="15" x14ac:dyDescent="0.3""#,
+        ] {
+            let changed = model(defaults, fixed)?;
+            assert_ne!(before.defaults, changed.defaults);
+            assert_ne!(before.cf_layout, changed.cf_layout);
+        }
+        for columns in [
+            r#"<col min="1" max="16383" width="10"/>"#,
+            r#"<col min="1" max="2" width="10"/><col min="4" max="16384" width="10"/>"#,
+            r#"<col min="1" max="16384" width="10" bestFit="unknown"/>"#,
+            r#"<col min="1" max="16384"/>"#,
+            r#"<col min="1" max="16384" width="10" unknown="1"/>"#,
+        ] {
+            let before = model(r#"defaultRowHeight="15""#, columns)?;
+            let after = model(r#"defaultColWidth="14" defaultRowHeight="15""#, columns)?;
+            assert_ne!(before.defaults, after.defaults);
+            assert_ne!(before.cf_layout, after.cf_layout);
+            assert!(!after.default_column_width_shadowed);
+        }
+        Ok(())
+    }
+
     use super::*;
 
     #[test]
@@ -1028,6 +1502,7 @@ mod tests {
                 )]),
                 context: "same".into(),
                 layout_context: "same".into(),
+                stylesheet_editor_metadata: Vec::new(),
                 cf_context: "same".into(),
                 sheet_names: None,
                 defined_names: None,
@@ -1277,12 +1752,20 @@ mod tests {
             },
         ];
         let mut models = Vec::new();
-        for (active, stored, extra) in [
-            ("0", "0", ""),
-            ("0", "1", ""),
-            ("1", "0", ""),
-            ("0", "0", "future=\"1\""),
+        for (active, stored, extra, footer) in [
+            ("0", "0", "", ""),
+            ("0", "1", "", ""),
+            ("1", "0", "", ""),
+            ("0", "0", "future=\"1\"", ""),
+            ("0", "0", "", "Printed: &amp;D &amp;T"),
+            ("0", "0", "", "Different footer"),
         ] {
+            let print_attributes = if footer.is_empty() { "" } else { r#"fitToPage="1""# };
+            let print_metadata = if footer.is_empty() {
+                String::new()
+            } else {
+                format!("<headerFooter><oddFooter>{footer}</oddFooter></headerFooter>")
+            };
             let path = std::env::temp_dir()
                 .join(format!("stored-view-{}.zip", uuid::Uuid::new_v4()));
             let mut writer = zip::ZipWriter::new(File::create(&path)?);
@@ -1294,8 +1777,8 @@ mod tests {
                     <cols><col min="2" max="2" style="1"/></cols>
                     <sheetData><row r="2"><c r="A2"><v>7</v></c></row></sheetData>
                     <customSheetViews>
-                        <customSheetView guid="fixture" showFormulas="{stored}" {extra}>
-                            <selection activeCell="A1"/>
+                        <customSheetView guid="fixture" showFormulas="{stored}" {extra} {print_attributes}>
+                            <selection activeCell="A1"/>{print_metadata}
                         </customSheetView>
                     </customSheetViews>
                 </worksheet>"#,
@@ -1317,6 +1800,7 @@ mod tests {
             sheets: BTreeMap::from([("Data".into(), model.clone())]),
             context: "same".into(),
             layout_context: "same".into(),
+            stylesheet_editor_metadata: Vec::new(),
             cf_context: "same".into(),
             sheet_names: None,
             defined_names: None,
@@ -1325,7 +1809,10 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].location, "stored-view-metadata");
         assert!(cell_candidates(&changes).is_empty());
-        for model in &models[..3] {
+        assert_eq!(models[0].cf_layout, models[4].cf_layout);
+        assert_eq!(models[4].cf_layout, models[5].cf_layout);
+        assert_ne!(models[4].stored_view_metadata, models[5].stored_view_metadata);
+        for model in models[..3].iter().chain(models[4..].iter()) {
             assert!(model.inactive_stored_views);
             assert!(model.background_tail_sampling);
             assert_eq!(model.visual_bounds.unwrap().address(), "A1:C3");
@@ -1334,6 +1821,45 @@ mod tests {
         assert!(!models[3].inactive_stored_views);
         assert!(!models[3].background_tail_sampling);
         assert_eq!(models[3].visual_bounds.unwrap().bottom, 1_048_576);
+        Ok(())
+    }
+
+    #[test]
+    fn finite_active_lists_bound_background_without_becoming_inactive() -> Result<()> {
+        use std::io::Write;
+        let identity = super::super::style_identity::StyleIdentity::read(b"")?;
+        let styles = [
+            Default::default(),
+            excel_shrink_core::models::Xf {
+                has_visible_border: true, ..Default::default()
+            },
+        ];
+        for (extra, finite) in [("", true), (r#"prompt="Message""#, false),
+                                (r#"future="1""#, false)] {
+            let path = std::env::temp_dir()
+                .join(format!("finite-active-list-{}.zip", uuid::Uuid::new_v4()));
+            let mut writer = zip::ZipWriter::new(File::create(&path)?);
+            writer.start_file("sheet.xml", zip::write::FileOptions::default())?;
+            write!(writer, r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                <sheetViews><sheetView workbookViewId="0"><selection activeCell="B3" sqref="B3"/></sheetView></sheetViews>
+                <cols><col min="2" max="2" style="1"/></cols>
+                <sheetData><row r="2"><c r="A2"><v>7</v></c></row></sheetData>
+                <dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="B2:B20" {extra}>
+                    <formula1>$E$1:$E$2</formula1>
+                </dataValidation></dataValidations>
+            </worksheet>"#)?;
+            writer.finish()?;
+            let mut archive = ZipArchive::new(File::open(&path)?)?;
+            let model = read_sheet::<true>(&mut archive, "sheet.xml", 2, 1, None,
+                &styles, &identity, &BTreeSet::new(), false, false)?;
+            drop(archive);
+            std::fs::remove_file(path)?;
+            assert_eq!(!model.finite_list_validation_areas.is_empty(), finite, "{extra}");
+            assert!(!model.inactive_standard_list_validations);
+            assert!(!model.inactive_list_validation_extensions);
+            assert!(!model.rebuild_blockers.is_empty());
+            assert_eq!(model.visual_bounds.unwrap().bottom < 1_048_576, finite, "{extra}");
+        }
         Ok(())
     }
 
@@ -1413,6 +1939,7 @@ mod tests {
             sheets: BTreeMap::from([("Data".into(), model.clone())]),
             context: "same".into(),
             layout_context: "same".into(),
+            stylesheet_editor_metadata: Vec::new(),
             cf_context: "same".into(),
             sheet_names: None,
             defined_names: None,
@@ -1489,6 +2016,76 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Requires XML_DIAG_LEFT and XML_DIAG_WITHOUT_CUSTOM_PROPERTIES diagnostic copies"]
+    fn retained_custom_properties_background_qualification() -> Result<()> {
+        use anyhow::Context;
+
+        let original = std::env::var("XML_DIAG_LEFT")?;
+        let diagnostic = std::env::var("XML_DIAG_WITHOUT_CUSTOM_PROPERTIES")?;
+        let sheet = "Lfd.Nr. 2010-2015_3";
+        let before = Snapshot::read(Path::new(&original))?;
+        let after = Snapshot::read(Path::new(&diagnostic))?;
+        let before = &before.sheets[sheet];
+        let after = &after.sheets[sheet];
+        eprintln!(
+            "customProperties diagnostic: before={:?}, after={:?}, sampling={} -> {}",
+            before.visual_bounds,
+            after.visual_bounds,
+            before.background_tail_sampling,
+            after.background_tail_sampling,
+        );
+        assert!(before.background_tail_sampling);
+        assert!(before.custom_properties_background_qualified);
+        assert!(after.background_tail_sampling);
+        assert!(!after.custom_properties_background_qualified);
+        assert_eq!(
+            before.visual_bounds.context("Missing original bounds")?,
+            after.visual_bounds.context("Missing diagnostic bounds")?,
+        );
+        assert!(after.visual_bounds.context("Missing diagnostic bounds")?.right < 100);
+        // Removing metadata in a diagnostic copy does not authorize changing an
+        // input or excluding the same metadata in production capture planning.
+        Ok(())
+    }
+
+    #[test]
+    fn custom_properties_bound_background_without_erasing_metadata_obligations() -> Result<()> {
+        use std::io::Write;
+        let styles_xml = br#"<styleSheet><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill></fills><cellXfs><xf fontId="0" fillId="0" borderId="0"/><xf fontId="0" fillId="1" borderId="0" applyFill="1"/></cellXfs></styleSheet>"#;
+        let styles = excel_shrink_core::styles::parse_xfs(styles_xml)?;
+        let identity = super::super::style_identity::StyleIdentity::read(styles_xml)?;
+        let fills = super::super::style_identity::solid_fill_ids(styles_xml)?;
+        let mut layouts = Vec::new();
+        for (metadata, qualified) in [
+            ("<customProperties><customPr name=\"GUID\" r:id=\"rId2\"/></customProperties>", true),
+            ("<customProperties><customPr name=\"GUID\" r:id=\"rId3\"/></customProperties>", true),
+            ("<customProperties><customPr name=\"GUID\" r:id=\"rId2\" future=\"1\"/></customProperties>", false),
+            ("<customProperties><customPr name=\"GUID\" r:id=\"rId2\"><f>A1</f></customPr></customProperties>", false),
+            ("<customProperties xmlns:r=\"urn:foreign\"><customPr name=\"GUID\" r:id=\"rId2\"/></customProperties>", false),
+        ] {
+            let xml = format!(r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><cols><col min="1" max="16384" width="10" style="1"/></cols><sheetData><row r="2"><c r="A2"><v>1</v></c></row></sheetData>{metadata}</worksheet>"#);
+            let path = std::env::temp_dir().join(format!("custom-properties-background-{}.zip", uuid::Uuid::new_v4()));
+            let mut writer = zip::ZipWriter::new(File::create(&path)?);
+            writer.start_file("sheet.xml", zip::write::FileOptions::default())?;
+            writer.write_all(xml.as_bytes())?;
+            writer.finish()?;
+            let mut archive = ZipArchive::new(File::open(&path)?)?;
+            let model = read_sheet::<true>(
+                &mut archive, "sheet.xml", 3, 2, None, &styles, &identity, &fills, false, false,
+            )?;
+            assert_eq!(model.custom_properties_background_qualified, qualified, "{metadata}");
+            assert_eq!(model.background_tail_sampling, qualified, "{metadata}");
+            assert_eq!(model.visual_bounds.unwrap().right < 100, qualified, "{metadata}");
+            assert!(!model.rebuild_blockers.is_empty(), "{metadata}");
+            layouts.push(model.cf_layout);
+            drop(archive);
+            std::fs::remove_file(path)?;
+        }
+        assert_ne!(layouts[0], layouts[1], "Metadata changes must remain layout obligations");
+        Ok(())
+    }
+
+    #[test]
     fn bounded_drawings_preserve_uniform_background_proof_and_unknown_markup_fallback() -> Result<()> {
         use std::io::Write;
         let styles_xml = br#"<styleSheet><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill></fills><cellXfs><xf fontId="0" fillId="0" borderId="0"/><xf fontId="0" fillId="1" borderId="0" applyFill="1"/></cellXfs></styleSheet>"#;
@@ -1515,6 +2112,44 @@ mod tests {
             )?;
             assert_eq!(model.visual_bounds.unwrap().bottom, expected_bottom);
             assert!(!model.rebuild_blockers.is_empty());
+            drop(archive);
+            std::fs::remove_file(path)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn only_attribute_free_empty_consolidation_keeps_background_bounded() -> Result<()> {
+        use std::io::Write;
+        let styles_xml = br#"<styleSheet><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill></fills><cellXfs><xf fontId="0" fillId="0" borderId="0"/><xf fontId="0" fillId="1" borderId="0" applyFill="1"/></cellXfs></styleSheet>"#;
+        let styles = excel_shrink_core::styles::parse_xfs(styles_xml)?;
+        let identity = super::super::style_identity::StyleIdentity::read(styles_xml)?;
+        let fills = super::super::style_identity::solid_fill_ids(styles_xml)?;
+        for (marker, qualified) in [
+            ("<dataConsolidate/>", true),
+            ("<dataConsolidate />", true),
+            ("<dataConsolidate function=\"sum\"/>", false),
+            ("<dataConsolidate link=\"0\"/>", false),
+            ("<dataConsolidate><dataRefs count=\"1\"><dataRef ref=\"A1:A9\"/></dataRefs></dataConsolidate>", false),
+            ("<dataConsolidate></dataConsolidate>", false),
+            ("<dataConsolidate xmlns=\"urn:foreign\"/>", false),
+            ("<x:dataConsolidate xmlns:x=\"urn:foreign\"/>", false),
+            ("<future><dataConsolidate/></future>", false),
+        ] {
+            let xml = format!(r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><cols><col min="1" max="16384" width="10" style="1"/></cols><sheetData><row r="2"><c r="A2"><v>1</v></c></row></sheetData>{marker}</worksheet>"#);
+            let path = std::env::temp_dir().join(format!("empty-consolidation-{}.zip", uuid::Uuid::new_v4()));
+            let mut writer = zip::ZipWriter::new(File::create(&path)?);
+            writer.start_file("sheet.xml", zip::write::FileOptions::default())?;
+            writer.write_all(xml.as_bytes())?;
+            writer.finish()?;
+            let mut archive = ZipArchive::new(File::open(&path)?)?;
+            let model = read_sheet::<true>(
+                &mut archive, "sheet.xml", 3, 2, None, &styles, &identity, &fills, false, false,
+            )?;
+            assert_eq!(model.inactive_empty_data_consolidation, qualified, "{marker}");
+            assert_eq!(model.background_tail_sampling, qualified, "{marker}");
+            assert_eq!(model.visual_bounds.unwrap().bottom < 100, qualified, "{marker}");
+            assert!(!model.rebuild_blockers.is_empty(), "{marker}");
             drop(archive);
             std::fs::remove_file(path)?;
         }
@@ -1553,7 +2188,7 @@ mod tests {
             (combined.replace("activeCell=\"D42\"", "activeCell=\"B42\""), false),
             (combined.replace("type=\"list\" allowBlank=\"1\" sqref", "type=\"custom\" allowBlank=\"1\" sqref"), false),
             (xml.replace("</c>", "<extLst><ext uri=\"future\"/></extLst></c>"), false),
-            (xml.replace("activeCell=\"D42\"", "activeCell=\"B26\""), false),
+            (xml.replace("activeCell=\"D42\"", "activeCell=\"B26\""), true),
         ] {
             let path = std::env::temp_dir().join(format!("validation-background-{}.zip", uuid::Uuid::new_v4()));
             let mut writer = zip::ZipWriter::new(File::create(&path)?);
@@ -1565,6 +2200,11 @@ mod tests {
                 &mut archive, "sheet.xml", 80, 20, None, &styles, &identity, &fills, false, false,
             )?;
             assert_eq!(model.background_tail_sampling, sampled);
+            if body.contains("activeCell=\"B26\"") {
+                assert!(!model.inactive_list_validation_extensions);
+                assert_eq!(model.finite_list_validation_areas.len(), 1);
+                assert_eq!(model.finite_list_validation_areas[0].address(), "B26:C27");
+            }
             if sampled {
                 assert!(model.visual_bounds.unwrap().bottom < 1_048_576);
                 assert!(model.visual_bounds.unwrap().right < 16_384);
@@ -1682,6 +2322,21 @@ mod tests {
             ),
             (
                 r#"<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>"#,
+                r#"<conditionalFormatting sqref="A1:XFD1048576"><cfRule type="cellIs" operator="equal" priority="1"><formula>TRUE</formula></cfRule></conditionalFormatting>"#,
+                true,
+            ),
+            (
+                r#"<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>"#,
+                r#"<conditionalFormatting sqref="A1:XFD1048576"><cfRule type="cellIs" operator="equal" priority="1"><formula>FALSE</formula></cfRule></conditionalFormatting>"#,
+                false,
+            ),
+            (
+                r#"<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>"#,
+                r#"<conditionalFormatting sqref="A1:XFD1048576"><cfRule type="cellIs" operator="equal" priority="1"><formula>TRUE()</formula></cfRule></conditionalFormatting>"#,
+                false,
+            ),
+            (
+                r#"<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>"#,
                 r#"<conditionalFormatting sqref="A1:XFD1048576"><cfRule type="cellIs" operator="equal" priority="1"><formula>"."</formula></cfRule></conditionalFormatting><tableParts count="0"/>"#,
                 false,
             ),
@@ -1762,6 +2417,62 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn mixed_fill_background_keeps_paint_transitions_without_empty_width_tail() -> Result<()> {
+        use std::io::Write;
+        use excel_shrink_core::models::Xf;
+
+        let identity = super::super::style_identity::StyleIdentity::read(b"")?;
+        let base_styles = [
+            Xf::default(),
+            Xf { has_visible_fill: true, fill_id: Some(1), ..Default::default() },
+            Xf { has_visible_border: true, ..Default::default() },
+            Xf { has_visible_fill: true, fill_id: Some(2), ..Default::default() },
+            Xf::default(),
+        ];
+        for (case, default_fill, near_style, far_style, row_style, expected_right) in [
+            ("width_only", false, 1, 0, "", 3),
+            ("far_fill", false, 1, 1, "", 10_001),
+            ("far_border", false, 1, 2, "", 16_384),
+            ("row_border", false, 1, 0, "s=\"2\" customFormat=\"1\"", 16_384),
+            ("patterned_fill", false, 3, 0, "", 2),
+            ("painted_default", true, 4, 0, "", 16_384),
+            ("far_cell", false, 1, 0, "", 16_384),
+        ] {
+            let mut styles = base_styles.clone();
+            if default_fill {
+                styles[0] = styles[1].clone();
+            }
+            let far_cell = if case == "far_cell" { "<c r=\"XFD2\"><v>9</v></c>" } else { "" };
+            let path = std::env::temp_dir()
+                .join(format!("paint-frontier-{case}-{}.zip", uuid::Uuid::new_v4()));
+            let mut writer = zip::ZipWriter::new(File::create(&path)?);
+            writer.start_file("sheet.xml", zip::write::FileOptions::default())?;
+            write!(writer, r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                <sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>
+                <cols><col min="2" max="2" width="10" style="{near_style}"/>
+                    <col min="10000" max="10000" width="12" style="{far_style}"/>
+                    <col min="16384" max="16384" width="10" style="0"/></cols>
+                <sheetData><row r="2" {row_style}><c r="A2"><v>7</v></c>{far_cell}</row></sheetData>
+                </worksheet>"#)?;
+            writer.finish()?;
+            let mut archive = ZipArchive::new(File::open(&path)?)?;
+            let sheet = read_sheet::<true>(&mut archive, "sheet.xml", 3, 2, None,
+                &styles, &identity, &BTreeSet::from([1]), false, false)?;
+            drop(archive);
+            std::fs::remove_file(path)?;
+            let bounds = sheet.visual_bounds.expect("Missing paint extent");
+            assert_eq!(bounds.right, expected_right, "{case}");
+            if case == "patterned_fill" {
+                assert!(!sheet.background_tail_sampling);
+                assert_eq!(bounds.bottom, 1_048_576);
+            }
+            assert_eq!(sheet.width_only_column_tail_excluded,
+                matches!(case, "width_only" | "far_fill"), "{case}");
+        }
+        Ok(())
+    }
+
     /// Inspect retained states without opening Excel or changing corpus results.
     #[test]
     #[ignore = "Requires XML_DIAG_LEFT and XML_DIAG_OUTPUT retained snapshot paths"]
@@ -1775,6 +2486,8 @@ mod tests {
                 "background_tail_sampling": sheet.background_tail_sampling,
                     "cf_blank_tail_excluded": sheet.cf_blank_tail_excluded,
                 "cf_blocks": sheet.conditional.blocks.len(),
+                "cf_columns_resolved": sheet.cf_columns.is_resolved(),
+                "value_namespace_supported": sheet.value_namespace_supported,
                 "cf_blank_tail_inactive": super::super::conditional_formatting::blank_tail_inactive(&sheet.conditional),
             })
         }).collect();

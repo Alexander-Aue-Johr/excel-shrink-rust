@@ -1,6 +1,7 @@
 //! Targeted comparison workflow; the called phases own XML, Excel, and evidence details.
 mod candidates;
 mod capture_layout;
+mod capture_context;
 mod cell_stream;
 mod change_evidence;
 mod charts;
@@ -8,7 +9,9 @@ mod chart_dependencies;
 pub(in crate::regression) use chart_dependencies::Mode as ChartCaptureMode;
 pub(crate) mod reference;
 mod reference_objects;
+mod qualified_grid_alias;
 mod ole_metadata;
+mod object_dependencies;
 pub(in crate::regression) use chart_dependencies::inspect_xml as inspect_chart_xml;
 mod check_performance;
 mod conditional_formatting;
@@ -18,7 +21,10 @@ mod evidence;
 mod execution_plan;
 mod heights;
 mod layout_candidates;
+mod shared_string_append;
 mod merge_order;
+mod empty_query_alias_policy;
+mod owned_sheet_cache_alias_policy;
 mod host;
 mod image_comparison;
 mod performance_cache;
@@ -35,11 +41,15 @@ mod static_workbook_metadata;
 mod style_identity;
 mod telemetry;
 mod column_layout;
+mod column_overrides;
 mod visual_bounds;
+mod flat_blank_tail;
 mod validation_extensions;
 mod stored_views;
+mod custom_properties;
 mod active_filters;
 mod workbooks;
+mod worksheet_view;
 mod xml_changes;
 
 use anyhow::{ensure, Result};
@@ -57,7 +67,7 @@ use std::{
 };
 use telemetry::{LaneId, Phase, StepStatus, Telemetry};
 
-pub(crate) const CAPTURE_POLICY: &str = "targeted-content-grid-v38";
+pub(crate) const CAPTURE_POLICY: &str = "targeted-content-grid-v83";
 pub(crate) const EXECUTION_STRATEGY: &str = "paired-inplace-rebuild-v1";
 pub(super) const CAPTURE_ROWS: u32 = 128;
 pub(super) const CAPTURE_COLUMNS: u32 = 16;
@@ -73,6 +83,10 @@ pub(crate) struct Args {
     /// New directory for the report, screenshots and working copies.
     #[arg(long)]
     output: PathBuf,
+    /// Directory for transient cell records (defaults to OUTPUT/xml-scratch).
+    /// Working copies, reports and captures remain under --output.
+    #[arg(long)]
+    xml_scratch_root: Option<PathBuf>,
     /// PowerShell Excel host script (defaults to the repository copy).
     #[arg(long)]
     host_script: Option<PathBuf>,
@@ -82,7 +96,10 @@ pub(crate) struct Args {
     /// Human-readable workbook name in comparison cards (working copies may have generic names).
     #[arg(long)]
     workbook_label: Option<String>,
-    /// Maximum duration of one Excel command; closing is additionally capped at 15 seconds.
+    /// Source-bound JSON request for showing selected hidden worksheets in both private copies.
+    #[arg(long)]
+    worksheet_view: Option<PathBuf>,
+    /// Maximum duration of one Excel command, including confirmed process cleanup.
     #[arg(long, default_value_t = 120, value_parser = clap::value_parser!(u64).range(1..))]
     operation_timeout_seconds: u64,
     /// Compatibility flag: omit native Check Performance, which is already off by default.
@@ -100,6 +117,14 @@ pub(crate) struct Args {
     /// Generate reusable Excel controls and measurements without running visual comparisons.
     #[arg(long)]
     prepare_artifacts_only: bool,
+}
+
+impl Args {
+    fn xml_scratch_directory(&self) -> PathBuf {
+        self.xml_scratch_root
+            .clone()
+            .unwrap_or_else(|| self.output.join("xml-scratch"))
+    }
 }
 
 #[derive(Debug, Clone, Ord, PartialOrd, Eq, PartialEq, Serialize)]
@@ -129,9 +154,29 @@ struct Finding {
     original_recalc_geometry: Value,
 }
 
+#[derive(Default, Serialize)]
+struct ObservationScopeExclusions {
+    worksheet_candidate_visits: BTreeMap<String, usize>,
+    charts: BTreeMap<LaneId, BTreeMap<String, usize>>,
+}
+
+impl ObservationScopeExclusions {
+    fn is_empty(&self) -> bool {
+        self.worksheet_candidate_visits.is_empty() && self.charts.is_empty()
+    }
+}
+
 #[derive(Serialize)]
 struct Report {
     workbook_inventory: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    observation_view: Option<worksheet_view::Preparation>,
+    #[serde(skip_serializing_if = "ObservationScopeExclusions::is_empty")]
+    observation_scope_exclusions: ObservationScopeExclusions,
+    native_worksheet_inventories: BTreeMap<String, Value>,
+    capture_preparation: BTreeMap<String, Value>,
+    full_grid_geometry_checks: Vec<Value>,
+    capture_partition_recoveries: Vec<Value>,
     workbook_bytes: BTreeMap<String, u64>,
     capture_policy: &'static str,
     execution_strategy: &'static str,
@@ -149,11 +194,15 @@ struct Report {
     check_performance_evidence: Option<check_performance::PerformanceEvidence>,
     transitions: Vec<xml_changes::Transition>,
     height_checks: Vec<heights::HeightCheck>,
+    column_override_checks: Vec<column_overrides::PairCheck>,
+    shared_string_append_checks: Vec<shared_string_append::PairCheck>,
     conditional_formatting: Vec<conditional_formatting::Check>,
     chart_dependencies: Vec<chart_dependencies::Check>,
     native_drawing_bounds: Vec<Value>,
+    native_blank_tail_bounds: Vec<Value>,
     comparisons: Vec<staged::VisualComparison>,
     formula_diagnostics: Value,
+    background_extent_diagnostics: Value,
     candidate_count: usize,
     content_coverage: Vec<content_bounds::Coverage>,
     findings: Vec<Finding>,
@@ -227,6 +276,9 @@ impl<'a> Comparison<'a> {
         }
         let paths = WorkingPaths::prepare(args)?;
         let input_identity = execution_plan::InputIdentity::check(&paths.original, &paths.default)?;
+        ensure!(args.worksheet_view.is_none() || args.skip_check_performance,
+            "Explicit worksheet views compare one transformed input; integrated Check Performance is not supported");
+        let observation_view = worksheet_view::prepare(args.worksheet_view.as_deref(), &paths)?;
         let telemetry = Telemetry::start(args)?;
         Ok(Self {
             args,
@@ -235,6 +287,12 @@ impl<'a> Comparison<'a> {
                 let mut report = new_report();
                 report.input_identity = input_identity;
                 report.workbook_inventory = crate::validation_report::read_workbook_inventory(&args.original)?;
+                if let Some(view) = &observation_view {
+                    ensure!(report.workbook_inventory["original_sha256"] == view.original_source_sha256(),
+                        "Source Original changed during worksheet-view preparation");
+                    report.limitations.push(view.description());
+                }
+                report.observation_view = observation_view;
                 report.chart_capture_mode = args.chart_capture_mode;
                 if !args.skip_check_performance {
                     report.check_performance = "pending";
@@ -248,7 +306,9 @@ impl<'a> Comparison<'a> {
             excel: None,
             performance: check_performance::PerformanceState::default(),
             image_comparisons: image_comparison::ImageComparisons::default(),
-            snapshots: snapshot_cache::Snapshots::new(args.output.join("xml-scratch")),
+            snapshots: snapshot_cache::Snapshots::new(
+                args.xml_scratch_directory(),
+            ),
         })
     }
 

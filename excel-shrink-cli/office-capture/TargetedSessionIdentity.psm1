@@ -11,4 +11,14 @@ function Get-TargetedSessionDesktop {
     return $name
 }
 
-Export-ModuleMember -Function Get-TargetedSessionDesktop
+
+function Test-TargetedChartWarningDesktop {
+    param([string]$DesktopName)
+    if ($DesktopName -cmatch '^es-capture-[a-f0-9]{32}$') { return $true }
+    # The visible desktop is permitted only by the explicit manual-handoff mode.
+    return ($DesktopName -ceq 'Default' -and
+        $env:EXCEL_SHRINK_MANUAL_PRIVACY_HANDOFF -ceq '1' -and
+        $env:EXCEL_SHRINK_EXPECTED_DESKTOP -ceq 'Default')
+}
+
+Export-ModuleMember -Function Get-TargetedSessionDesktop, Test-TargetedChartWarningDesktop

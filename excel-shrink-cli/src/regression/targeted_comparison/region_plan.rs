@@ -35,7 +35,8 @@ pub(super) fn publish(directory: &Path, regions: &BTreeSet<Candidate>, stage: &s
         );
         serde_json::to_writer(
             &mut output,
-            &json!({"version":1,"stage":stage,"total":regions.len()}),
+            &json!({"version":2,"stage":stage,"total":regions.len(),
+                "full_grid_geometry_guard":"single_image_or_fail"}),
         )?;
         output.write_all(b"\n")?;
         for region in regions {

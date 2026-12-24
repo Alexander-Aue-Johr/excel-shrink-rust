@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-Add-Type -Path (Join-Path $PSScriptRoot '../CaptureWorkbookSession.cs')
+Add-Type -Path (Join-Path $PSScriptRoot '../CaptureWorkbookSession.cs') -ReferencedAssemblies @('System', 'System.Core', 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.Xml')
 $root = Join-Path ([IO.Path]::GetTempPath()) ('workbook-guards-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($root)
 $source = Join-Path $root 'source.xlsx'

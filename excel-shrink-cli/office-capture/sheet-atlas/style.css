@@ -8,3 +8,15 @@
 @media(max-width:850px){.topbar{flex-wrap:wrap;gap:14px;padding:14px 18px}.brand{font-size:19px}.top-actions{margin-left:auto}.selectors{order:3;flex-basis:100%;display:grid;grid-template-columns:1.2fr 1fr}.pipeline-field{width:auto}.select-field select,#corpus-select{width:100%}.contextbar{padding:0 16px}.changes-only{display:none}.breadcrumbs{gap:7px}.breadcrumbs button{max-width:180px}.stage-header{padding:19px 18px 6px}.stage-heading h1{font-size:21px}.stage-heading p{font-size:11px}.viewer-layout{grid-template-columns:minmax(0,1fr) 200px}.side-panel{padding:20px 10px 12px}.stage-actions{flex-wrap:wrap}.segmented button{padding:6px 8px;font-size:10px}.rail-explanation{font-size:10px}.stage-footer{font-size:9px;padding:8px 16px 12px}.aspect-status{font-size:8px}.compare-page{padding:19px 16px 14px}.compare-heading h1{font-size:21px}.compare-heading p{font-size:11px}.compare-head-actions{gap:6px}.outline-button{font-size:10px;padding:7px}}
 @media(max-width:600px){.app{min-height:570px}.topbar{gap:12px}.selectors{grid-template-columns:1fr;gap:9px}.select-field{display:grid;grid-template-columns:105px minmax(0,1fr);align-items:center}.select-field>span{font-size:9px;letter-spacing:.5px}.select-field select,.pipeline-menu>summary{font-size:12px;padding:7px 8px;min-height:34px}.pipeline-options{left:auto;right:0;min-width:265px}.contextbar{height:44px}.breadcrumbs{font-size:10px}.breadcrumbs button{max-width:145px}.context-right{display:none}.viewer-layout{grid-template-columns:1fr}.side-panel{display:none}.pane-toggle{display:none}.stage-header{padding:16px 18px 8px;gap:8px;flex-wrap:wrap}.stage-heading h1{font-size:22px}.stage-actions{padding-top:2px;width:100%;justify-content:flex-end}.stage-footer{padding:9px 16px 12px;font-size:9px}.stage-footer>#reset-view{font-size:10px}.compare-heading{align-items:flex-start;gap:8px}.compare-heading h1{font-size:19px}.compare-head-actions{flex-direction:column-reverse;align-items:flex-end}.compare-page{padding:18px 13px 10px}.toast{font-size:11px;width:calc(100% - 30px);text-align:center}.workspace:fullscreen .stage-header,.workspace.is-expanded .stage-header{padding:13px 16px;gap:0}.workspace:fullscreen .stage-heading h1,.workspace.is-expanded .stage-heading h1{font-size:17px}.workspace:fullscreen .stage-heading .eyebrow,.workspace.is-expanded .stage-heading .eyebrow{font-size:8px}.workspace:fullscreen .stage-actions,.workspace.is-expanded .stage-actions{width:auto}.workspace:fullscreen .stage-footer,.workspace.is-expanded .stage-footer{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* A declared observation view never changes the stored worksheet inventory. */
+.atlas-observation-context {
+  margin: 6px 0 0;
+  padding-left: 9px;
+  border-left: 3px solid currentColor;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.atlas-observation-context[hidden] {
+  display: none;
+}

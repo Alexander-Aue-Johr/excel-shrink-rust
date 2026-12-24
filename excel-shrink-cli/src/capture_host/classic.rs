@@ -480,7 +480,7 @@ fn decode_image(data: &Value) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn check_png(png: &[u8]) -> Result<(u32, u32)> {
+pub(super) fn check_png(png: &[u8]) -> Result<(u32, u32)> {
     ensure!(
         png.len() >= 45 && png.starts_with(b"\x89PNG\r\n\x1a\n"),
         "Image is not a PNG."

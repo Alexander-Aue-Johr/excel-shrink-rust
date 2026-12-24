@@ -49,8 +49,8 @@ impl Evidence {
         }
     }
 
-    /// Compare the shared image rectangle when capture/content origins agree.
-    /// Keep the historical white-margin proof distinct from an overlap-only verdict.
+    /// Compare complete captures; matching origins only admit proven white margins.
+    /// Unexplained exterior ink remains visible in both pixel and geometry verdicts.
     pub fn compare_content(
         &self,
         other: &Self,
@@ -101,13 +101,9 @@ impl Evidence {
                         empty_geometry_ignored: false,
                     });
                 }
-                return Ok(ContentVerdict {
-                    pixels_differ: comparisons.differ_in_overlap(left, right)?,
-                    geometry_differs: false,
-                    blank_margin_ignored: false,
-                    capture_extent_ignored: true,
-                    empty_geometry_ignored: false,
-                });
+                // Matching origins do not explain ink outside the shared rectangle.
+                // Preserve both full-image and geometry differences unless the
+                // preceding complete white-edge proof actually succeeded.
             }
         }
         Ok(ContentVerdict {
@@ -598,7 +594,7 @@ mod margin_tests {
     /// The extra blank row/column in Enron Deals A1:I7 and Top 100 Exposures
     /// may change size. Body geometry and overflow ink must remain observable.
     #[test]
-    fn capture_extent_changes_require_matching_origins_and_preserve_overlap_differences() -> Result<()> {
+    fn white_extents_require_matching_origins_and_exterior_ink_remains_observable() -> Result<()> {
         let directory =
             crate::regression::artifact_cache::unique_path(&std::env::temp_dir(), "blank-margin")?;
         std::fs::create_dir_all(&directory)?;
@@ -662,19 +658,19 @@ mod margin_tests {
         assert_eq!(
             evidence[0].compare_content(&overflow, &mut comparisons)?,
             ContentVerdict {
-                pixels_differ: false,
-                geometry_differs: false,
+                pixels_differ: true,
+                geometry_differs: true,
                 blank_margin_ignored: false,
-                capture_extent_ignored: true,
+                capture_extent_ignored: false,
                 empty_geometry_ignored: false,
             }
         );
-        // Content outside the shared rectangle is outside this comparison's scope.
+        // Even faint exterior ink needs evidence; overlap equality cannot exclude it.
         let path = directory.join("faint-border.png");
         image.put_pixel(12, 3, image::Rgba([254, 254, 254, 255]));
         image.save(&path)?;
         overflow.path = Some(path);
-        assert!(!evidence[0].compare_content(&overflow, &mut comparisons)?.pixels_differ);
+        assert!(evidence[0].compare_content(&overflow, &mut comparisons)?.pixels_differ);
         image.put_pixel(2, 3, image::Rgba([1, 0, 0, 255]));
         let changed = directory.join("changed-overlap.png");
         image.save(&changed)?;

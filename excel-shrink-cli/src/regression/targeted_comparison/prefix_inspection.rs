@@ -24,6 +24,7 @@ pub(crate) fn run(input: InspectArgs) -> Result<()> {
         original: input.normalized,
         default: input.shrunk,
         output: input.output,
+        xml_scratch_root: None,
         host_script: None,
         observatory_group_dir: None,
         workbook_label: Some("Prefixed worksheet inspection".into()),
@@ -32,6 +33,7 @@ pub(crate) fn run(input: InspectArgs) -> Result<()> {
             check_performance: false,
         serial_captures: false,
         chart_capture_mode: Default::default(),
+        worksheet_view: None,
         prepare_artifacts_only: false,
     };
     let mut comparison = Comparison::prepare(&args)?;

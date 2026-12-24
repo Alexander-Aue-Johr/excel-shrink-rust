@@ -269,7 +269,34 @@ fn targeted_progress(source: &Value) -> Option<Value> {
     {
         return None;
     }
-    Some(json!({"command_id":command,"stage":stage,"updated_unix_ms":updated}))
+    let mut progress = json!({"command_id":command,"stage":stage,"updated_unix_ms":updated});
+    if stage == "rebuild_waiting_for_calculation" {
+        if let Some(calculation) = calculation_progress(&source["calculation"]) {
+            progress["calculation"] = calculation;
+        }
+    }
+    Some(progress)
+}
+
+fn calculation_progress(source: &Value) -> Option<Value> {
+    let state = source["calculation_state"].as_str()?;
+    if state.is_empty() || state.len() > 32 {
+        return None;
+    }
+    let observations = source["observation_count"].as_u64()?;
+    let elapsed = source["calculation_elapsed_ms"].as_u64()?;
+    let last_sync = source["last_sync_ms"].as_u64()?;
+    let max_sync = source["max_sync_ms"].as_u64()?;
+    if observations == 0 || last_sync > max_sync {
+        return None;
+    }
+    Some(json!({
+        "calculation_state":state,
+        "observation_count":observations,
+        "calculation_elapsed_ms":elapsed,
+        "last_sync_ms":last_sync,
+        "max_sync_ms":max_sync
+    }))
 }
 
 fn capture_progress(source: &Value) -> Option<Value> {
@@ -659,5 +686,39 @@ mod tests {
             &json!({"command_id":"x", "stage":"unknown", "updated_unix_ms":123})
         )
         .is_none());
+    }
+}
+
+
+#[cfg(test)]
+mod calculation_progress_tests {
+    use super::*;
+
+    #[test]
+    fn retains_only_bounded_calculation_facts_for_waiting_stage() {
+        let facts = json!({"calculation_state":"Pending", "observation_count":42,
+            "calculation_elapsed_ms":12000, "last_sync_ms":50, "max_sync_ms":9000});
+        let source = json!({"command_id":"targeted-3", "stage":"rebuild_waiting_for_calculation",
+            "updated_unix_ms":123, "calculation":facts});
+        assert_eq!(targeted_progress(&source).unwrap()["calculation"], facts);
+        let mut unexpected = source.clone();
+        unexpected["calculation"]["extra"] = json!("discard");
+        assert_eq!(targeted_progress(&unexpected).unwrap()["calculation"], facts);
+        let mut saving = source.clone();
+        saving["stage"] = json!("saving_workbook");
+        assert!(targeted_progress(&saving).unwrap().get("calculation").is_none());
+        for (field, invalid) in [
+            ("calculation_state", json!("x".repeat(33))),
+            ("observation_count", json!(0)),
+            ("calculation_elapsed_ms", json!(-1)),
+            ("last_sync_ms", json!(10000)),
+            ("max_sync_ms", json!("9000")),
+        ] {
+            let mut altered = source.clone();
+            altered["calculation"][field] = invalid;
+            let retained = targeted_progress(&altered).unwrap();
+            assert!(retained.get("calculation").is_none(), "{field}");
+            assert_eq!(retained["stage"], source["stage"]);
+        }
     }
 }

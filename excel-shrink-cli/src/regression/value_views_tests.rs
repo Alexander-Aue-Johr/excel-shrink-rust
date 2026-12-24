@@ -171,9 +171,10 @@ fn v9_hidden_row_and_column_removal_policies() -> Result<()> {
     Ok(())
 }
 #[test]
-fn v9_excel_padded_column_widths_allow_complete_value_comparison() -> Result<()> {
+fn v9_nonnegative_finite_stored_widths_allow_complete_value_comparison() -> Result<()> {
     let strings=sst("");
-    for width in ["255.5703125", "255.7109375", "256.5", "260"] {
+    for width in ["255.5703125", "255.7109375", "256.5", "260", "260.00390625",
+        "273.5703125", "402.28515625", "65536", "1e308"] {
         for definition in [
             format!(r#"<cols><col min="1" max="1" width="{width}"/></cols>"#),
             format!(r#"<sheetFormatPr defaultColWidth="{width}"/>"#),
@@ -188,7 +189,7 @@ fn v9_excel_padded_column_widths_allow_complete_value_comparison() -> Result<()>
 #[test]
 fn v9_invalid_column_widths_still_fail_value_comparison() {
     let strings=sst("");
-    for width in ["-0.1", "260.00390625", "65536", "1e308", "NaN", "inf", "-inf"] {
+    for width in ["-0.1", "1e309", "NaN", "inf", "-inf", "not-a-number", ""] {
         for definition in [
             format!(r#"<cols><col min="1" max="1" width="{width}"/></cols>"#),
             format!(r#"<sheetFormatPr defaultColWidth="{width}"/>"#),
@@ -407,7 +408,7 @@ fn cell_content_audit_excludes_width_validation_without_weakening_capture_checks
     let fixture = Fixture::new();
     let left = fixture.0.join("left.xlsx");
     let right = fixture.0.join("right.xlsx");
-    let xml = br#"<worksheet><cols><col min="1" max="1" width="273.5703125"/></cols><sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData></worksheet>"#;
+    let xml = br#"<worksheet><cols><col min="1" max="1" width="-0.1"/></cols><sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData></worksheet>"#;
     workbook(&left, xml, None)?;
     workbook(&right, xml, None)?;
     assert!(compare_workbook_preservation(&left, &right, MissingCellPolicy::strict(), None).is_err());

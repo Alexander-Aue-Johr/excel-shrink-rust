@@ -136,6 +136,10 @@ impl Configuration {
             self.comparison_groups <= i32::MAX as usize,
             "Invalid comparison group count"
         );
+        ensure!(
+            !self.reuse_webview_profiles || self.comparison_groups <= 64,
+            "A shared WebView profile pool supports at most 64 paired comparison groups"
+        );
         if self.warm_workers {
             ensure!(
                 !self.check_performance,
@@ -309,6 +313,10 @@ pub(crate) fn create(configuration: Configuration) -> Result<PathBuf> {
         String::new()
     };
     environment.insert("EXCEL_SHRINK_WEBVIEW_PROFILE_POOL".into(), profile_pool);
+    environment.insert(
+        "EXCEL_SHRINK_WEBVIEW_PROFILE_CAPACITY".into(),
+        (2 * configuration.comparison_groups.max(1)).to_string(),
+    );
     environment.insert(
         "EXCEL_SHRINK_WARM_WORKERS".into(),
         if configuration.warm_workers { "1" } else { "0" }.into(),
@@ -515,6 +523,21 @@ mod tests {
     }
 
     #[test]
+    fn paused_pool_has_capacity_and_oversized_pool_is_rejected_before_launch() {
+        let (root, mut configuration) = fixture();
+        configuration.reuse_webview_profiles = true;
+        configuration.warm_workers = false;
+        configuration.comparison_groups = 65;
+        assert!(configuration.validate().is_err());
+        assert!(!configuration.output_root.exists());
+        configuration.comparison_groups = 0;
+        let receipt_path = create(configuration).unwrap();
+        let receipt: Receipt = serde_json::from_slice(&fs::read(receipt_path).unwrap()).unwrap();
+        assert_eq!(receipt.environment["EXCEL_SHRINK_WEBVIEW_PROFILE_CAPACITY"], "2");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn freezes_the_profile_pool_for_repeatable_resume() {
         let (root, mut configuration) = fixture();
         configuration.reuse_webview_profiles = true;
@@ -524,6 +547,8 @@ mod tests {
             PathBuf::from(&receipt.environment["EXCEL_SHRINK_WEBVIEW_PROFILE_POOL"]),
             configuration.output_root.join("runtime/webview-profiles")
         );
+        assert_eq!(receipt.environment["EXCEL_SHRINK_WEBVIEW_PROFILE_CAPACITY"],
+            (2 * configuration.comparison_groups.max(1)).to_string());
         receipt.validate().unwrap();
         fs::remove_dir_all(root).unwrap();
     }

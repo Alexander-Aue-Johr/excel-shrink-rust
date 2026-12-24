@@ -5,7 +5,7 @@ use flate2::{write::GzEncoder, Compression};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::{Cursor, Write},
     path::Path,
@@ -342,6 +342,11 @@ fn append_observation(
     let observation_id = digest(&json!([variant, pair["id"], relative, report_digest]))?;
     let mut summary = json!({"id":observation_id,"variant":variant,"run_id":run_id,"status":pair["status"],
         "errors":pair["errors"],"error":pair["error"],"sheets":{}});
+    if let Some(view) = report.as_ref().and_then(|report| report.get("observation_view")) {
+        if !view.is_null() {
+            summary["observation_view"] = view.clone();
+        }
+    }
     if let (Some(relative), Some(report)) = (relative, report) {
         let parent = Path::new(relative)
             .parent()
@@ -367,41 +372,58 @@ fn append_observation(
                 }));
             }
         }
-        for comparison in report["comparisons"].as_array().into_iter().flatten() {
+        let background_hints = background_extent_indices(&report, "uniform_vertical_profile");
+        let repeated_bottom_hints = background_extent_indices(&report, "repeated_bottom_profile");
+        let formula_hints = formula_dependency_indices(&report);
+        for (pair_index, comparison) in report["comparisons"].as_array().into_iter().flatten().enumerate() {
             if !matches!(comparison["left"].as_str(), Some("O" | "OR"))
                 || !matches!(comparison["right"].as_str(), Some("SD" | "SDR"))
             {
                 continue;
             }
-            for finding in ["findings", "charts"]
-                .into_iter()
-                .flat_map(|key| comparison[key].as_array().into_iter().flatten())
-            {
-                let Some(name) = finding["sheet"].as_str() else {
-                    continue;
-                };
-                let sheet = sheets
-                    .entry(name.to_owned())
-                    .or_insert_with(|| json!({"differences":0,"captures":0}));
-                if super::is_difference(finding) {
-                    sheet["differences"] = json!(sheet["differences"].as_u64().unwrap_or(0) + 1);
-                } else if finding["empty_geometry_ignored"] == true
-                    || finding["blank_margin_ignored"] == true
-                {
-                    sheet["empty_extent_observations"] =
-                        json!(sheet["empty_extent_observations"].as_u64().unwrap_or(0) + 1);
-                }
-                if finding["pixels_compared"] == true {
-                    sheet["captures"] = json!(sheet["captures"].as_u64().unwrap_or(0) + 1);
-                }
-                if sheet["thumbnail"].is_null() {
-                    if let Some(image) = finding["left_png"]
-                        .as_str()
-                        .or(finding["left_image"].as_str())
+            for kind in ["findings", "charts"] {
+                for (finding_index, finding) in comparison[kind].as_array().into_iter().flatten().enumerate() {
+                    let Some(name) = finding["sheet"].as_str() else {
+                        continue;
+                    };
+                    let sheet = sheets
+                        .entry(name.to_owned())
+                        .or_insert_with(|| json!({"differences":0,"captures":0}));
+                    if super::is_difference(finding) {
+                        sheet["differences"] = json!(sheet["differences"].as_u64().unwrap_or(0) + 1);
+                        if kind == "findings" && formula_hints.contains(&(pair_index, finding_index)) {
+                            sheet["formula_dependency_observations"] = json!(
+                                sheet["formula_dependency_observations"].as_u64().unwrap_or(0) + 1
+                            );
+                        }
+                        if kind == "findings" && background_hints.contains(&(pair_index, finding_index)) {
+                            sheet["uniform_background_extent_observations"] = json!(
+                                sheet["uniform_background_extent_observations"].as_u64().unwrap_or(0) + 1
+                            );
+                        }
+                        if kind == "findings" && repeated_bottom_hints.contains(&(pair_index, finding_index)) {
+                            sheet["repeated_bottom_extent_observations"] = json!(
+                                sheet["repeated_bottom_extent_observations"].as_u64().unwrap_or(0) + 1
+                            );
+                        }
+                    } else if finding["empty_geometry_ignored"] == true
+                        || finding["blank_margin_ignored"] == true
                     {
-                        sheet["thumbnail"] = thumbnail(root, &parent, image)?
-                            .map(Value::String)
-                            .unwrap_or(Value::Null);
+                        sheet["empty_extent_observations"] =
+                            json!(sheet["empty_extent_observations"].as_u64().unwrap_or(0) + 1);
+                    }
+                    if finding["pixels_compared"] == true {
+                        sheet["captures"] = json!(sheet["captures"].as_u64().unwrap_or(0) + 1);
+                    }
+                    if sheet["thumbnail"].is_null() {
+                        if let Some(image) = finding["left_png"]
+                            .as_str()
+                            .or(finding["left_image"].as_str())
+                        {
+                            sheet["thumbnail"] = thumbnail(root, &parent, image)?
+                                .map(Value::String)
+                                .unwrap_or(Value::Null);
+                        }
                     }
                 }
             }
@@ -456,6 +478,102 @@ fn append_observation(
     }
     book["observations"].as_array_mut().unwrap().push(summary);
     Ok(())
+}
+
+/// Saved-value dependencies suggest an explanation; they never settle a pixel finding.
+fn formula_dependency_indices(report: &Value) -> BTreeSet<(usize, usize)> {
+    let diagnostics = &report["formula_diagnostics"];
+    if diagnostics["version"] != 1 {
+        return BTreeSet::new();
+    }
+    diagnostics["regions"].as_array().into_iter().flatten().filter_map(|entry| {
+        let diagnosis = &entry["diagnosis"];
+        if entry["kind"] != "findings" || diagnosis["version"] != 1
+            || diagnosis["evidence"] != "saved_compared_states"
+            || diagnosis["coverage_complete"] != true
+            || diagnosis["all_changed_values_have_volatile_or_environment_dependency"] != true
+            || diagnosis["exclusive_cause_proven"] != false
+        {
+            return None;
+        }
+        let changed = diagnosis["changed_value_cells"].as_u64()?;
+        let volatile = diagnosis["volatile_paths"].as_u64()?;
+        let environment = diagnosis["environment_paths"].as_u64()?;
+        if changed == 0 || diagnosis["examined_cells"].as_u64()? != changed
+            || volatile.checked_add(environment)? != changed
+        {
+            return None;
+        }
+        let classification_matches = match diagnosis["value_change_classification"].as_str()? {
+            "filename_environment_dependency" => environment == changed,
+            "random_time_dependency" => volatile == changed,
+            "mixed_environment_random_time_dependencies" => environment > 0 && volatile > 0,
+            _ => false,
+        };
+        if !classification_matches {
+            return None;
+        }
+        let pair = usize::try_from(entry["pair_index"].as_u64()?).ok()?;
+        let index = usize::try_from(entry["finding_index"].as_u64()?).ok()?;
+        let finding = report["comparisons"].get(pair)?.get("findings")?.get(index)?;
+        if finding["pixels_compared"] != true || finding["pixels_differ"] != true
+            || finding["geometry_differs"] != false || finding["rendering_differs"] != false
+            || finding["presence_differs"] == true
+            || finding["sheet"].as_str()? != diagnosis["sheet"].as_str()?
+            || finding["cell"].as_str()? != diagnosis["range"].as_str()?
+        {
+            return None;
+        }
+        Some((pair, index))
+    }).collect()
+}
+
+/// Index only descriptive hints bound to actual, still-different cell captures.
+fn background_extent_indices(report: &Value, diagnostic_kind: &str) -> BTreeSet<(usize, usize)> {
+    let diagnostics = &report["background_extent_diagnostics"];
+    let version = diagnostics["version"].as_u64();
+    if !matches!(version, Some(1 | 2))
+        || !matches!(diagnostic_kind, "uniform_vertical_profile" | "repeated_bottom_profile")
+        || (version == Some(1) && diagnostic_kind != "uniform_vertical_profile")
+    {
+        return BTreeSet::new();
+    }
+    diagnostics["regions"].as_array().into_iter().flatten().filter_map(|entry| {
+        if entry["kind"] != "findings"
+            || entry["diagnosis"]["kind"] != diagnostic_kind
+            || entry["diagnosis"]["exclusive_cause_proven"] != false
+            || entry["diagnosis"]["review_status"] != "visual_review_required"
+        {
+            return None;
+        }
+        let pair = usize::try_from(entry["pair_index"].as_u64()?).ok()?;
+        let index = usize::try_from(entry["finding_index"].as_u64()?).ok()?;
+        let finding = report["comparisons"].get(pair)?.get("findings")?.get(index)?;
+        if diagnostic_kind == "repeated_bottom_profile" {
+            let dimensions = &entry["diagnosis"]["image_dimensions"];
+            let width = dimensions["image_width"].as_u64()?;
+            let left_height = dimensions["left_image_height"].as_u64()?;
+            let right_height = dimensions["right_image_height"].as_u64()?;
+            let prefix = dimensions["shared_prefix_rows"].as_u64()?;
+            if width == 0 || left_height == right_height || prefix >= left_height.min(right_height) {
+                return None;
+            }
+            for coordinate in ["left", "top", "width"] {
+                let left = finding["left_geometry"][coordinate].as_f64()?;
+                let right = finding["right_geometry"][coordinate].as_f64()?;
+                if !left.is_finite() || left != right || (coordinate == "width" && left <= 0.0) {
+                    return None;
+                }
+            }
+        }
+        if finding["geometry_differs"] != true || finding["pixels_compared"] != true
+            || !super::is_difference(finding)
+            || finding["sheet"] != entry["sheet"] || finding["cell"] != entry["range"]
+        {
+            return None;
+        }
+        Some((pair, index))
+    }).collect()
 }
 
 fn source_metadata<'a>(run: &'a Value, pair: &Value) -> &'a Value {
@@ -694,4 +812,230 @@ mod tests {
         fs::remove_dir_all(root)?;
         Ok(())
     }
+}
+#[cfg(test)]
+mod background_extent_tests {
+    use super::*;
+
+    fn report() -> Value {
+        json!({
+            "comparisons": [{"findings": [{
+                "sheet":"Data", "cell":"A1:B9", "geometry_differs":true,
+                "pixels_compared":true, "pixels_differ":true
+            }]}],
+            "background_extent_diagnostics": {"version":1, "regions":[{
+                "pair_index":0, "finding_index":0, "kind":"findings",
+                "sheet":"Data", "range":"A1:B9",
+                "diagnosis":{"kind":"uniform_vertical_profile",
+                    "exclusive_cause_proven":false, "review_status":"visual_review_required"}
+            }]}
+        })
+    }
+
+    #[test]
+    fn repeated_bottom_hints_require_version_dimensions_origin_and_pending_review() {
+        let mut original = report();
+        original["background_extent_diagnostics"]["version"] = json!(2);
+        let entry = &mut original["background_extent_diagnostics"]["regions"][0];
+        entry["diagnosis"]["kind"] = json!("repeated_bottom_profile");
+        entry["diagnosis"]["image_dimensions"] = json!({
+            "image_width":8, "left_image_height":6, "right_image_height":9, "shared_prefix_rows":3
+        });
+        original["comparisons"][0]["findings"][0]["left_geometry"] =
+            json!({"left":0,"top":0,"width":6,"height":4.5});
+        original["comparisons"][0]["findings"][0]["right_geometry"] =
+            json!({"left":0,"top":0,"width":6,"height":6.75});
+        assert_eq!(background_extent_indices(&original, "repeated_bottom_profile"), BTreeSet::from([(0, 0)]));
+        assert!(background_extent_indices(&original, "uniform_vertical_profile").is_empty());
+        for (pointer, replacement) in [
+            ("/background_extent_diagnostics/version", json!(1)),
+            ("/background_extent_diagnostics/regions/0/diagnosis/image_dimensions/shared_prefix_rows", json!(6)),
+            ("/background_extent_diagnostics/regions/0/diagnosis/image_dimensions/image_width", json!(0)),
+            ("/background_extent_diagnostics/regions/0/diagnosis/image_dimensions/right_image_height", json!(6)),
+            ("/background_extent_diagnostics/regions/0/diagnosis/exclusive_cause_proven", json!(true)),
+            ("/background_extent_diagnostics/regions/0/diagnosis/review_status", json!("researcher_reviewed")),
+            ("/comparisons/0/findings/0/right_geometry/top", json!(1)),
+            ("/comparisons/0/findings/0/right_geometry/width", json!(7)),
+            ("/comparisons/0/findings/0/left_geometry/left", Value::Null),
+        ] {
+            let mut changed = original.clone();
+            *changed.pointer_mut(pointer).unwrap() = replacement;
+            assert!(background_extent_indices(&changed, "repeated_bottom_profile").is_empty(), "{pointer}");
+        }
+        let mut uniform = report();
+        uniform["background_extent_diagnostics"]["version"] = json!(2);
+        assert_eq!(background_extent_indices(&uniform, "uniform_vertical_profile"), BTreeSet::from([(0, 0)]));
+    }
+
+    #[test]
+    fn background_hints_require_exact_finding_binding_and_never_grant_review() {
+        let original = report();
+        assert_eq!(background_extent_indices(&original, "uniform_vertical_profile"), BTreeSet::from([(0, 0)]));
+        for (pointer, replacement) in [
+            ("/background_extent_diagnostics/version", json!(3)),
+            ("/background_extent_diagnostics/regions/0/finding_index", json!(8)),
+            ("/background_extent_diagnostics/regions/0/kind", json!("charts")),
+            ("/background_extent_diagnostics/regions/0/sheet", json!("Other")),
+            ("/background_extent_diagnostics/regions/0/range", json!("A1:C9")),
+            ("/background_extent_diagnostics/regions/0/diagnosis/exclusive_cause_proven", json!(true)),
+            ("/background_extent_diagnostics/regions/0/diagnosis/review_status", json!("researcher_reviewed")),
+            ("/comparisons/0/findings/0/geometry_differs", json!(false)),
+            ("/comparisons/0/findings/0/pixels_compared", json!(false)),
+        ] {
+            let mut changed = original.clone();
+            *changed.pointer_mut(pointer).unwrap() = replacement;
+            assert!(background_extent_indices(&changed, "uniform_vertical_profile").is_empty(), "{pointer}");
+        }
+        let mut duplicate = original.clone();
+        let entry = duplicate["background_extent_diagnostics"]["regions"][0].clone();
+        duplicate["background_extent_diagnostics"]["regions"].as_array_mut().unwrap().push(entry);
+        assert_eq!(background_extent_indices(&duplicate, "uniform_vertical_profile").len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod formula_dependency_tests {
+    use super::*;
+
+    fn report() -> Value {
+        json!({
+            "comparisons": [{"left":"OR", "right":"SDR", "findings":[{
+                "sheet":"Exec Summ", "cell":"A1:P46", "pixels_compared":true,
+                "pixels_differ":true, "geometry_differs":false, "rendering_differs":false
+            }]}],
+            "formula_diagnostics":{"version":1,"regions":[{
+                "pair_index":0,"finding_index":0,"kind":"findings","diagnosis":{
+                    "version":1,"evidence":"saved_compared_states","sheet":"Exec Summ","range":"A1:P46",
+                    "changed_value_cells":1,"examined_cells":1,"volatile_paths":0,"environment_paths":1,
+                    "coverage_complete":true,"all_changed_values_have_volatile_or_environment_dependency":true,
+                    "exclusive_cause_proven":false,"value_change_classification":"filename_environment_dependency"
+                }
+            }]}
+        })
+    }
+
+    #[test]
+    fn complete_bound_dependencies_remain_descriptive() {
+        let original = report();
+        assert_eq!(formula_dependency_indices(&original), BTreeSet::from([(0, 0)]));
+        assert_eq!(original["comparisons"][0]["findings"][0]["pixels_differ"], true);
+        let mut duplicate = original.clone();
+        let entry = duplicate["formula_diagnostics"]["regions"][0].clone();
+        duplicate["formula_diagnostics"]["regions"].as_array_mut().unwrap().push(entry);
+        assert_eq!(formula_dependency_indices(&duplicate).len(), 1);
+        for (classification, volatile, environment) in [
+            ("random_time_dependency", 1, 0),
+            ("mixed_environment_random_time_dependencies", 1, 1),
+        ] {
+            let mut varied = original.clone();
+            let diagnosis = &mut varied["formula_diagnostics"]["regions"][0]["diagnosis"];
+            diagnosis["value_change_classification"] = json!(classification);
+            diagnosis["volatile_paths"] = json!(volatile);
+            diagnosis["environment_paths"] = json!(environment);
+            diagnosis["changed_value_cells"] = json!(volatile + environment);
+            diagnosis["examined_cells"] = json!(volatile + environment);
+            assert_eq!(formula_dependency_indices(&varied).len(), 1);
+        }
+    }
+
+    #[test]
+    fn incomplete_mismatched_and_exclusive_claims_are_rejected() {
+        let original = report();
+        for (pointer, value) in [
+            ("/formula_diagnostics/version", json!(2)),
+            ("/formula_diagnostics/regions/0/kind", json!("charts")),
+            ("/formula_diagnostics/regions/0/finding_index", json!(8)),
+            ("/formula_diagnostics/regions/0/diagnosis/version", json!(2)),
+            ("/formula_diagnostics/regions/0/diagnosis/evidence", json!("source_examples")),
+            ("/formula_diagnostics/regions/0/diagnosis/coverage_complete", json!(false)),
+            ("/formula_diagnostics/regions/0/diagnosis/exclusive_cause_proven", json!(true)),
+            ("/formula_diagnostics/regions/0/diagnosis/sheet", json!("Other")),
+            ("/formula_diagnostics/regions/0/diagnosis/range", json!("A1:P45")),
+            ("/formula_diagnostics/regions/0/diagnosis/changed_value_cells", json!(0)),
+            ("/formula_diagnostics/regions/0/diagnosis/examined_cells", json!(2)),
+            ("/formula_diagnostics/regions/0/diagnosis/environment_paths", json!(0)),
+            ("/formula_diagnostics/regions/0/diagnosis/volatile_paths", json!(u64::MAX)),
+            ("/formula_diagnostics/regions/0/diagnosis/value_change_classification", json!("random_time_dependency")),
+            ("/comparisons/0/findings/0/pixels_differ", json!(false)),
+            ("/comparisons/0/findings/0/pixels_compared", json!(false)),
+            ("/comparisons/0/findings/0/geometry_differs", json!(true)),
+            ("/comparisons/0/findings/0/rendering_differs", json!(true)),
+        ] {
+            let mut changed = original.clone();
+            *changed.pointer_mut(pointer).unwrap() = value;
+            assert!(formula_dependency_indices(&changed).is_empty(), "{pointer}");
+        }
+    }
+
+}
+
+#[cfg(test)]
+mod observation_view_tests {
+    use super::*;
+    use std::io::Read;
+
+    #[test]
+    fn explicit_views_keep_raw_inventory_and_separate_observations() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("atlas-observation-view-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(root.join("raw"))?;
+        fs::create_dir_all(root.join("atlas-data"))?;
+        let run = json!({
+            "run_id": "same-run",
+            "config": {"atlas": {"corpus": "Corpus", "variant": "SheetShrink"}}
+        });
+        let inventory = json!({
+            "complete": true,
+            "original_sha256": "a".repeat(64),
+            "sheets": [{"id": "1", "name": "Hidden data", "order": 0, "state": "hidden"}]
+        });
+        let view = json!({
+            "version": 1,
+            "policy": "explicit-hidden-worksheet-view-v1",
+            "worksheet": "Hidden data",
+            "stored_visibility": "hidden",
+            "original": {"source_sha256": "a".repeat(64), "prepared_sha256": "b".repeat(64)}
+        });
+        let mut books = BTreeMap::new();
+        let mut variants = BTreeMap::new();
+        for (id, context) in [("stored", None), ("view", Some(&view))] {
+            let mut report = json!({
+                "status": "completed_with_limitations",
+                "workbook_inventory": inventory,
+                "comparisons": [],
+                "content_coverage": []
+            });
+            if let Some(context) = context {
+                report["observation_view"] = context.clone();
+            }
+            let relative = format!("raw/{id}.json");
+            fs::write(root.join(&relative), serde_json::to_vec(&report)?)?;
+            let pair = json!({
+                "id": id, "name": "book.xlsx", "status": "completed_with_limitations",
+                "report": relative
+            });
+            append_observation(&root.canonicalize()?, &run, &pair, &Value::Null, &mut books, &mut variants)?;
+        }
+        assert_eq!(books.len(), 1);
+        assert_eq!(variants.len(), 1);
+        let book = books.values().next().unwrap();
+        assert_eq!(book["original_identity"], "a".repeat(64));
+        assert_eq!(book["sheets"][0]["state"], "hidden");
+        let observations = book["observations"].as_array().unwrap();
+        assert_eq!(observations.len(), 2);
+        assert_ne!(observations[0]["id"], observations[1]["id"]);
+        assert!(observations[0].get("observation_view").is_none());
+        assert_eq!(observations[1]["observation_view"], view);
+        let detail = observations[1]["detail"].as_str().unwrap();
+        let mut bytes = Vec::new();
+        flate2::read::GzDecoder::new(fs::File::open(root.join(detail))?).read_to_end(&mut bytes)?;
+        let payload: Value = serde_json::from_slice(&bytes)?;
+        assert_eq!(payload["report"]["observation_view"], view);
+        assert_eq!(payload["report"]["workbook_inventory"], inventory);
+        let parent = std::env::temp_dir().canonicalize()?;
+        assert_eq!(root.canonicalize()?.parent(), Some(parent.as_path()));
+        assert!(root.file_name().unwrap().to_string_lossy().starts_with("atlas-observation-view-"));
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
 }

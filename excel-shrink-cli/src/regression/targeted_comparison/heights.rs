@@ -382,6 +382,7 @@ mod tests {
             sheets: [("Rows".into(), sheet)].into(),
             context: "same styles".into(),
             layout_context: "same layout".into(),
+            stylesheet_editor_metadata: Vec::new(),
             cf_context: "same CF context".into(),
             sheet_names: Some(["rows".into()].into()),
             defined_names: None,

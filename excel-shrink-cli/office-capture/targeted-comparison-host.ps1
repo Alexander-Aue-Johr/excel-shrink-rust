@@ -35,7 +35,10 @@ try {
             }} | ConvertTo-Json -Depth 16 -Compress))
         } catch {
             $failure = $_.Exception.Message + ' ' + $_.ScriptStackTrace
-            [Console]::WriteLine((@{ok=$false; error=$failure; operation_measurements=@{
+            $errorCode = if ($command.kind -eq 'capture_batch' -and $_.Exception.Data['CapturePngInvalid'] -eq $true) {
+                'invalid_capture_png'
+            } else { $null }
+            [Console]::WriteLine((@{ok=$false; error=$failure; error_code=$errorCode; operation_measurements=@{
                 kind=$command.kind; lane=$command.lane; elapsed_seconds=$timer.Elapsed.TotalSeconds
                 path=$command.path; output=$command.output
                 before=$before; after=(Get-TargetedOperationSample $command); error=$failure

@@ -69,3 +69,14 @@ export function xmlAuditTimings(comparison) {
   return (comparison.report?.xml_audits || []).filter(audit =>
     Number.isFinite(audit.timings_ms?.total) && audit.timings_ms.total >= 0);
 }
+
+/** Streaming stages overlap; report their measured combined wall time. */
+export function xmlAuditDurationText(duration) {
+  const snapshots = ` · snapshots ${seconds(duration.read_snapshots)}`;
+  if (Number.isFinite(duration.stream_changes)) {
+    return snapshots + ` · streamed differences, attribution and evidence ${seconds(duration.stream_changes)}`;
+  }
+  return snapshots + ` · differences ${seconds(duration.differences)}`
+    + ` · attribution ${seconds(duration.attribution)}`
+    + ` · evidence write ${seconds(duration.write_evidence)}`;
+}

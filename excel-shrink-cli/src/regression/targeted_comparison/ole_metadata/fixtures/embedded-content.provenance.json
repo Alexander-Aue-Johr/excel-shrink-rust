@@ -1,0 +1,12 @@
+{
+  "source": "G:\\deltasieve-work\\post-icde2027\\native-gewinn-ui-resave-20261219-5571\\destatis-gewinn-native-ui-resave\\comparison\\OR-rebuilt.xlsx",
+  "source_sha256": "0f54b9346e8ec505094f5e5392ad6327be467ec95c8a5f711f7a18443b3e39c9",
+  "parts": {
+    "embedded-content-worksheet.xml": "xl/worksheets/sheet3.xml",
+    "embedded-content-drawing.xml": "xl/drawings/drawing2.xml",
+    "embedded-content-vml.xml": "xl/drawings/vmlDrawing1.vml",
+    "embedded-content-worksheet-rels.xml": "xl/worksheets/_rels/sheet3.xml.rels",
+    "embedded-content-vml-rels.xml": "xl/drawings/_rels/vmlDrawing1.vml.rels"
+  },
+  "scope": "Actual Excel-generated blank worksheet/preview metadata. Opaque document and rendered image content are not included; unit packages use inert placeholder bytes. Native rendering must be qualified separately."
+}

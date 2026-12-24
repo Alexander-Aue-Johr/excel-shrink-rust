@@ -1,0 +1,7 @@
+{
+  "corpus": "destatis",
+  "workbook": "statistischer-bericht-familiengerichte-2100220227005.xlsx",
+  "source": "Hash-bound native comparison Save/Full Rebuild drawing snapshot; not raw unsaved workbook XML.",
+  "drawing_sha256": "e4aee8481763754e083621309a1555bddbfebd396934385f0c8bdf1d7d6681b2",
+  "diagnostic_proof": "mixed-static-drawing-inventory-20261213-1922.json"
+}

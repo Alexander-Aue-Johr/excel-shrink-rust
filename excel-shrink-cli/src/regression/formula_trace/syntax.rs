@@ -68,8 +68,13 @@ fn word_before(text: &str, position: usize) -> bool {
 fn masked_strings(formula: &str) -> String {
     let mut bytes = formula.as_bytes().to_vec();
     let mut quoted = false;
+    let mut sheet_name = false;
     for byte in &mut bytes {
-        if *byte == b'"' {
+        if sheet_name {
+            if *byte == b'\'' { sheet_name = false; }
+        } else if !quoted && *byte == b'\'' {
+            sheet_name = true;
+        } else if *byte == b'"' {
             quoted = !quoted;
             *byte = b' ';
         } else if quoted {

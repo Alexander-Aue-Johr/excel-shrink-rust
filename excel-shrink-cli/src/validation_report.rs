@@ -48,7 +48,7 @@ pub(crate) struct PackagedComparison {
 }
 
 /// Retain a targeted result in a new directory before its working copies are
-/// removed. Only explicitly referenced images and the report are copied.
+/// removed. Referenced images, compressed XML-change evidence and the report are copied.
 ///
 /// A completed report takes precedence over the last intermediate snapshot;
 /// an explicit failure selects the partial report. Missing or out-of-tree images fail publication, including for
@@ -63,6 +63,7 @@ pub(crate) fn package_comparison(
     let (mut report, source_name) = read_source_report(source_directory)?;
     let mut images = evidence::ImageStore::create(source_directory, destination)?;
     images.retain_report_images(&mut report)?;
+    images.retain_change_evidence(&mut report)?;
     let diagnostics = inspect_differences(&report, &mut images)?;
     report["portable_report"] = json!({
         "version": FORMAT_VERSION,
@@ -149,6 +150,8 @@ fn is_difference(finding: &Value) -> bool {
         "geometry_differs",
         "presence_differs",
         "rendering_differs",
+        // Older comparisons proved only overlap equality, not the exterior.
+        "capture_extent_ignored",
     ]
     .iter()
     .any(|key| finding[*key] == true)

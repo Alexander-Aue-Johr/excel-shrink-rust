@@ -14,6 +14,9 @@ const ICON_EXTENSION: &[u8] = b"{a3c15fd4-4149-4032-8f15-062bd4999b60}";
 pub(super) struct StoredViews {
     namespaces: BTreeMap<Vec<u8>, Vec<u8>>,
     scoped_icon_prefix: Option<Vec<u8>>,
+    inside_header_footer: bool,
+    inside_footer_text: bool,
+    inside_column_breaks: bool,
     metadata: Sha256,
     inside: bool,
     present: bool,
@@ -95,6 +98,157 @@ mod tests {
         Ok(())
     }
 
+    fn scan_print_view(attributes: &str, body: &str) -> Result<StoredViews> {
+        let xml = format!(
+            r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                <sheetViews><sheetView showFormulas="1"/></sheetViews>
+                <customSheetViews><customSheetView guid="fixture" {attributes}>
+                    {body}
+                </customSheetView></customSheetViews>
+            </worksheet>"#,
+        );
+        let mut scanner = crate::regression::streaming_xml::Scanner::new();
+        let mut views = StoredViews::default();
+        for chunk in xml.as_bytes().chunks(7) {
+            scanner.feed(chunk, |event| {
+                let inside = views.observe(&event)?;
+                if matches!(event, Event::Tag(tag) if tag.name == b"sheetView") {
+                    assert!(!inside, "Active view must remain outside stored metadata");
+                }
+                Ok(())
+            })?;
+        }
+        scanner.finish()?;
+        Ok(views)
+    }
+
+    #[test]
+    fn stored_print_text_is_scoped_and_retained_in_metadata() -> Result<()> {
+        let mut digests = Vec::new();
+        for footer in ["Printed: &amp;D &amp;T", "Different footer"] {
+            let body = format!(
+                r#"<pageSetup scale="62" r:id="rId1"/>
+                    <headerFooter alignWithMargins="0"><oddFooter>{footer}</oddFooter></headerFooter>"#,
+            );
+            let views = scan_print_view(r#"fitToPage="1""#, &body)?;
+            assert!(views.qualified());
+            digests.push(views.metadata_digest());
+        }
+        assert_ne!(digests[0], digests[1]);
+        for (attributes, body) in [
+            (r#"fitToPage="future""#, ""),
+            (r#"fitToPage="1""#, "unexpected text"),
+            ("", "<oddFooter>unscoped</oddFooter>"),
+            ("", "<extLst><oddFooter>wrong parent</oddFooter></extLst>"),
+            ("", "<headerFooter><future>text</future></headerFooter>"),
+            (
+                "",
+                "<headerFooter><oddFooter><future/></oddFooter></headerFooter>",
+            ),
+        ] {
+            assert!(!scan_print_view(attributes, body)?.qualified());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn stored_page_break_and_print_options_require_boolean_values() -> Result<()> {
+        for value in ["0", "1", "false", "true"] {
+            let attributes = format!(r#"showPageBreaks="{value}" printArea="{value}""#);
+            let body =
+                format!(r#"<printOptions horizontalCentered="{value}" gridLines="{value}"/>"#);
+            assert!(scan_print_view(&attributes, &body)?.qualified());
+        }
+        for (attributes, body) in [
+            (r#"showPageBreaks="future""#, ""),
+            (r#"printArea="2""#, ""),
+            ("", r#"<printOptions horizontalCentered="future"/>"#),
+            ("", r#"<printOptions gridLines="2"/>"#),
+            ("", r#"<printOptions gridLines="future"/>"#),
+            ("", r#"<printOptions future="1"/>"#),
+            (
+                "",
+                r#"<printOptions horizontalCentered="1"><future/></printOptions>"#,
+            ),
+            (
+                "",
+                r#"<extLst><printOptions horizontalCentered="1"/></extLst>"#,
+            ),
+            ("", r#"<extLst><printOptions gridLines="1"/></extLst>"#),
+            ("", r#"<printOptions r:gridLines="1"/>"#),
+        ] {
+            assert!(!scan_print_view(attributes, body)?.qualified());
+        }
+        let before = scan_print_view(r#"showPageBreaks="0" printArea="0""#, "")?;
+        let after = scan_print_view(r#"showPageBreaks="1" printArea="1""#, "")?;
+        assert_ne!(before.metadata_digest(), after.metadata_digest());
+        let before = scan_print_view("", r#"<printOptions gridLines="0"/>"#)?;
+        let after = scan_print_view("", r#"<printOptions gridLines="1"/>"#)?;
+        assert_ne!(before.metadata_digest(), after.metadata_digest());
+        Ok(())
+    }
+
+    #[test]
+    fn stored_hidden_flags_are_boolean_scoped_metadata() -> Result<()> {
+        for attribute in ["hiddenColumns", "hiddenRows"] {
+            let mut digests = Vec::new();
+            for value in ["0", "1", "false", "true"] {
+                let attributes = format!(r#"{attribute}="{value}""#);
+                let views = scan_print_view(&attributes, "")?;
+                assert!(views.qualified());
+                digests.push(views.metadata_digest());
+            }
+            assert_ne!(digests[0], digests[1]);
+            for value in ["2", "future", ""] {
+                let attributes = format!(r#"{attribute}="{value}""#);
+                assert!(!scan_print_view(&attributes, "")?.qualified());
+            }
+            let body = format!(r#"<selection {attribute}="1"/>"#);
+            assert!(!scan_print_view("", &body)?.qualified());
+            let attributes = format!(r#"r:{attribute}="1""#);
+            assert!(!scan_print_view(&attributes, "")?.qualified());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn stored_column_breaks_are_closed_print_metadata() -> Result<()> {
+        let body = r#"<colBreaks count="1" manualBreakCount="1"><brk id="9" max="1048575" man="1"/></colBreaks>"#;
+        let before = scan_print_view("", body)?;
+        let after = scan_print_view("", &body.replace("id=\"9\"", "id=\"10\""))?;
+        assert!(before.qualified() && after.qualified());
+        assert_ne!(before.metadata_digest(), after.metadata_digest());
+        for invalid in [
+            body.replace("count=\"1\"", "count=\"future\""),
+            body.replace("id=\"9\"", "id=\"-1\""),
+            body.replace("max=\"1048575\"", "max=\"1048576\""),
+            body.replace("man=\"1\"", "man=\"2\""),
+            body.replace("<brk ", "<brk future=\"1\" "),
+            body.replace("<brk ", "<brk xmlns=\"urn:unknown\" "),
+            body.replace("<brk ", "<r:brk "),
+            body.replace("</colBreaks>", "unexpected text</colBreaks>"),
+            body.replace("</colBreaks>", "<future/></colBreaks>"),
+            r#"<headerFooter><brk id="9"/></headerFooter>"#.into(),
+            r#"<extLst><brk id="9"/></extLst>"#.into(),
+            r#"<brk id="9"/>"#.into(),
+        ] {
+            assert!(
+                !scan_print_view("", &invalid)?.qualified(),
+                "Accepted {invalid}"
+            );
+        }
+        // A real active-view break must remain outside stored metadata.
+        let xml = br#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><colBreaks count="1"><brk id="9"/></colBreaks></worksheet>"#;
+        let mut reader = Reader::<32>::new(xml)?;
+        let mut views = StoredViews::default();
+        while let Some(tag) = reader.next()? {
+            assert!(!views.observe(&Event::Tag(tag))?);
+        }
+        assert!(!views.qualified());
+        Ok(())
+    }
+
     #[test]
     fn metadata_digest_retains_stored_attributes_and_namespace_context() -> Result<()> {
         let mut digests = Vec::new();
@@ -126,6 +280,9 @@ impl Default for StoredViews {
         Self {
             namespaces: BTreeMap::new(),
             scoped_icon_prefix: None,
+            inside_header_footer: false,
+            inside_footer_text: false,
+            inside_column_breaks: false,
             metadata: Sha256::new(),
             inside: false,
             present: false,
@@ -167,7 +324,8 @@ impl StoredViews {
                     Event::Text(bytes) | Event::Cdata(bytes) => bytes,
                     Event::Tag(_) => unreachable!(),
                 };
-                self.supported &= bytes.iter().all(u8::is_ascii_whitespace);
+                self.supported &=
+                    self.inside_footer_text || bytes.iter().all(u8::is_ascii_whitespace);
             }
             return Ok(self.inside);
         };
@@ -216,6 +374,15 @@ impl StoredViews {
             }
         }
         self.supported &= self.supported_tag(*tag)?;
+        if tag.depth == 3 && tag.name == b"colBreaks" {
+            self.inside_column_breaks = tag.kind == Kind::Start;
+        }
+        if tag.depth == 3 && tag.name == b"headerFooter" {
+            self.inside_header_footer = tag.kind == Kind::Start;
+        }
+        if tag.depth == 4 && self.inside_header_footer && is_footer_text(tag.name) {
+            self.inside_footer_text = tag.kind == Kind::Start;
+        }
         if tag.depth == 4 && tag.name == b"ext" && tag.kind == Kind::End {
             if let Some(prefix) = self.scoped_icon_prefix.take() {
                 self.namespaces.remove(&prefix);
@@ -228,7 +395,12 @@ impl StoredViews {
     }
 
     pub fn supported(&self) -> bool {
-        self.supported && !self.inside && self.scoped_icon_prefix.is_none()
+        self.supported
+            && !self.inside
+            && self.scoped_icon_prefix.is_none()
+            && !self.inside_header_footer
+            && !self.inside_footer_text
+            && !self.inside_column_breaks
     }
 
     pub fn qualified(&self) -> bool {
@@ -241,7 +413,12 @@ impl StoredViews {
             (2, b"customSheetView") => &[
                 b"guid",
                 b"showRuler",
+                b"showPageBreaks",
+                b"printArea",
+                b"fitToPage",
                 b"showAutoFilter",
+                b"hiddenColumns",
+                b"hiddenRows",
                 b"scale",
                 b"showFormulas",
                 b"showGridLines",
@@ -263,6 +440,17 @@ impl StoredViews {
             (3, b"pageMargins") if tag.kind == Kind::Empty => {
                 &[b"left", b"right", b"top", b"bottom", b"header", b"footer"]
             }
+            (3, b"printOptions") if tag.kind == Kind::Empty => {
+                // Stored print settings do not apply to the active sheet view.
+                // Keep their bytes in the metadata digest even when qualified.
+                &[b"horizontalCentered", b"gridLines"]
+            }
+            // These are unapplied stored print-view breaks. Preserve their
+            // metadata digest; they do not give the active grid a painted edge.
+            (3, b"colBreaks") => &[b"count", b"manualBreakCount"],
+            (4, b"brk") if self.inside_column_breaks && tag.kind == Kind::Empty => {
+                &[b"id", b"min", b"max", b"man", b"pt"]
+            }
             (3, b"pageSetup") if tag.kind == Kind::Empty => &[
                 b"paperSize",
                 b"scale",
@@ -277,12 +465,13 @@ impl StoredViews {
                 b"fitToHeight",
                 b"copies",
             ],
-            (3, b"headerFooter") if tag.kind == Kind::Empty => &[
+            (3, b"headerFooter") => &[
                 b"alignWithMargins",
                 b"differentFirst",
                 b"differentOddEven",
                 b"scaleWithDoc",
             ],
+            (4, name) if self.inside_header_footer && is_footer_text(name) => &[],
             (3, b"autoFilter") if tag.kind == Kind::Empty => &[b"ref"],
             (3, b"extLst") => &[],
             (4, b"ext") => {
@@ -318,6 +507,43 @@ impl StoredViews {
                 if !self.namespace_is(prefix, value) {
                     return Ok(false);
                 }
+            } else if matches!(tag.name, b"colBreaks" | b"brk") {
+                if !attributes.contains(&name) {
+                    return Ok(false);
+                }
+                if matches!(name, b"man" | b"pt") {
+                    if !matches!(value, b"0" | b"1" | b"false" | b"true") {
+                        return Ok(false);
+                    }
+                } else {
+                    let limit = if matches!(name, b"min" | b"max") {
+                        1_048_575
+                    } else {
+                        16_384
+                    };
+                    let number = std::str::from_utf8(value)
+                        .ok()
+                        .filter(|value| {
+                            !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit())
+                        })
+                        .and_then(|value| value.parse::<u32>().ok());
+                    if number.is_none_or(|number| number > limit) {
+                        return Ok(false);
+                    }
+                }
+            } else if attributes.contains(&name)
+                && (matches!(
+                    name,
+                    b"fitToPage"
+                        | b"showPageBreaks"
+                        | b"printArea"
+                        | b"hiddenColumns"
+                        | b"hiddenRows"
+                ) || tag.name == b"printOptions")
+            {
+                if !matches!(value, b"0" | b"1" | b"false" | b"true") {
+                    return Ok(false);
+                }
             } else if !attributes.contains(&name) {
                 let relationship = tag.name == b"pageSetup"
                     && name.strip_suffix(b":id").is_some_and(|prefix| {
@@ -346,4 +572,17 @@ impl StoredViews {
             .get(prefix)
             .is_some_and(|value| value == namespace)
     }
+}
+
+/// Text here belongs to an unapplied stored print view, never the active sheet.
+fn is_footer_text(name: &[u8]) -> bool {
+    matches!(
+        name,
+        b"oddHeader"
+            | b"oddFooter"
+            | b"evenHeader"
+            | b"evenFooter"
+            | b"firstHeader"
+            | b"firstFooter"
+    )
 }

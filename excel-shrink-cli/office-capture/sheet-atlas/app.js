@@ -1,9 +1,26 @@
 import { AtlasGallery } from './gallery.js';
+import { verifiedInputIdentity, boundValidationException, boundScopeLimitations, recordedFindingGroups, observationContextLabel,
+  comparisonWorkflowNotice } from './model.js';
 import { ComparisonView } from './comparison.js';
-import { readGzip, assetUrl, loadSheet, comparisonContext, sheetSummary, sheetEvidence, catalogCollections, reductionMatches, reviewAppearance } from './model.js';
+import {
+  readCatalog, assetUrl, loadSheet, comparisonContext, sheetSummary, sheetEvidence, inspectionCapture,
+  catalogCollections, booksMatchingReduction, reviewAppearance, reviewForComparison,
+} from './model.js';
 
 const $ = id => document.getElementById(id);
-const state = { corpus: null, selected: new Set(), book: null, sheet: null, detail: null, compare: false, token: 0 };
+// Rendering updates the address bar; keep the incoming deep link for startup.
+const initialQuery = new URLSearchParams(location.search);
+const state = {
+  corpus: null,
+  selected: new Set(),
+  book: null,
+  sheet: null,
+  detail: null,
+  compare: false,
+  range: null,
+  token: 0,
+  railMode: 'items',
+};
 let reductionFilter = { scope: 'all', min: 0, max: 100 };
 let reductionPage = 0;
 const reductionPageSize = 49;
@@ -21,7 +38,7 @@ function setTheme(light) {
   gallery?.setSelected(state.selected);
   if (state.sheet && state.detail) gallery.showSheet(state.book, state.sheet, state.detail);
 }
-setTheme(new URLSearchParams(location.search).get('theme') === 'light');
+setTheme(initialQuery.get('theme') === 'light');
 themeButton.addEventListener('click', () => setTheme(document.documentElement.dataset.theme !== 'light'));
 
 function element(tag, className, text) {
@@ -38,14 +55,23 @@ function button(text, action, className = 'explorer-item') {
 
 function collection() { return collections.find(entry => entry.value === state.corpus); }
 function matchingBooks() {
-  return (collection()?.books || []).filter(book => reductionMatches(book, reductionFilter));
+  return booksMatchingReduction(collection()?.books || [], reductionFilter);
 }
 function books() {
   const matches = matchingBooks();
   if (!catalog?.books.some(book => book.reduction)) return matches;
   return matches.slice(reductionPage * reductionPageSize, (reductionPage + 1) * reductionPageSize);
 }
-function activeVariants() { return new Set(books().flatMap(book => book.observations.map(o => o.variant))); }
+function activeVariants() {
+  const scope = state.book ? [state.book] : matchingBooks();
+  const active = new Set(scope.flatMap(book => book.observations.map(o => o.variant)));
+  for (const book of scope) {
+    const variant = book.cohort_entry?.input_identity?.variant_id;
+    if (catalog.variants.some(value => value.id === variant)
+      && verifiedInputIdentity(book, [variant])) active.add(variant);
+  }
+  return active;
+}
 function selectedVariants() {
   const active = activeVariants();
   return new Set([...state.selected].filter(id => active.has(id)));
@@ -54,8 +80,11 @@ function coverageText(book) {
   const selected = selectedVariants();
   const observations = book.observations.filter(o => selected.has(o.variant));
   const incomplete = observations.filter(o => !o.detail || !String(o.status).startsWith('completed')).length;
-  const missing = [...selected].filter(id => !observations.some(o => o.variant === id)).length;
-  return `${incomplete ? ` · ${incomplete} incomplete` : ''}${missing ? ` · ${missing} not run` : ''}`;
+  const identity = verifiedInputIdentity(book, [...selected]);
+  const missing = [...selected].filter(id => !observations.some(o => o.variant === id)
+    && identity?.variant_id !== id).length;
+  return `${incomplete ? ` · ${incomplete} incomplete` : ''}${missing ? ` · ${missing} not run` : ''}`
+    + (identity ? ' · byte-identical inputs' : '');
 }
 function summaries(book, sheet) {
   return book.observations.filter(o => state.selected.has(o.variant)).map(o => sheetSummary(o, sheet.name)).filter(Boolean);
@@ -63,19 +92,34 @@ function summaries(book, sheet) {
 function differenceCount(book, sheet) { return summaries(book, sheet).reduce((sum, s) => sum + s.differences, 0); }
 function changedSheets(book) { return book.sheets.filter(sheet => differenceCount(book, sheet) > 0).length; }
 
+function ensureBookPage(book) {
+  const index = matchingBooks().indexOf(book);
+  if (index < 0) return;
+  const page = Math.floor(index / reductionPageSize);
+  if (page === reductionPage) return;
+  reductionPage = page;
+  refreshReductionPage();
+  gallery.setBooks(books(), state.selected);
+}
+
 function overview() {
+  state.railMode = 'items';
   state.token++; state.book = null; state.sheet = null; state.detail = null; state.compare = false;
   gallery.overview(); render();
 }
 
 function openBook(book) {
+  state.railMode = 'items';
   state.token++; state.book = book; state.sheet = null; state.detail = null; state.compare = false;
+  ensureBookPage(book);
   gallery.focusBook(book); render();
 }
 
 async function openSheet(book, sheet) {
   const token = ++state.token;
+  state.railMode = 'findings';
   state.book = book; state.sheet = sheet; state.detail = null; state.compare = false;
+  ensureBookPage(book);
   gallery.focusSheet(book, sheet); render();
   $('gallery-description').textContent = 'Loading retained capture details…';
   try {
@@ -88,24 +132,27 @@ async function openSheet(book, sheet) {
   }
 }
 
-async function openFinding(book, sheet, id) {
+async function openFinding(book, sheet, id, contextIndex = 0) {
   if (state.book !== book || state.sheet !== sheet || !state.detail) {
     await openSheet(book, sheet);
   }
   if (state.book !== book || state.sheet !== sheet) return;
   const detail = state.detail;
   if (!detail) return;
-  const change = detail.changes.find(c => c.id === id) || detail.changes[0];
+  const change = inspectionCapture(detail, id);
   if (!change) { renderSidebar(); return; }
   const token = ++state.token;
-  state.compare = true; render();
+  state.compare = true;
+  state.range = change.range;
+  render();
   $('compare-title').textContent = change.label;
   $('compare-eyebrow').textContent = `${book.corpus} / ${book.name} / ${sheet.name}`;
   $('compare-description').textContent = 'Loading native captures…';
   $('comparison-host').hidden = true;
   $('comparison-host').setAttribute('aria-busy', 'true');
   try {
-    const context = await comparisonContext(detail, change, names);
+    const context = await comparisonContext(detail, change, names, contextIndex);
+    context.onSelectContext = index => openFinding(book, sheet, change.id, index);
     if (token !== state.token) return;
     if (!context.sheet.nativeCaptures.original || context.variants.length < 2) {
       comparison?.destroy();
@@ -118,12 +165,16 @@ async function openFinding(book, sheet, id) {
         $('comparison-host').replaceChildren();
         comparison = new ComparisonView($('comparison-host'), { onBack: back });
       }
-      if (book.reduction) context.review = reviewAppearance(book, sheet, sheetEvidence(summaries(book, sheet)));
+      if (contextIndex === 0) context.review = reviewForComparison(book, sheet, context);
       comparison.setContext(context);
     }
     const unavailable = [...selectedVariants()].filter(id => !context.variants.includes(id)).map(id => names[id]);
-    $('compare-description').textContent = `${change.range} · ${change.state} · Native capture pixels. Sheet geometry is recorded separately. `
+    $('compare-description').textContent = `${context.change.range} · ${change.state} · Native capture pixels. Sheet geometry is recorded separately. `
+      + (contextIndex > 0 ? `Expanded context; recorded finding ${change.range} remains retained. ` : '')
       + (unavailable.length ? `No matching retained context for ${unavailable.join(', ')}.` : '');
+    for (const limitation of boundScopeLimitations(book, sheet.name)) {
+      $('compare-description').textContent += ` ${limitation.title}. ${limitation.message}`;
+    }
   } catch (error) {
     if (token === state.token) {
       comparison?.destroy(); comparison = null;
@@ -146,12 +197,28 @@ function back() {
   else overview();
 }
 
+function syncLocation() {
+  const url = new URL(location.href);
+  const selection = {
+    collection: state.corpus,
+    book: state.book?.id,
+    sheet: state.sheet?.name,
+    range: state.compare ? state.range : null,
+  };
+  for (const [key, value] of Object.entries(selection)) {
+    if (value == null) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+
 function render() {
+  syncLocation();
   $('viewer-layout').hidden = state.compare;
   $('compare-page').hidden = !state.compare;
   $('back-button').disabled = !state.book;
-  const review = state.book?.reduction && state.sheet
-    ? reviewAppearance(state.book, state.sheet, sheetEvidence(summaries(state.book, state.sheet))) : null;
+  const review = state.book && state.sheet
+    ? reviewAppearance(state.book, state.sheet, sheetEvidence(summaries(state.book, state.sheet), state.book, [...selectedVariants()])) : null;
   const status = document.querySelector('.changes-only');
   status.textContent = review
     ? [...new Set([review.label, review.reviewLabel].filter(Boolean))].join(' · ')
@@ -169,13 +236,23 @@ function render() {
     $('gallery-description').textContent = `${state.detail.changes.length} recorded findings · ${state.detail.captures.length} retained contexts · Map shows recorded extent`;
   } else if (state.book) {
     $('gallery-description').textContent = `${state.book.sheets.length} sheets · ${changedSheets(state.book)} with recorded changes${coverageText(state.book)}`
-      + (state.book.inventory_complete ? '' : ' · Sheet inventory is unavailable');
+      + (state.book.inventory_complete ? '' : ' · Native sheet inventory not verified');
   } else {
     $('gallery-description').textContent = `${books().length} workbooks · ${books().reduce((sum, book) => sum + book.sheets.length, 0)} sheets · ${catalog.variants.length} recorded variants`;
     if (collection().missing.length) {
       $('gallery-description').textContent += ` · ${collection().missing.length} collection members unavailable`;
     }
   }
+  const observationViews = state.detail
+    ? state.detail.observationContexts.map(context => context.view)
+    : (state.book?.observations || [])
+      .filter(observation => selectedVariants().has(observation.variant))
+      .map(observation => observation.observation_view);
+  const contextLabels = [...new Set(observationViews.map(observationContextLabel).filter(Boolean))];
+  const contextNotice = $('observation-context');
+  contextNotice.hidden = contextLabels.length === 0;
+  contextNotice.textContent = contextLabels.join(' · ');
+  contextNotice.title = 'These are separately recorded views. The workbook inventory retains stored visibility. No retained image is implied when no capture was selected.';
   if (!state.book && !matchingBooks().length && catalog.books.some(book => book.reduction)) {
     $('gallery-title').textContent = 'No workbooks match this filter';
     $('gallery-description').textContent = 'Adjust the reduction percentage or measurement.';
@@ -187,6 +264,9 @@ function render() {
 
 function renderSidebar() {
   const list = $('explorer-list'); list.replaceChildren();
+  $('rail-items').textContent = state.book ? 'Sheets' : 'Workbooks';
+  $('rail-items').setAttribute('aria-pressed', String(state.railMode === 'items'));
+  $('rail-findings').setAttribute('aria-pressed', String(state.railMode === 'findings'));
   const producer = state.book?.reduction?.producer;
   if (producer) {
     const provenance = element('details', 'atlas-planning');
@@ -200,17 +280,42 @@ function renderSidebar() {
     }
     list.append(provenance);
   }
-  const exception = state.book?.cohort_entry?.validation_exception;
-  if (state.book?.reduction?.candidate_sha256
-      && exception?.candidate_sha256 === state.book.reduction.candidate_sha256) {
+  const identityProof = verifiedInputIdentity(state.book, [...selectedVariants()]);
+  if (identityProof) {
     const notice = element('section', 'atlas-status');
-    notice.append(element('strong', '', 'Validation incomplete'));
-    notice.append(element('p', '', exception.reason));
+    notice.append(element('strong', '', 'Input packages byte-identical'));
+    notice.append(element('p', '', 'This identity proof is not a paired pixel observation.'));
+    notice.append(element('p', '', identityProof.native_original_opening_and_rebuild_verified === true
+      ? 'Native original opening and full rebuild verified.'
+      : 'Native original opening and rebuild have not been verified.'));
+    list.append(notice);
+  }
+  const exception = boundValidationException(state.book);
+  if (exception) {
+    const notice = element('section', 'atlas-status');
+    notice.append(element('strong', '', exception.title || 'Validation incomplete'));
+    notice.append(element('p', '', exception.message));
+    list.append(notice);
+  }
+  const workflow = comparisonWorkflowNotice(state.book);
+  if (workflow) {
+    const notice = element('section', 'atlas-status');
+    notice.append(element('strong', '', workflow.title));
+    notice.append(element('p', '', workflow.message));
+    list.append(notice);
+  }
+  for (const limitation of boundScopeLimitations(state.book, state.sheet?.name)) {
+    const notice = element('section', 'atlas-status');
+    notice.append(element('strong', '', limitation.title));
+    notice.append(element('p', '', limitation.message));
     list.append(notice);
   }
   if (state.sheet && state.detail) {
     $('rail-title').textContent = 'Recorded findings';
     $('rail-count').textContent = state.detail.changes.length;
+    const review = reviewAppearance(state.book, state.sheet,
+      sheetEvidence(summaries(state.book, state.sheet), state.book, [...selectedVariants()]));
+    appendReviewExplanation(list, review);
     for (const change of state.detail.changes) {
       list.append(button(`${names[change.variant]} · ${change.label}`, () => openFinding(state.book, state.sheet, change.id)));
     }
@@ -224,6 +329,26 @@ function renderSidebar() {
       }
       if (!String(observation.status).startsWith('completed')) list.append(element('p', 'atlas-status', `${names[observation.variant]} · ${observation.status}`));
     }
+  } else if (state.railMode === 'findings') {
+    const scope = state.book ? [state.book] : matchingBooks();
+    const groups = recordedFindingGroups(scope, state.selected);
+    $('rail-title').textContent = 'Recorded findings';
+    $('rail-count').textContent = groups.reduce((sum, group) => sum + group.count, 0);
+    list.append(element('p', 'atlas-capture-note', state.book
+      ? 'Worksheets with recorded differences in this workbook.'
+      : 'Across all pages of the current collection and reduction filter.'));
+    for (const { book, sheet, count } of groups) {
+      const item = button('', () => openFinding(book, sheet));
+      item.dataset.changed = true;
+      item.append(element('strong', 'atlas-item-title', state.book ? sheet.name : book.name));
+      item.append(element('small', '', state.book
+        ? `${count} findings`
+        : `${sheet.name} · ${count} findings`));
+      list.append(item);
+    }
+    if (!groups.length) {
+      list.append(element('p', 'atlas-capture-note', 'No recorded visual differences for this selection.'));
+    }
   } else if (state.book) {
     $('rail-title').textContent = 'All sheets'; $('rail-count').textContent = state.book.sheets.length;
     for (const sheet of state.book.sheets) {
@@ -231,8 +356,15 @@ function renderSidebar() {
       const count = differenceCount(state.book, sheet);
       item.dataset.changed = count > 0;
       item.append(element('small', '', `${count} findings · ${sheet.state}`)); list.append(item);
-      const evidence = sheetEvidence(summaries(state.book, sheet));
+      const evidence = sheetEvidence(summaries(state.book, sheet), state.book, [...selectedVariants()]);
       item.append(element('small', '', evidence.label));
+      const review = reviewAppearance(state.book, sheet, evidence);
+      if (!['unchanged', 'unavailable', 'review_required'].includes(review.category)) {
+        item.append(element('small', '', `${review.label} · ${review.reviewLabel}`));
+      }
+      for (const indicator of review.secondaryIndicators) {
+        item.append(element('small', '', `Also: ${indicator.label}`));
+      }
       if (evidence.indirect) item.append(element('small', '', 'I · Conditional-formatting dependency candidate'));
       if (evidence.conservative) item.append(element('small', '', 'F · Conservative rule capture'));
       if (evidence.drawingFallback) item.append(element('small', '', 'D · Conservative drawing bounds'));
@@ -254,6 +386,16 @@ function renderSidebar() {
   }
 }
 
+function appendReviewExplanation(list, review) {
+  for (const indicator of review.secondaryIndicators) {
+    const label = element('p', 'atlas-capture-note', `Also: ${indicator.label}`);
+    label.style.borderLeft = `3px solid ${indicator.edge}`;
+    label.style.paddingLeft = '8px';
+    list.append(label);
+  }
+  if (review.note) list.append(element('p', 'atlas-capture-note', review.note));
+}
+
 function appendPlanningDetails(list, observation) {
   const summary = observation.sheets?.[state.sheet.name];
   if (!summary) return;
@@ -269,6 +411,7 @@ function appendPlanningDetails(list, observation) {
       ['skipped_outside_content', 'Excluded outside content'],
       ['clipped_to_content', 'Clipped to content'],
       ['background_tail_sampling', 'Uniform background tail sampling'],
+      ['solid_empty_row_tail_excluded', 'Cell-free solid-background tail bounded'],
       ['cf_blank_tail_excluded', 'Conditional-formatting blank tail excluded'],
       ['inactive_list_validation_extensions', 'Inactive extended list-validation metadata qualified'],
       ['inactive_standard_list_validations', 'Inactive standard list-validation metadata qualified'],
@@ -325,6 +468,9 @@ function corpusChanged() {
 
 function attachReductionControls() {
   if (!catalog.books.some(book => book.reduction)) return;
+  const unionCohort = catalog.selection_policy?.metric === 'maximum_known_relative_workbook_reduction';
+  const defaultScope = unionCohort ? 'workbook' : 'either';
+  if (unionCohort) reductionFilter = { scope: 'workbook', min: 50, max: 100 };
   const controls = element('section', 'reduction-controls');
   controls.setAttribute('aria-label', 'Reduction filter');
   const scopeLabel = element('label', '', 'Reduction measured per ');
@@ -332,14 +478,15 @@ function attachReductionControls() {
   scope.setAttribute('aria-label', 'Reduction measurement');
   for (const [value, text] of [
     ['all', 'All selected workbooks'],
-    ['either', 'Workbook or any worksheet'],
-    ['workbook', 'Workbook payload bytes'],
-    ['worksheet', 'Worksheet XML bytes'],
+    ['either', unionCohort ? 'Workbook union or SheetShrink worksheet' : 'Workbook or any worksheet'],
+    ['workbook', unionCohort ? 'Maximum: SheetShrink / Check Performance' : 'Workbook payload bytes'],
+    ['worksheet', unionCohort ? 'SheetShrink worksheet XML bytes' : 'Worksheet XML bytes'],
   ]) {
     const option = element('option', '', text);
     option.value = value;
     scope.append(option);
   }
+  scope.value = reductionFilter.scope;
   scopeLabel.append(scope);
   const minimumLabel = element('label', '', 'Minimum reduction ');
   const minimum = element('input');
@@ -347,9 +494,9 @@ function attachReductionControls() {
   minimum.min = '0';
   minimum.max = '100';
   minimum.step = '0.1';
-  minimum.value = '0';
+  minimum.value = String(reductionFilter.min);
   minimum.setAttribute('aria-label', 'Minimum reduction percent');
-  const value = element('output', '', '0%');
+  const value = element('output', '', `${reductionFilter.min}%`);
   minimumLabel.append(minimum, value);
   const presets = element('div', 'reduction-presets');
   const pageStatus = element('output');
@@ -385,14 +532,14 @@ function attachReductionControls() {
     refresh();
   });
   minimum.addEventListener('input', () => {
-    if (scope.value === 'all') scope.value = 'either';
+    if (scope.value === 'all') scope.value = defaultScope;
     reductionFilter = { scope: scope.value, min: Number(minimum.value), max: 100 };
     clearPresets();
     refresh();
   });
   for (const [text, min, max, exclusiveMin, exclusiveMax] of definitions) {
     const preset = button(text, () => {
-      if (scope.value === 'all') scope.value = 'either';
+      if (scope.value === 'all') scope.value = defaultScope;
       reductionFilter = { scope: scope.value, min, max, exclusiveMin, exclusiveMax };
       minimum.value = String(min);
       clearPresets();
@@ -403,8 +550,13 @@ function attachReductionControls() {
     presets.append(preset);
   }
   const stages = new Set(catalog.books.map(book => book.cohort_entry?.selection_stage).filter(Boolean));
-  const cohortScope = element('span', 'reduction-cohort', stages.size === 1 && stages.has('over95')
-    ? 'Stage 1 · over 95% in workbook or any worksheet' : 'Filters apply to the current report cohort');
+  let cohortLabel = 'Filters apply to the current report cohort';
+  if (unionCohort) {
+    cohortLabel = 'Selected cohort: at least 50% reduction by either tool; workbook filters use their known maximum';
+  } else if (stages.size === 1 && stages.has('over95')) {
+    cohortLabel = 'Stage 1 · over 95% in workbook or any worksheet';
+  }
+  const cohortScope = element('span', 'reduction-cohort', cohortLabel);
   controls.append(cohortScope, scopeLabel, minimumLabel, presets, previousPage, pageStatus, nextPage);
   $('workspace').before(controls);
 }
@@ -425,8 +577,15 @@ function attachControls() {
   });
   $('pane-toggle').addEventListener('click', () => $('viewer-layout').classList.toggle('pane-collapsed'));
   $('help-button').addEventListener('click', () => $('help-dialog').showModal());
-  $('rail-items').addEventListener('click', () => state.book && !state.sheet ? renderSidebar() : state.book ? openBook(state.book) : overview());
-  $('rail-findings').addEventListener('click', renderSidebar);
+  $('rail-items').addEventListener('click', () => {
+    state.railMode = 'items';
+    if (state.sheet) openBook(state.book);
+    else renderSidebar();
+  });
+  $('rail-findings').addEventListener('click', () => {
+    state.railMode = 'findings';
+    renderSidebar();
+  });
   document.querySelectorAll('[data-fullscreen]').forEach(control => control.addEventListener('click', async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
     else try { await $('workspace').requestFullscreen(); }
@@ -438,7 +597,7 @@ function attachControls() {
 }
 
 async function start() {
-  catalog = await readGzip('atlas-data/catalog.json.gz');
+  catalog = await readCatalog();
   if (catalog.schema !== 1) throw new Error('Unsupported atlas schema.');
   if (catalog.storage) {
     $('aspect-status').textContent = `~${Math.ceil(catalog.storage.bytes_before_index / 1_000_000)} MB export package`
@@ -485,7 +644,7 @@ async function start() {
   attachControls();
   attachReductionControls();
   if (!collections.length) { $('gallery-title').textContent = 'No recorded workbooks'; return; }
-  const query = new URLSearchParams(location.search);
+  const query = initialQuery;
   if (collections.some(entry => entry.value === query.get('collection'))) {
     $('corpus-select').value = query.get('collection');
   }
@@ -508,7 +667,7 @@ async function start() {
 
   await openSheet(book, sheet);
   if (state.book !== book || state.sheet !== sheet) return;
-  const finding = state.detail?.changes.find(entry => entry.range === query.get('range'));
+  const finding = state.detail?.captures.find(entry => entry.range === query.get('range'));
   if (finding) await openFinding(book, sheet, finding.id);
 }
 

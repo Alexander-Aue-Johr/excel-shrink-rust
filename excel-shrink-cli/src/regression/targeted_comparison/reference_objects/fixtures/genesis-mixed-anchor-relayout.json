@@ -1,0 +1,782 @@
+[
+  {
+    "area": {
+      "cell": "A1:L18",
+      "sheet": "GENESIS-Online"
+    },
+    "embedded_content_frames": [],
+    "geometries": [
+      {
+        "height": 543.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 1022.25
+      }
+    ],
+    "icon_frames": [],
+    "inventory": {
+      "checksum_tiles": 0,
+      "elapsed_ms": 2.799999997019768,
+      "objects": [
+        {
+          "geometry": {
+            "height": 235.5,
+            "left": 486.75,
+            "top": 115.5,
+            "width": 430.308818897638
+          },
+          "kind": "Image",
+          "name": "Grafik 5",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 60,
+            "left": 612.000078740158,
+            "top": 401.249921259842,
+            "width": 153.749921259843
+          },
+          "kind": "GeometricShape",
+          "name": "Textfeld 6",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 65.9558267716535,
+            "left": 672,
+            "top": 340.014566929134,
+            "width": 33
+          },
+          "kind": "GeometricShape",
+          "name": "Pfeil nach oben 7",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 4.0588188976378,
+            "left": 679.764645669291,
+            "top": 403.014803149606,
+            "width": 18.0883464566929
+          },
+          "kind": "GeometricShape",
+          "name": "Rechteck 8",
+          "rotation": 0
+        }
+      ],
+      "ok": true,
+      "operation_timing": {
+        "client": {
+          "office_operation_ms": 2.799999997019768
+        },
+        "elapsed_ms": 13
+      },
+      "pane_resources": {
+        "active_batch_pixels": 0,
+        "active_batch_tiles": 0,
+        "geometry_cache_entries": 0,
+        "geometry_rows": 0,
+        "js_heap_limit_bytes": 4395630592,
+        "js_heap_used_bytes": 6698249,
+        "last_command_timing": {
+          "capture_ms": 0,
+          "capture_syncs": 0,
+          "command_id": "targeted-3",
+          "execution_ms": 2.799999997019768,
+          "finish_image_ms": 0,
+          "hash_ms": 0,
+          "kind": "diagnosis",
+          "max_capture_batch_tiles": 0,
+          "peak_pending_encoded_bytes": 0,
+          "pipeline_overlap_count": 0,
+          "upload_ms": 0
+        },
+        "peak_pending_encoded_bytes": 0,
+        "pending_encoded_bytes": 0,
+        "pending_png_characters": 0,
+        "pipeline_overlap_count": 0,
+        "retained_capture_plans": 0,
+        "retained_image_bytes": 0,
+        "retained_image_tiles": 0,
+        "retained_tiles": 0,
+        "script_evaluations": 1,
+        "targeted_progress": {
+          "command_id": "targeted-2",
+          "stage": "workbook_saved",
+          "updated_unix_ms": 1797899752367
+        }
+      },
+      "timings": {
+        "capture_ms": 0,
+        "capture_syncs": 0,
+        "execution_ms": 2.799999997019768,
+        "finish_image_ms": 0,
+        "hash_ms": 0,
+        "job_wait_ms": 46212.59999999404,
+        "max_capture_batch_tiles": 0,
+        "peak_pending_encoded_bytes": 0,
+        "pipeline_overlap_count": 0,
+        "upload_ms": 0
+      },
+      "timings_ms": {
+        "office_operation_ms": 2.799999997019768
+      },
+      "uploaded_images": 0
+    },
+    "lane": "O",
+    "line_frames": [],
+    "measured_range_expansion_steps": 0,
+    "mixed_static_frames": [
+      {
+        "anchor_last_column": 11,
+        "anchor_last_row": 12,
+        "geometry": {
+          "height": 235.5,
+          "left": 486.75,
+          "top": 96.0,
+          "width": 430.3088188976378
+        },
+        "image_relationship": "rId1",
+        "kind": "picture",
+        "name": "Grafik 5",
+        "padding_points": 2.0,
+        "shape_id": 6
+      },
+      {
+        "anchor_last_column": 8,
+        "anchor_last_row": 16,
+        "geometry": {
+          "height": 60.0,
+          "left": 612.0000787401575,
+          "top": 381.7499212598425,
+          "width": 153.74992125984252
+        },
+        "image_relationship": null,
+        "kind": "clipped_rectangle",
+        "name": "Textfeld 6",
+        "padding_points": 6.0,
+        "shape_id": 7
+      },
+      {
+        "anchor_last_column": 7,
+        "anchor_last_row": 14,
+        "geometry": {
+          "height": 65.95582677165355,
+          "left": 672.0,
+          "top": 320.5145669291339,
+          "width": 33.0
+        },
+        "image_relationship": null,
+        "kind": "clipped_up_arrow",
+        "name": "Pfeil nach oben 7",
+        "padding_points": 6.0,
+        "shape_id": 8
+      },
+      {
+        "anchor_last_column": 7,
+        "anchor_last_row": 14,
+        "geometry": {
+          "height": 4.058818897637796,
+          "left": 679.7646456692913,
+          "top": 383.5148031496063,
+          "width": 18.088346456692914
+        },
+        "image_relationship": null,
+        "kind": "clipped_rectangle",
+        "name": "Rechteck 8",
+        "padding_points": 3.5,
+        "shape_id": 9
+      }
+    ],
+    "note_frames": [],
+    "picture_frames": [],
+    "qualified": false,
+    "reason": "Native mixed object geometry differs from closed metadata",
+    "sheet": "GENESIS-Online",
+    "workbook_sha256": "0abc90a952decb85fed243d2a8b82d21c0c3307c2b26d76ced804d9b01e73d84"
+  },
+  {
+    "area": {
+      "cell": "A1:L24",
+      "sheet": "GENESIS-Online"
+    },
+    "embedded_content_frames": [],
+    "geometries": [
+      {
+        "height": 377.25,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 1022.25
+      }
+    ],
+    "icon_frames": [],
+    "inventory": {
+      "checksum_tiles": 0,
+      "elapsed_ms": 2.700000002980232,
+      "objects": [
+        {
+          "geometry": {
+            "height": 235.5,
+            "left": 486.75,
+            "top": 115.5,
+            "width": 430.308818897638
+          },
+          "kind": "Image",
+          "name": "Grafik 5",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 21.75,
+            "left": 612.000078740158,
+            "top": 248.249921259843,
+            "width": 153.749921259843
+          },
+          "kind": "GeometricShape",
+          "name": "Textfeld 6",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 37.4558267716535,
+            "left": 672,
+            "top": 212.514566929134,
+            "width": 33
+          },
+          "kind": "GeometricShape",
+          "name": "Pfeil nach oben 7",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 0,
+            "left": 679.764645669291,
+            "top": 250.014803149606,
+            "width": 18.0883464566929
+          },
+          "kind": "GeometricShape",
+          "name": "Rechteck 8",
+          "rotation": 0
+        }
+      ],
+      "ok": true,
+      "operation_timing": {
+        "client": {
+          "office_operation_ms": 2.700000002980232
+        },
+        "elapsed_ms": 11
+      },
+      "pane_resources": {
+        "active_batch_pixels": 0,
+        "active_batch_tiles": 0,
+        "geometry_cache_entries": 0,
+        "geometry_rows": 0,
+        "js_heap_limit_bytes": 4395630592,
+        "js_heap_used_bytes": 6778084,
+        "last_command_timing": {
+          "capture_ms": 0,
+          "capture_syncs": 0,
+          "command_id": "targeted-3",
+          "execution_ms": 2.700000002980232,
+          "finish_image_ms": 0,
+          "hash_ms": 0,
+          "kind": "diagnosis",
+          "max_capture_batch_tiles": 0,
+          "peak_pending_encoded_bytes": 0,
+          "pipeline_overlap_count": 0,
+          "upload_ms": 0
+        },
+        "peak_pending_encoded_bytes": 0,
+        "pending_encoded_bytes": 0,
+        "pending_png_characters": 0,
+        "pipeline_overlap_count": 0,
+        "retained_capture_plans": 0,
+        "retained_image_bytes": 0,
+        "retained_image_tiles": 0,
+        "retained_tiles": 0,
+        "script_evaluations": 1,
+        "targeted_progress": {
+          "command_id": "targeted-2",
+          "stage": "workbook_saved",
+          "updated_unix_ms": 1797899752956
+        }
+      },
+      "timings": {
+        "capture_ms": 0,
+        "capture_syncs": 0,
+        "execution_ms": 2.700000002980232,
+        "finish_image_ms": 0,
+        "hash_ms": 0,
+        "job_wait_ms": 46018.70000000298,
+        "max_capture_batch_tiles": 0,
+        "peak_pending_encoded_bytes": 0,
+        "pipeline_overlap_count": 0,
+        "upload_ms": 0
+      },
+      "timings_ms": {
+        "office_operation_ms": 2.700000002980232
+      },
+      "uploaded_images": 0
+    },
+    "lane": "SD",
+    "line_frames": [],
+    "measured_range_expansion_steps": 0,
+    "mixed_static_frames": [
+      {
+        "anchor_last_column": 11,
+        "anchor_last_row": 22,
+        "geometry": {
+          "height": 235.5,
+          "left": 486.75,
+          "top": 96.0,
+          "width": 430.3088188976378
+        },
+        "image_relationship": "rId1",
+        "kind": "picture",
+        "name": "Grafik 5",
+        "padding_points": 2.0,
+        "shape_id": 6
+      },
+      {
+        "anchor_last_column": 8,
+        "anchor_last_row": 16,
+        "geometry": {
+          "height": 60.0,
+          "left": 612.0000787401575,
+          "top": 381.7499212598425,
+          "width": 153.74992125984252
+        },
+        "image_relationship": null,
+        "kind": "clipped_rectangle",
+        "name": "Textfeld 6",
+        "padding_points": 6.0,
+        "shape_id": 7
+      },
+      {
+        "anchor_last_column": 7,
+        "anchor_last_row": 14,
+        "geometry": {
+          "height": 65.95582677165355,
+          "left": 672.0,
+          "top": 320.5145669291339,
+          "width": 33.0
+        },
+        "image_relationship": null,
+        "kind": "clipped_up_arrow",
+        "name": "Pfeil nach oben 7",
+        "padding_points": 6.0,
+        "shape_id": 8
+      },
+      {
+        "anchor_last_column": 7,
+        "anchor_last_row": 14,
+        "geometry": {
+          "height": 4.058818897637796,
+          "left": 679.7646456692913,
+          "top": 383.5148031496063,
+          "width": 18.088346456692914
+        },
+        "image_relationship": null,
+        "kind": "clipped_rectangle",
+        "name": "Rechteck 8",
+        "padding_points": 3.5,
+        "shape_id": 9
+      }
+    ],
+    "note_frames": [],
+    "picture_frames": [],
+    "qualified": false,
+    "reason": "Native mixed object geometry differs from closed metadata",
+    "sheet": "GENESIS-Online",
+    "workbook_sha256": "77b75d23db72d1f191ab2725f1fda49edc3446ddb2be347c58c9e6ead66201a0"
+  },
+  {
+    "area": {
+      "cell": "A1:L18",
+      "sheet": "GENESIS-Online"
+    },
+    "embedded_content_frames": [],
+    "geometries": [
+      {
+        "height": 543.0,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 1022.25
+      }
+    ],
+    "icon_frames": [],
+    "inventory": {
+      "checksum_tiles": 0,
+      "elapsed_ms": 11.899999991059303,
+      "objects": [
+        {
+          "geometry": {
+            "height": 235.5,
+            "left": 486.75,
+            "top": 115.5,
+            "width": 430.308818897638
+          },
+          "kind": "Image",
+          "name": "Grafik 5",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 60,
+            "left": 612.000078740158,
+            "top": 401.249921259842,
+            "width": 153.749921259843
+          },
+          "kind": "GeometricShape",
+          "name": "Textfeld 6",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 65.9558267716535,
+            "left": 672,
+            "top": 340.014566929134,
+            "width": 33
+          },
+          "kind": "GeometricShape",
+          "name": "Pfeil nach oben 7",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 4.0588188976378,
+            "left": 679.764645669291,
+            "top": 403.014803149606,
+            "width": 18.0883464566929
+          },
+          "kind": "GeometricShape",
+          "name": "Rechteck 8",
+          "rotation": 0
+        }
+      ],
+      "ok": true,
+      "operation_timing": {
+        "client": {
+          "office_operation_ms": 11.899999991059303
+        },
+        "elapsed_ms": 23
+      },
+      "pane_resources": {
+        "active_batch_pixels": 0,
+        "active_batch_tiles": 0,
+        "geometry_cache_entries": 0,
+        "geometry_rows": 0,
+        "js_heap_limit_bytes": 4395630592,
+        "js_heap_used_bytes": 6961025,
+        "last_command_timing": {
+          "capture_ms": 0,
+          "capture_syncs": 0,
+          "command_id": "targeted-6",
+          "execution_ms": 11.899999991059303,
+          "finish_image_ms": 0,
+          "hash_ms": 0,
+          "kind": "diagnosis",
+          "max_capture_batch_tiles": 0,
+          "peak_pending_encoded_bytes": 0,
+          "pipeline_overlap_count": 0,
+          "upload_ms": 0
+        },
+        "peak_pending_encoded_bytes": 0,
+        "pending_encoded_bytes": 0,
+        "pending_png_characters": 0,
+        "pipeline_overlap_count": 0,
+        "retained_capture_plans": 0,
+        "retained_image_bytes": 0,
+        "retained_image_tiles": 0,
+        "retained_tiles": 0,
+        "script_evaluations": 1,
+        "targeted_progress": {
+          "command_id": "targeted-5",
+          "stage": "workbook_saved",
+          "updated_unix_ms": 1797899800123
+        }
+      },
+      "timings": {
+        "capture_ms": 0,
+        "capture_syncs": 0,
+        "execution_ms": 11.899999991059303,
+        "finish_image_ms": 0,
+        "hash_ms": 0,
+        "job_wait_ms": 1688,
+        "max_capture_batch_tiles": 0,
+        "peak_pending_encoded_bytes": 0,
+        "pipeline_overlap_count": 0,
+        "upload_ms": 0
+      },
+      "timings_ms": {
+        "office_operation_ms": 11.899999991059303
+      },
+      "uploaded_images": 0
+    },
+    "lane": "OR",
+    "line_frames": [],
+    "measured_range_expansion_steps": 0,
+    "mixed_static_frames": [
+      {
+        "anchor_last_column": 11,
+        "anchor_last_row": 12,
+        "geometry": {
+          "height": 235.5,
+          "left": 486.75,
+          "top": 96.0,
+          "width": 430.3088188976378
+        },
+        "image_relationship": "rId1",
+        "kind": "picture",
+        "name": "Grafik 5",
+        "padding_points": 2.0,
+        "shape_id": 6
+      },
+      {
+        "anchor_last_column": 8,
+        "anchor_last_row": 16,
+        "geometry": {
+          "height": 60.0,
+          "left": 612.0000787401575,
+          "top": 381.7499212598425,
+          "width": 153.74992125984252
+        },
+        "image_relationship": null,
+        "kind": "clipped_rectangle",
+        "name": "Textfeld 6",
+        "padding_points": 6.0,
+        "shape_id": 7
+      },
+      {
+        "anchor_last_column": 7,
+        "anchor_last_row": 14,
+        "geometry": {
+          "height": 65.95582677165355,
+          "left": 672.0,
+          "top": 320.5145669291339,
+          "width": 33.0
+        },
+        "image_relationship": null,
+        "kind": "clipped_up_arrow",
+        "name": "Pfeil nach oben 7",
+        "padding_points": 6.0,
+        "shape_id": 8
+      },
+      {
+        "anchor_last_column": 7,
+        "anchor_last_row": 14,
+        "geometry": {
+          "height": 4.058818897637796,
+          "left": 679.7646456692913,
+          "top": 383.5148031496063,
+          "width": 18.088346456692914
+        },
+        "image_relationship": null,
+        "kind": "clipped_rectangle",
+        "name": "Rechteck 8",
+        "padding_points": 3.5,
+        "shape_id": 9
+      }
+    ],
+    "note_frames": [],
+    "picture_frames": [],
+    "qualified": false,
+    "reason": "Native mixed object geometry differs from closed metadata",
+    "sheet": "GENESIS-Online",
+    "workbook_sha256": "d09d1a7d53fe9550919bf798e34ea0a1ac65eb3599805432529f15f7233c3a35"
+  },
+  {
+    "area": {
+      "cell": "A1:L24",
+      "sheet": "GENESIS-Online"
+    },
+    "embedded_content_frames": [],
+    "geometries": [
+      {
+        "height": 377.25,
+        "left": 0.0,
+        "top": 0.0,
+        "width": 1022.25
+      }
+    ],
+    "icon_frames": [],
+    "inventory": {
+      "checksum_tiles": 0,
+      "elapsed_ms": 20.100000008940697,
+      "objects": [
+        {
+          "geometry": {
+            "height": 235.5,
+            "left": 486.75,
+            "top": 115.5,
+            "width": 430.308818897638
+          },
+          "kind": "Image",
+          "name": "Grafik 5",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 21.75,
+            "left": 612.000078740158,
+            "top": 248.249921259843,
+            "width": 153.749921259843
+          },
+          "kind": "GeometricShape",
+          "name": "Textfeld 6",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 37.4558267716535,
+            "left": 672,
+            "top": 212.514566929134,
+            "width": 33
+          },
+          "kind": "GeometricShape",
+          "name": "Pfeil nach oben 7",
+          "rotation": 0
+        },
+        {
+          "geometry": {
+            "height": 0,
+            "left": 679.764645669291,
+            "top": 250.014803149606,
+            "width": 18.0883464566929
+          },
+          "kind": "GeometricShape",
+          "name": "Rechteck 8",
+          "rotation": 0
+        }
+      ],
+      "ok": true,
+      "operation_timing": {
+        "client": {
+          "office_operation_ms": 20
+        },
+        "elapsed_ms": 29
+      },
+      "pane_resources": {
+        "active_batch_pixels": 0,
+        "active_batch_tiles": 0,
+        "geometry_cache_entries": 0,
+        "geometry_rows": 0,
+        "js_heap_limit_bytes": 4395630592,
+        "js_heap_used_bytes": 7030807,
+        "last_command_timing": {
+          "capture_ms": 0,
+          "capture_syncs": 0,
+          "command_id": "targeted-6",
+          "execution_ms": 20.100000008940697,
+          "finish_image_ms": 0,
+          "hash_ms": 0,
+          "kind": "diagnosis",
+          "max_capture_batch_tiles": 0,
+          "peak_pending_encoded_bytes": 0,
+          "pipeline_overlap_count": 0,
+          "upload_ms": 0
+        },
+        "peak_pending_encoded_bytes": 0,
+        "pending_encoded_bytes": 0,
+        "pending_png_characters": 0,
+        "pipeline_overlap_count": 0,
+        "retained_capture_plans": 0,
+        "retained_image_bytes": 0,
+        "retained_image_tiles": 0,
+        "retained_tiles": 0,
+        "script_evaluations": 1,
+        "targeted_progress": {
+          "command_id": "targeted-5",
+          "stage": "workbook_saved",
+          "updated_unix_ms": 1797899802499
+        }
+      },
+      "timings": {
+        "capture_ms": 0,
+        "capture_syncs": 0,
+        "execution_ms": 20.100000008940697,
+        "finish_image_ms": 0,
+        "hash_ms": 0,
+        "job_wait_ms": 1011.8999999910592,
+        "max_capture_batch_tiles": 0,
+        "peak_pending_encoded_bytes": 0,
+        "pipeline_overlap_count": 0,
+        "upload_ms": 0
+      },
+      "timings_ms": {
+        "office_operation_ms": 20
+      },
+      "uploaded_images": 0
+    },
+    "lane": "SDR",
+    "line_frames": [],
+    "measured_range_expansion_steps": 0,
+    "mixed_static_frames": [
+      {
+        "anchor_last_column": 11,
+        "anchor_last_row": 22,
+        "geometry": {
+          "height": 235.5,
+          "left": 486.75,
+          "top": 96.0,
+          "width": 430.3088188976378
+        },
+        "image_relationship": "rId1",
+        "kind": "picture",
+        "name": "Grafik 5",
+        "padding_points": 2.0,
+        "shape_id": 6
+      },
+      {
+        "anchor_last_column": 8,
+        "anchor_last_row": 16,
+        "geometry": {
+          "height": 60.0,
+          "left": 612.0000787401575,
+          "top": 381.7499212598425,
+          "width": 153.74992125984252
+        },
+        "image_relationship": null,
+        "kind": "clipped_rectangle",
+        "name": "Textfeld 6",
+        "padding_points": 6.0,
+        "shape_id": 7
+      },
+      {
+        "anchor_last_column": 7,
+        "anchor_last_row": 14,
+        "geometry": {
+          "height": 65.95582677165355,
+          "left": 672.0,
+          "top": 320.5145669291339,
+          "width": 33.0
+        },
+        "image_relationship": null,
+        "kind": "clipped_up_arrow",
+        "name": "Pfeil nach oben 7",
+        "padding_points": 6.0,
+        "shape_id": 8
+      },
+      {
+        "anchor_last_column": 7,
+        "anchor_last_row": 14,
+        "geometry": {
+          "height": 4.058818897637796,
+          "left": 679.7646456692913,
+          "top": 383.5148031496063,
+          "width": 18.088346456692914
+        },
+        "image_relationship": null,
+        "kind": "clipped_rectangle",
+        "name": "Rechteck 8",
+        "padding_points": 3.5,
+        "shape_id": 9
+      }
+    ],
+    "note_frames": [],
+    "picture_frames": [],
+    "qualified": false,
+    "reason": "Native mixed object geometry differs from closed metadata",
+    "sheet": "GENESIS-Online",
+    "workbook_sha256": "b9567a098745ca41673e6f141a1b037b94215d35ebd674e7bc8bba611071b6f7"
+  }
+]

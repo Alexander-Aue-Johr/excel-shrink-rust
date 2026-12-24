@@ -11,6 +11,15 @@ const CSS = `
 .scv{--scv-panel:var(--panel,#15242c);--scv-text:var(--text,#e8f0ed);--scv-muted:var(--muted,#9db0b5);--scv-line:var(--line,#344a54);height:100%;min-height:300px;min-width:0;display:flex;flex-direction:column;gap:12px;color:var(--scv-text);font-family:Inter,'Segoe UI',Arial,sans-serif;box-sizing:border-box}
 .scv *{box-sizing:border-box}.scv button,.scv input{font:inherit}.scv button{cursor:pointer;color:inherit}
 .scv-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;flex:none;min-height:36px}
+.scv-context-select {
+  max-width: min(100%, 340px);
+  padding: 6px;
+  border: 1px solid var(--scv-line);
+  border-radius: 5px;
+  background: var(--scv-panel);
+  color: var(--scv-text);
+  font: inherit;
+}
 .scv-switch{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--scv-line);border-radius:7px;background:var(--scv-panel)}
 .scv-switch button{border:0;border-radius:4px;background:transparent;padding:7px 11px;color:var(--scv-muted);font-size:12px;white-space:nowrap}
 .scv-switch button[aria-pressed=true]{background:#36534e;color:#f0f7f3}
@@ -25,6 +34,11 @@ const CSS = `
 .scv-pane-head{height:66px;min-height:66px;display:flex;flex-direction:column;justify-content:center;padding:7px 12px;gap:3px;overflow:hidden;border-bottom:1px solid var(--scv-line)}
 .scv-pane-head[data-outcome=equal]{background:#234d40;color:#e0f5e8;border-color:#638f7e}
 .scv-pane-head[data-outcome=different]{background:#5a3039;color:#ffe5e8;border-color:#a4646d}
+.scv-pane-head[data-outcome=equal] .scv-pane-note,
+.scv-pane-head[data-outcome=different] .scv-pane-note {
+  color: inherit;
+  opacity: .9;
+}
 .scv-pane-head[data-review-pattern=horizontal] {
   background-image: repeating-linear-gradient(0deg, transparent 0 7px, rgba(149,97,24,.12) 7px 8px);
 }
@@ -92,6 +106,23 @@ export function difference(a, b, stride, overlapWidth, overlapHeight) {
     }
   }
   return mask;
+}
+
+// Visible ink in an unpaired capture extent must remain navigable. Inspect
+// actual image bounds only; opaque-white and transparent display padding do not
+// introduce a difference mask of their own.
+export function markExteriorInk(mask, pixels, stride, width, height, sharedWidth, sharedHeight) {
+  for (let row = 0; row < height; row++) {
+    const firstColumn = row < sharedHeight ? sharedWidth : 0;
+    for (let column = firstColumn; column < width; column++) {
+      const index = row * stride + column;
+      const pixel = index * 4;
+      const alpha = pixels[pixel + 3];
+      const white = pixels[pixel] === 255 && pixels[pixel + 1] === 255
+        && pixels[pixel + 2] === 255 && alpha === 255;
+      if (alpha !== 0 && !white) mask[index] = 1;
+    }
+  }
 }
 
 function contextFor(sheet, change) {
@@ -237,7 +268,11 @@ export class ComparisonView {
     this.position = el('span', 'scv-position', '–');
     this.position.setAttribute('aria-live', 'polite');
     this.navigation.append(this.previousButton, this.position, this.nextButton);
-    this.toolbar.append(modes, groupLabel, pulseLabel, this.navigation);
+    this.contextSelector = el('select', 'scv-context-select');
+    this.contextSelector.setAttribute('aria-label', 'Retained capture context');
+    this.contextSelector.addEventListener('change', () => this.onSelectContext?.(Number(this.contextSelector.value)));
+    this.contextSelector.hidden = true;
+    this.toolbar.append(modes, groupLabel, pulseLabel, this.contextSelector, this.navigation);
     this.grid = el('div', 'scv-grid');
     this.footer = el('div', 'scv-footer');
     this.rangeLabel = el('span'); this.scopeLabel = el('span');
@@ -245,11 +280,22 @@ export class ComparisonView {
     this.root.append(this.toolbar, this.grid, this.footer);
   }
 
-  setContext({ sheet, change, variants, changes, names, notes, outcomes, review, motion = true }) {
+  setContext({ sheet, change, variants, changes, names, notes, outcomes, review,
+    contextOptions = [], contextIndex = 0, onSelectContext, preserveRecordedFocus = false, motion = true }) {
+    const previousFocus = this.change?.id === change?.id ? this.zoomRegion : null;
+    this.contextFocus = preserveRecordedFocus ? previousFocus : null;
     Object.assign(NAMES, names || {});
     this.review = review;
     this.notes = notes || {};
     this.outcomes = outcomes || {};
+    this.onSelectContext = onSelectContext;
+    this.contextSelector.replaceChildren(...contextOptions.map((label, index) => {
+      const option = el('option', '', label);
+      option.value = String(index);
+      return option;
+    }));
+    this.contextSelector.value = String(contextIndex);
+    this.contextSelector.hidden = contextOptions.length < 2;
     if (this.destroyed) return;
     this.sheet = sheet;
     this.changes = Array.isArray(changes) ? changes : (sheet?.changes || []);
@@ -302,6 +348,14 @@ export class ComparisonView {
       const overlapWidth = Math.min(w, originalCapture?.naturalWidth ?? w, candidateCapture?.naturalWidth ?? w);
       const overlapHeight = Math.min(h, originalCapture?.naturalHeight ?? h, candidateCapture?.naturalHeight ?? h);
       item.mask = difference(original.pixels, item.pixels, w, overlapWidth, overlapHeight);
+      if (originalCapture && candidateCapture) {
+        markExteriorInk(item.mask, original.pixels, w,
+          Math.min(w, originalCapture.naturalWidth), Math.min(h, originalCapture.naturalHeight),
+          overlapWidth, overlapHeight);
+        markExteriorInk(item.mask, item.pixels, w,
+          Math.min(w, candidateCapture.naturalWidth), Math.min(h, candidateCapture.naturalHeight),
+          overlapWidth, overlapHeight);
+      }
       for (let i = 0; i < item.mask.length; i++) this.unionMask[i] |= item.mask[i];
       const equal = this.pixelGroups.find(group => samePixels(group.image.pixels, item.pixels));
       if (equal) equal.variants.push(item.variant);
@@ -320,6 +374,13 @@ export class ComparisonView {
   _zoomRegion() {
     if (this.change.native && this.differentPixels) {
       return nativeZoomRegion(this.unionMask, this.region.w, this.region.h);
+    }
+    if (this.contextFocus) {
+      const w = Math.min(this.contextFocus.w, this.region.w);
+      const h = Math.min(this.contextFocus.h, this.region.h);
+      return { w, h,
+        x: Math.max(this.region.x, Math.min(this.contextFocus.x, this.region.x + this.region.w - w)),
+        y: Math.max(this.region.y, Math.min(this.contextFocus.y, this.region.y + this.region.h - h)) };
     }
     const clipped = intersect(this.change, this.region);
     const w = Math.max(1, Math.min(this.region.w, Math.min(360, clipped.w + 36)));
@@ -360,7 +421,9 @@ export class ComparisonView {
       const evidenceNotes = group.variants.map(id => this.notes[id]).filter(Boolean);
       if (evidenceNotes.length) note += ' · ' + [...new Set(evidenceNotes)].join(' / ');
       if (outcome === 'different' && this.review) {
-        note = [...new Set([this.review.label, this.review.reviewLabel].filter(Boolean))].join(' · ');
+        const secondaryLabels = (this.review.secondaryIndicators || []).map(indicator => indicator.label);
+        note = [...new Set([this.review.label, this.review.reviewLabel, ...secondaryLabels].filter(Boolean))].join(' · ');
+        header.title = [note, this.review.note].filter(Boolean).join('\n');
       }
       header.append(names, el('div', 'scv-pane-note', note));
       const stage = el('div', 'scv-stage');

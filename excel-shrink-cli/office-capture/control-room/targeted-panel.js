@@ -2,9 +2,10 @@ import { createProcessIcon } from './process-icon-shader.js';
 import { liveStatus } from './live-status.js';
 import { createSignalMonitor } from './signal-monitor.js';
 import { createClipboardButton } from './inspection-clipboard.js';
+import { createOpeningComparison } from './opening-comparison.js';
 import { createProcessMetrics } from './process-metrics.js';
 import { createRegionList } from './region-inspection.js';
-import { acceptComparison, captureProgress, comparisonFinished, comparisonPresentation, heartbeatRow, phaseComplete, processCards } from './targeted-model.js';
+import { acceptComparison, captureProgress, checklistView, comparisonFinished, comparisonPresentation, heartbeatRow, phaseComplete, processCards } from './targeted-model.js';
 
 const node = (tag, className, text) => {
   const element = document.createElement(tag);
@@ -55,7 +56,7 @@ function createLaneCard() {
       const work = captureProgress(lane);
       if (work.known) { progress.max = Math.max(1, work.total); progress.value = work.done; }
       else progress.removeAttribute('value');
-      progressText.textContent = lane.lifecycle === 'unavailable' ? 'Check Performance was not run.' : work.text;
+      progressText.textContent = work.text;
       progress.hidden = ['unavailable', 'skipped'].includes(lane.lifecycle);
       progressText.hidden = lane.lifecycle === 'skipped';
       signals.element.hidden = ['unavailable', 'skipped'].includes(lane.lifecycle);
@@ -128,7 +129,8 @@ function createFlowDiagram() {
         const item = cells.get(`${lane.id}/${column.id}`);
         const status = lane.steps?.[column.id] || (lane.lifecycle === 'unavailable' ? 'unavailable' : 'pending');
         item.cell.dataset.step = status;
-        item.cell.title = `${lane.label} · ${status}: ${(status === 'skipped' && lane.decision_note) || item.description}`;
+        item.cell.title = `${lane.label} · ${status}: ${item.description}\n`
+          + (lane.step_details?.[column.id] || (status === 'skipped' && lane.decision_note) || '');
         item.check.checked = status === 'done';
         item.check.indeterminate = status === 'running' || status === 'skipped' || status === 'unavailable';
         item.check.setAttribute('aria-checked', status === 'done' ? 'true' : status === 'running' ? 'mixed' : 'false');
@@ -152,20 +154,23 @@ function createComparisonCard() {
   const regions = createRegionList(() => groupId);
   const copy = createClipboardButton(() => groupId, copyNotice);
   heading.append(copy);
+  const opening = createOpeningComparison();
   const lanes = node('div', 'targeted-lanes');
   const flow = createFlowDiagram();
   const controls = node('p', 'targeted-controls-explanation',
     'Rebuild Original and Default in their existing Excel processes, then compare selected regions and all charts. '
-    + 'Optional Check Performance is rebuilt and compared against rebuilt Original. Pre-rebuild XML controls remain available for follow-up.');
+    + 'Pre-rebuild XML controls remain available for follow-up.');
   const legend = node('p', 'targeted-flow-legend', '☑ Done · ◩ Running · □ Pending · muted − Not performed / unavailable. Hover a column or checkbox for its purpose.');
-  root.append(heading, explanation, error, copyNotice, lanes, regions, flow.element, legend, controls);
+  root.append(heading, explanation, error, copyNotice, opening.element, lanes, regions, flow.element, legend, controls);
   const laneViews = new Map();
   return {
     element: root,
     update(comparison, connected) {
+      opening.update(comparison);
+      const display = checklistView(comparison);
       const candidateLabel = comparison.candidate_label || 'Default';
       controls.textContent = `Rebuild Original and ${candidateLabel} in their existing Excel processes, then compare selected regions and all charts. `
-        + 'Optional Check Performance is rebuilt and compared against rebuilt Original. Pre-rebuild XML controls remain available for follow-up.';
+        + 'Pre-rebuild XML controls remain available for follow-up.';
       const parts = String(comparison.report_directory || '').split(/[\\/]+/);
       const evidence = parts.lastIndexOf('evidence');
       groupId = evidence >= 0 && /^[a-f0-9]{20}$/.test(parts[evidence + 1]) ? parts[evidence + 1] : null;
@@ -177,9 +182,7 @@ function createComparisonCard() {
       const count = comparison.candidate_count;
       const selection = count == null ? 'Discovering candidate regions'
         : `${count} candidate regions · shared candidate regions per retained state`;
-      const performanceEnabled = comparison.lanes.some(lane => lane.id === 'CP' && !['unavailable', 'skipped'].includes(lane.lifecycle));
-      const performanceStatus = comparison.report?.check_performance || (performanceEnabled ? 'enabled' : 'not run');
-      explanation.textContent = `${selection}. Limited candidate coverage. Check Performance: ${performanceStatus.replaceAll('_', ' ')}.`;
+      explanation.textContent = `${selection}. Limited candidate coverage.`;
       if (comparison.report?.chart_comparisons != null) {
         explanation.textContent += ` Charts: ${comparison.report.chart_comparisons} comparisons · ${comparison.report.chart_differences} differences.`;
         if (comparison.report.chart_dependency_exclusions) {
@@ -192,7 +195,8 @@ function createComparisonCard() {
       error.textContent = comparison.error || '';
       error.hidden = !comparison.error;
       root.title = (comparison.report?.limitations || []).join('\n');
-      const processLanes = processCards(comparison.lanes, candidateLabel);
+      const processLanes = processCards(comparison.lanes, candidateLabel)
+        .filter(lane => !['CP', 'CPR'].includes(lane.id));
       const ids = new Set(processLanes.map(lane => lane.id));
       for (const [id, view] of laneViews) if (!ids.has(id)) { view.destroy(); laneViews.delete(id); }
       for (const lane of processLanes) {
@@ -201,7 +205,7 @@ function createComparisonCard() {
         }
         laneViews.get(lane.id).update(comparison, lane, connected);
       }
-      flow.update(comparison);
+      flow.update(display);
       if (finished && comparison.report?.before_differences != null) {
         const report = comparison.report;
         outcome.textContent += report.input_identity?.status === 'identical'
@@ -213,17 +217,6 @@ function createComparisonCard() {
         outcome.textContent += report.original_recalc_drift == null
           ? ' · Original rebuild not performed'
           : ` · Original rebuild drift: ${report.original_recalc_drift}`;
-        if (comparison.report.check_performance_differences != null) {
-          outcome.textContent += ` · ${comparison.report.check_performance_differences} Check Performance differences`;
-        }
-        if (comparison.report.check_performance_cache?.status === 'hit') {
-          outcome.textContent += ' · Check Performance from cache (historical generation measurements)';
-        } else if (comparison.report.check_performance_cache?.status === 'generated') {
-          outcome.textContent += ' · Check Performance artifacts cached';
-        }
-        if (comparison.report.check_performance_cache?.warning) {
-          outcome.textContent += ' · Cache warning (see report)';
-        }
       }
     },
     destroy() { for (const view of laneViews.values()) view.destroy(); root.remove(); },

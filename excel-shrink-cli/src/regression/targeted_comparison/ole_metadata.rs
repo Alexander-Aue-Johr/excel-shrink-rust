@@ -17,12 +17,44 @@ use std::{
 use zip::ZipArchive;
 
 mod correspondence;
+mod chart_frames;
+pub(super) use chart_frames::{read as chart_frames, Frame as ChartFrame};
 mod drawing_lines;
+mod drawing_style_bounds;
+mod drawing_connector_bounds;
+mod drawing_pictures;
+mod mixed_static_frames;
+mod static_text_bounds;
+mod mixed_static_package;
+pub(super) use mixed_static_package::read as mixed_static_frames;
 mod icon_frame;
+mod form_buttons;
+pub(super) use form_buttons::{read_external_button_note_package, ExternalButtonNotePackage};
+mod legacy_controls;
+pub(super) use legacy_controls::package::{read as selection_control_package, Package as SelectionControlPackage};
+pub(super) use legacy_controls::native::{required_envelope as required_selection_control_envelope, validate as validate_selection_control_sheet};
+mod passive_sharepoint_metadata;
+mod empty_external_cache;
+mod empty_external_cache_graph;
+mod mixed_button_note_vml;
+mod package_parts;
+pub(super) use form_buttons::{read_package as form_button_frames, PackageFrame as FormButtonFrame};
 mod legacy_notes;
+mod passive_cell_hyperlinks;
 pub(super) use legacy_notes::{read as note_frames, Frame as NoteFrame};
+pub(super) use legacy_notes::read_with_pictures as mixed_picture_note_frames;
+pub(super) use legacy_notes::require_picture_sheet;
 pub(super) use drawing_lines::Frame as LineFrame;
-pub(super) use icon_frame::{read as icon_frames, Frame as IconFrame};
+pub(super) use drawing_pictures::Frame as PictureFrame;
+pub(super) use mixed_static_frames::{Frame as MixedStaticFrame, FrameKind as MixedStaticFrameKind};
+
+#[cfg(test)]
+pub(super) fn mixed_static_test_frames() -> Vec<MixedStaticFrame> {
+    mixed_static_frames::read(include_bytes!("ole_metadata/fixtures/genesis-mixed-drawing.xml")).unwrap()
+}
+#[cfg(test)]
+pub(super) use drawing_lines::FrameKind;
+pub(super) use icon_frame::{read as icon_frames, read_embedded_content as embedded_content_frames, Frame as PreviewFrame};
 pub(super) mod namespaces;
 mod representations;
 mod vml_geometry;
@@ -52,14 +84,60 @@ pub(super) fn line_frames(path: &Path, sheet: &str) -> Result<Vec<LineFrame>> {
     Ok(frames)
 }
 
+/// Picture metadata is not sufficient by itself to exclude any capture area.
+/// The caller must also qualify worksheet relationships and native object bounds.
+pub(super) fn picture_frames(path: &Path, sheet: &str) -> Result<Vec<PictureFrame>> {
+    let mut archive = ZipArchive::new(File::open(path)?)?;
+    let part = formula_worksheet_parts(&mut archive)?.into_iter()
+        .find_map(|(name, part)| (name == sheet).then_some(part))
+        .context("Picture worksheet missing")?;
+    let relationships = read_relationships(&mut archive, &part)?;
+    let drawings: Vec<_> = relationships.values()
+        .filter(|relation| relation.kind.ends_with("/drawing")).collect();
+    ensure!(drawings.len() == 1, "Expected one picture drawing");
+    let drawing = drawings[0];
+    ensure!(!drawing.external
+        && drawing.kind == "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"
+        && drawing.element_namespace.as_deref() == Some("http://schemas.openxmlformats.org/package/2006/relationships"),
+        "Unsupported picture drawing relationship");
+    let image_relationships = read_relationships(&mut archive, &drawing.target)?;
+    let mut bytes = Vec::new();
+    {
+        let mut entry = archive.by_name(&drawing.target)?;
+        ensure!(entry.size() <= 1024 * 1024, "Oversized picture drawing");
+        entry.read_to_end(&mut bytes)?;
+    }
+    let frames = drawing_pictures::read(&bytes)?;
+    let used: BTreeSet<_> = frames.iter().map(|frame| frame.image_relationship.as_str()).collect();
+    ensure!(used.len() == image_relationships.len()
+        && image_relationships.keys().all(|id| used.contains(id.as_str())),
+        "Unmatched picture drawing relationships");
+    for relation in image_relationships.values() {
+        ensure!(!relation.external
+            && relation.kind == "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+            && relation.element_namespace.as_deref() == Some("http://schemas.openxmlformats.org/package/2006/relationships"),
+            "Unsupported picture image relationship");
+        let entry = archive.by_name(&relation.target)?;
+        ensure!(entry.size() > 0, "Empty picture image part");
+    }
+    Ok(frames)
+}
+
 #[derive(Debug, Default, Serialize)]
 pub(super) struct Catalogue {
     worksheet_part: String,
     namespaces: BTreeMap<String, BTreeSet<String>>,
     objects: Vec<Object>,
+    form_controls: Vec<Object>,
     relationships: BTreeMap<String, Relationship>,
     representations: Vec<representations::Representation>,
     correspondence: Vec<correspondence::Observation>,
+}
+
+impl Catalogue {
+    pub(super) fn has_form_controls(&self) -> bool {
+        !self.form_controls.is_empty()
+    }
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -99,6 +177,19 @@ fn attributes(bytes: &[u8]) -> Result<BTreeMap<String, String>> {
 
 /// Stream the worksheet body and retain only OLE records and their small anchor fields.
 fn objects(input: impl Read) -> Result<(Vec<Object>, BTreeMap<String, BTreeSet<String>>)> {
+    object_records(input, b"oleObject", b"objectPr")
+}
+
+/// Observe form controls separately: an observation never qualifies an Unsupported shape.
+fn form_controls(input: impl Read) -> Result<(Vec<Object>, BTreeMap<String, BTreeSet<String>>)> {
+    object_records(input, b"control", b"controlPr")
+}
+
+fn object_records(
+    input: impl Read,
+    element: &[u8],
+    properties_element: &[u8],
+) -> Result<(Vec<Object>, BTreeMap<String, BTreeSet<String>>)> {
     let mut result = Vec::<Object>::new();
     let mut namespaces = BTreeMap::<String, BTreeSet<String>>::new();
     let mut active = None;
@@ -131,7 +222,7 @@ fn objects(input: impl Read) -> Result<(Vec<Object>, BTreeMap<String, BTreeSet<S
                         }
                     }
                 }
-                if tag.local() == b"oleObject" {
+                if tag.local() == element {
                     if tag.kind == Kind::End {
                         active = None;
                     } else {
@@ -161,7 +252,7 @@ fn objects(input: impl Read) -> Result<(Vec<Object>, BTreeMap<String, BTreeSet<S
                         .push(attributes(tag.attrs)?);
                 }
                 match tag.local() {
-                    b"objectPr" if tag.kind != Kind::End => {
+                    name if name == properties_element && tag.kind != Kind::End => {
                         ensure!(object.properties.is_none(), "Multiple OLE property records");
                         object.properties = Some(attributes(tag.attrs)?);
                     }
@@ -285,12 +376,15 @@ pub(super) fn inspect(path: &Path, sheet: &str) -> Result<Catalogue> {
         .find_map(|(name, part)| (name == sheet).then_some(part))
         .context("OLE metadata worksheet missing")?;
     let mut relationships = read_relationships(&mut archive, &part)?;
+    let (form_controls, control_namespaces) = form_controls(archive.by_name(&part)?)?;
     if !relationships
         .values()
         .any(|relationship| relationship.kind.ends_with("/oleObject"))
     {
         return Ok(Catalogue {
             worksheet_part: part,
+            form_controls,
+            namespaces: control_namespaces,
             ..Default::default()
         });
     }
@@ -319,6 +413,7 @@ pub(super) fn inspect(path: &Path, sheet: &str) -> Result<Catalogue> {
         worksheet_part: part,
         namespaces,
         objects,
+        form_controls,
         relationships,
         representations,
         correspondence,
@@ -355,6 +450,48 @@ fn hash_local_parts(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn form_control_observations_keep_identity_properties_and_anchor_separate_from_ole() -> Result<()> {
+        let xml = br#"<worksheet xmlns="main" xmlns:r="relationships" xmlns:xdr="drawing"><controls><control shapeId="7180" name="Button 12" r:id="button"><controlPr macro="[0]!Unexecuted" unknown="retained"><anchor><from><xdr:row>9</xdr:row><xdr:col>4</xdr:col></from><to><xdr:row>10</xdr:row><xdr:col>4</xdr:col></to></anchor></controlPr></control></controls><oleObject shapeId="99" r:id="embedded"/></worksheet>"#;
+        let (controls, _) = form_controls(xml.as_slice())?;
+        let (ole, _) = objects(xml.as_slice())?;
+        assert_eq!(controls.len(), 1);
+        assert_eq!(ole.len(), 1);
+        assert_eq!(controls[0].attributes["name"], "Button 12");
+        assert_eq!(controls[0].attributes["shapeId"], "7180");
+        assert_eq!(controls[0].properties.as_ref().unwrap()["macro"], "[0]!Unexecuted");
+        assert_eq!(controls[0].properties.as_ref().unwrap()["unknown"], "retained");
+        assert_eq!(controls[0].anchor["from.row"], 9);
+        assert_eq!(controls[0].anchor["to.row"], 10);
+        assert_eq!(ole[0].attributes["shapeId"], "99");
+        let serialized = serde_json::to_value(&controls[0])?;
+        assert_eq!(serialized["element_namespaces"]["control"][0], "main");
+        Ok(())
+    }
+
+    #[test]
+    fn form_control_observations_preserve_foreign_namespaces_instead_of_qualifying_them() -> Result<()> {
+        let xml = br#"<worksheet xmlns="main" xmlns:r="relationships"><controls><control xmlns="foreign" name="Button" r:id="button"><controlPr xmlns:r="foreign-rel" r:id="other"/></control></controls></worksheet>"#;
+        let (controls, _) = form_controls(xml.as_slice())?;
+        assert_eq!(controls.len(), 1);
+        assert_eq!(controls[0].resolved_namespaces.element_namespaces["control"],
+            BTreeSet::from([Some("foreign".into())]));
+        assert_eq!(controls[0].resolved_namespaces.relationship_namespaces,
+            BTreeSet::from([Some("relationships".into()), Some("foreign-rel".into())]));
+        Ok(())
+    }
+
+    #[test]
+    fn ambiguous_form_control_observations_remain_errors() {
+        for xml in [
+            "<worksheet><control><control/></control></worksheet>",
+            "<worksheet><control><controlPr/><controlPr/></control></worksheet>",
+            "<worksheet><control><anchor><from><row>1</row><row>2</row></from></anchor></control></worksheet>",
+        ] {
+            assert!(form_controls(xml.as_bytes()).is_err(), "{xml}");
+        }
+    }
 
     #[test]
     #[ignore = "Requires XML_DIAG_LEFT and XML_DIAG_OUTPUT for retained drawing qualification"]

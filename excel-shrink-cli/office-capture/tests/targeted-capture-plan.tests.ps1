@@ -19,6 +19,18 @@ try {
     }
     [IO.File]::WriteAllText($path, '{"version":1,"stage":"after_geometry_partition","total":0}')
     if ($null -ne (Get-TargetedFullGridPlanFailure $path)) { throw 'An unrelated plan stage was rejected.' }
+    foreach ($guard in @('single_image_or_fail', 'unknown', $null)) {
+        $header = @{version=2;stage='before_geometry_partition';total=1}
+        if ($null -ne $guard) { $header.full_grid_geometry_guard = $guard }
+        [IO.File]::WriteAllLines($path, @(
+            ($header | ConvertTo-Json -Compress),
+            (@{sheet='Data';range='A1:XFD1048576'} | ConvertTo-Json -Compress)
+        ))
+        $failure = Get-TargetedFullGridPlanFailure $path
+        if ($guard -eq 'single_image_or_fail') {
+            if ($null -ne $failure) { throw 'Measured single-image guard was not delegated.' }
+        } elseif ($null -eq $failure) { throw 'An unguarded full-grid plan was accepted.' }
+    }
     'Targeted full-grid plan tests passed.'
 } finally {
     $resolved = [IO.Path]::GetFullPath($root)
