@@ -8,6 +8,8 @@ function galleryFixture() {
     entries: new Map(),
     selected: new Set(),
     host: { clientWidth: 1200, clientHeight: 800 },
+    camera: { aspect: 1.5, updateProjectionMatrix() {} },
+    renderer: { sizes: [], setSize(width, height) { this.sizes.push([width, height]); } },
     mode: 'webgl',
     clears: 0,
     additions: 0,
@@ -26,6 +28,7 @@ function galleryFixture() {
     },
     setMode() {},
     setBooks: AtlasGallery.prototype.setBooks,
+    resize: AtlasGallery.prototype.resize,
   };
 }
 
@@ -85,4 +88,38 @@ test('selection-only repaint also retains an independent variant snapshot', () =
   AtlasGallery.prototype.setSelected.call(gallery, selected);
   selected.clear();
   assert.deepEqual([...gallery.selected], ['SheetShrink']);
+});
+
+test('changing collection while the comparison hides the gallery keeps a finite overview', () => {
+  const gallery = galleryFixture();
+  gallery.setBooks(books(), new Set(['SheetShrink']));
+  const visibleSpan = gallery.home.span;
+
+  gallery.host.clientWidth = 0;
+  gallery.host.clientHeight = 0;
+  gallery.resize();
+  gallery.setBooks(books(), new Set(['SheetShrink']));
+
+  assert.equal(gallery.home.span, visibleSpan);
+  assert.ok(Number.isFinite(gallery.view.span));
+  assert.ok(Number.isFinite(gallery.target.span));
+});
+
+test('hidden resize preserves projection and rendering resumes with the visible viewport', () => {
+  const gallery = galleryFixture();
+  gallery.host.clientWidth = 0;
+  gallery.host.clientHeight = 0;
+
+  gallery.resize();
+
+  assert.equal(gallery.camera.aspect, 1.5);
+  assert.deepEqual(gallery.renderer.sizes, []);
+
+  gallery.host.clientWidth = 900;
+  gallery.host.clientHeight = 300;
+  gallery.resize();
+
+  assert.equal(gallery.camera.aspect, 3);
+  assert.deepEqual(gallery.renderer.sizes, [[900, 300]]);
+  assert.equal(gallery.needsRender, true);
 });

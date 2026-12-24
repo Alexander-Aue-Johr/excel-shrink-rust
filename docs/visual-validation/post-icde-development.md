@@ -42,8 +42,10 @@ are assigned only after the actual researcher's review.
 The separate private Atlas084 snapshot contains the 1,763 selected workbook
 identities and 3,663 retained report observations. Independent checks verified
 report projections, image hashes, local links, module syntax and sampled HTTP
-responses. Actual browser interaction remains unverified. These checks do not
-close the remaining Check Performance scope or assign researcher reviews.
+responses. Sampled browser checks also exercised finding markers, image pairs,
+filters, paging and both renderers. A hidden-gallery resize regression found
+during those checks is fixed. These checks do not close the remaining Check
+Performance scope or assign researcher reviews.
 
 The snapshot is available for local inspection and has not been published. Its
 roughly 3.08 GB logical export exceeds the existing single-site Pages budget.

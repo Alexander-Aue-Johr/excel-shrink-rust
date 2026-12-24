@@ -8,6 +8,12 @@ const GAP = .12;
 const OVERVIEW_TEXTURE_WIDTH = 64;
 const FOCUSED_TEXTURE_WIDTH = 256;
 
+function viewportAspect(host, camera) {
+  // Comparison pages hide the gallery; retain its last visible projection.
+  return host.clientWidth > 0 && host.clientHeight > 0
+    ? host.clientWidth / host.clientHeight : camera.aspect;
+}
+
 export function bookLayout(books) {
   const columns = Math.max(1, Math.min(7, Math.ceil(Math.sqrt(books.length))));
   const layouts = books.map(book => {
@@ -121,7 +127,7 @@ export class AtlasGallery {
     this.selected = new Set(selected);
     const layout = bookLayout(books);
     for (const item of layout.layouts) this.addBook(item);
-    const aspect = this.host.clientWidth / Math.max(1, this.host.clientHeight);
+    const aspect = viewportAspect(this.host, this.camera);
     this.home = { x: 0, y: 0, span: Math.max(layout.height, layout.width / aspect) * 1.12 };
     this.focus = null;
     this.target = { ...this.home };
@@ -315,7 +321,7 @@ export class AtlasGallery {
     const item = this.bookEntries.get(book.id);
     if (!item) return;
     this.focus = { book: book.id };
-    const aspect = this.host.clientWidth / Math.max(1, this.host.clientHeight);
+    const aspect = viewportAspect(this.host, this.camera);
     this.target = { x: item.x, y: item.y, span: Math.max(item.height, item.width / aspect) * 1.16 };
     this.enrichBook(book.id);
     this.updateFlatFocus();
@@ -391,7 +397,7 @@ export class AtlasGallery {
     const extent = result.attachments[0];
     const width = entry.scale * (1 + (extent?.placement === 'right' ? extent.widthRatio : 0));
     const height = CARD_HEIGHT * entry.scale * (1 + (extent?.placement === 'bottom' ? extent.heightRatio : 0));
-    const aspect = this.host.clientWidth / Math.max(1, this.host.clientHeight);
+    const aspect = viewportAspect(this.host, this.camera);
     this.target = { x: entry.x + (width - entry.scale) / 2, y: entry.y - (height - CARD_HEIGHT * entry.scale) / 2,
       span: Math.max(height, width / aspect) * 1.35 };
     this.updateFlatFocus();
@@ -449,8 +455,9 @@ export class AtlasGallery {
   }
 
   resize() {
+    const width = this.host.clientWidth, height = this.host.clientHeight;
+    if (width <= 0 || height <= 0) return;
     this.needsRender = true;
-    const width = this.host.clientWidth, height = Math.max(1, this.host.clientHeight);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
     this.renderer?.setSize(width, height);
   }
