@@ -314,6 +314,48 @@ test('review markings require an explicit researcher decision for the current ca
   assert.equal(reviewAppearance({}, { name: 'Data' }, { captures: 0, differences: 0 }).category, 'unavailable');
 });
 
+test('a researcher can clear a source-bound finding without inventing its cause', () => {
+  const source = 'c'.repeat(64);
+  const book = {
+    reduction: { candidate_sha256: 'a'.repeat(64) },
+    observations: [{ variant: 'sheetshrink', report_sha256: source,
+      sheets: { Data: { differences: 1 } } }],
+    review: { candidate_sha256: 'a'.repeat(64), sheets: { Data: {
+      category: 'no_regression', review_status: 'researcher_reviewed',
+      source_report_sha256: source,
+    } } },
+  };
+  const evidence = { differences: 1, captures: 1, selectedVariantIds: ['sheetshrink'] };
+  const appearance = reviewAppearance(book, { name: 'Data' }, evidence);
+  assert.equal(appearance.category, 'no_regression');
+  assert.equal(appearance.reviewLabel, 'Researcher reviewed');
+  assert.match(appearance.label, /cause unclassified/);
+  book.observations[0].report_sha256 = 'd'.repeat(64);
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).category, 'review_required');
+  book.observations[0].report_sha256 = source;
+  book.review.sheets.Data.review_status = 'visual_review_required';
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).category, 'review_required');
+});
+
+test('one researcher decision covers only the explicitly reviewed source reports', () => {
+  const first = 'c'.repeat(64), second = 'd'.repeat(64);
+  const annotation = { category: 'rendering', review_status: 'researcher_reviewed',
+    source_report_sha256: first, source_report_sha256s: [first, second] };
+  const book = {
+    reduction: { candidate_sha256: 'a'.repeat(64) },
+    observations: [first, second].map(report_sha256 => ({ variant: 'sheetshrink',
+      report_sha256, sheets: { Data: { differences: 1 } } })),
+    review: { candidate_sha256: 'a'.repeat(64), sheets: { Data: annotation } },
+  };
+  const evidence = { differences: 2, captures: 2, selectedVariantIds: ['sheetshrink'] };
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).reviewLabel, 'Researcher reviewed');
+  book.observations[1].report_sha256 = 'e'.repeat(64);
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).reviewLabel, 'Visual review required');
+  book.observations[1].report_sha256 = second;
+  annotation.source_report_sha256s = [first, second, second];
+  assert.equal(reviewAppearance(book, { name: 'Data' }, evidence).reviewLabel, 'Visual review required');
+});
+
 
 test('deterministic exclusions require a complete observation and an exhaustive exclusion receipt', () => {
   const observation = {
@@ -957,4 +999,24 @@ test('loaded capture contexts carry their own report identity into the compariso
   } finally {
     globalThis.fetch = savedFetch;
   }
+});
+
+test('controlled revalidation remains distinct from researcher review and binds its source', () => {
+  const book = bookWithMixedAssessment();
+  const annotation = book.review.sheets.Target;
+  Object.assign(annotation, {category: 'not_reproduced', review_status: 'controlled_revalidation',
+    control_equality_verified: true, control_report_sha256: 'd'.repeat(64)});
+  const evidence = {differences: 1, captures: 2, selectedVariantIds: ['tool']};
+  const appearance = () => reviewAppearance(book, {name: 'Target'}, evidence);
+  assert.equal(appearance().category, 'not_reproduced');
+  assert.equal(appearance().reviewLabel, 'Controlled revalidation');
+  annotation.control_equality_verified = false;
+  assert.equal(appearance().category, 'review_required');
+  annotation.control_equality_verified = true;
+  annotation.control_report_sha256 = 'invalid';
+  assert.equal(appearance().category, 'review_required');
+  annotation.control_report_sha256 = 'd'.repeat(64);
+  book.observations[0].report_sha256 = 'e'.repeat(64);
+  assert.equal(appearance().category, 'review_required');
+  assert.equal(appearance().reviewLabel, 'Visual review required');
 });

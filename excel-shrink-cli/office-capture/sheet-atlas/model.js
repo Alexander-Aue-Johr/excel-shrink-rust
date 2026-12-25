@@ -664,6 +664,10 @@ export function reductionMatches(book, filter) {
 function annotationMatchesSelectedSources(annotation, book, sheet, evidence) {
   const source = annotation?.source_report_sha256;
   if (typeof source !== 'string' || !/^[a-f0-9]{64}$/.test(source)) return false;
+  const sources = annotation.source_report_sha256s ?? [source];
+  if (!Array.isArray(sources) || !sources.length || sources.length > 512
+    || !sources.includes(source) || new Set(sources).size !== sources.length
+    || !sources.every(value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value))) return false;
   const selected = new Set(evidence.selectedVariantIds || []);
   const relevant = [];
   for (const observation of book.observations || []) {
@@ -682,7 +686,7 @@ function annotationMatchesSelectedSources(annotation, book, sheet, evidence) {
     if (includesSheet) relevant.push(observation);
   }
   if (!relevant.length) return false;
-  if (relevant.every(observation => observation.report_sha256 === source)) return true;
+  if (relevant.every(observation => sources.includes(observation.report_sha256))) return true;
   if (!(evidence.differences > 0)) return false;
   // An identified report with zero recorded differences adds no finding to
   // review. Unknown identities/counts or additional differing sources do.
@@ -694,7 +698,7 @@ function annotationMatchesSelectedSources(annotation, book, sheet, evidence) {
   });
   if (!identifiedCounts) return false;
   const differing = relevant.filter(observation => observation.sheets[sheet.name].differences > 0);
-  return differing.length > 0 && differing.every(observation => observation.report_sha256 === source);
+  return differing.length > 0 && differing.every(observation => sources.includes(observation.report_sha256));
 }
 
 export function reviewAppearance(book, sheet, evidence) {
@@ -708,9 +712,15 @@ export function reviewAppearance(book, sheet, evidence) {
   const annotation = book.observations == null || sourceMatches
     ? candidateAnnotation : null;
   const reviewed = annotation?.review_status === 'researcher_reviewed';
+  const revalidated = annotation?.review_status === 'controlled_revalidation'
+    && annotation.category === 'not_reproduced'
+    && annotation.control_equality_verified === true
+    && /^[a-f0-9]{64}$/.test(annotation.control_report_sha256 || '');
   let category = evidence.differences ? 'review_required' : evidence.captures ? 'unchanged' : 'unavailable';
-  if (reviewed && ['regression', 'rendering', 'volatile', 'empty_clip'].includes(annotation.category)) {
+  if (reviewed && ['regression', 'rendering', 'volatile', 'empty_clip', 'no_regression'].includes(annotation.category)) {
     category = annotation.category;
+  } else if (revalidated && evidence.differences) {
+    category = 'not_reproduced';
   } else if (evidence.differences
     && ['rendering_suspected', 'formula_suspected', 'empty_clip_suspected'].includes(annotation?.category)) {
     category = annotation.category;
@@ -728,6 +738,8 @@ export function reviewAppearance(book, sheet, evidence) {
   }
   const appearances = {
     regression: { fill: '#b74913', edge: '#6d2606', text: '#ffffff', pattern: 'cross', label: 'Verified visual regression' },
+    no_regression: { fill: '#e3f1eb', edge: '#4c8a73', text: '#17644d', pattern: 'none', label: 'No visual regression · cause unclassified' },
+    not_reproduced: { fill: '#e1edf2', edge: '#648794', text: '#345765', pattern: 'none', label: 'Not reproduced in controlled revalidation' },
     rendering: { fill: '#fff0ce', edge: '#956118', text: '#744b10', pattern: 'horizontal', label: 'Rendering variation' },
     rendering_suspected: { fill: '#fff0ce', edge: '#956118', text: '#744b10', pattern: 'horizontal', label: 'Suspected rendering variation' },
     volatile: { fill: '#e9e4f7', edge: '#756294', text: '#493464', pattern: 'dots', label: 'Explained formula variation' },
@@ -751,7 +763,8 @@ export function reviewAppearance(book, sheet, evidence) {
     .map(value => ({ ...appearances[value], category: value }));
   return {
     ...appearances[category], label, category,
-    reviewLabel: reviewed ? 'Researcher reviewed' : evidence.differences ? 'Visual review required' : '',
+    reviewLabel: reviewed ? 'Researcher reviewed' : revalidated ? 'Controlled revalidation'
+      : evidence.differences ? 'Visual review required' : '',
     note: typeof explanation?.note === 'string' ? explanation.note : '',
     secondaryIndicators,
   };
