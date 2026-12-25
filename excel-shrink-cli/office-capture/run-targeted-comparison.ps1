@@ -14,6 +14,7 @@ param(
     [string]$XmlScratchRoot,
     [Parameter(Mandatory=$true)][string]$ObservatoryGroup,
     [string]$ReferencePlan,
+    [switch]$SavedState,
     [switch]$ObserveHiddenTailAliases,
     [string]$WorksheetView,
     [switch]$SkipCheckPerformance,
@@ -25,6 +26,9 @@ param(
     [ValidateRange(1, 86400)][int]$CaptureIdleTimeoutSeconds = 120
 )
 $ErrorActionPreference = 'Stop'
+if ($SavedState -and -not $ReferencePlan) {
+    throw 'Saved-state observations require an explicit reference plan.'
+}
 if ($ObserveHiddenTailAliases -and -not $ReferencePlan) {
     throw 'Hidden-tail observations require an explicit reference plan.'
 }
@@ -70,6 +74,7 @@ try {
         }
         $arguments = 'regression reference-compare --original "{0}" --default "{1}" --output "{2}" --plan "{3}"' -f `
             $Original, $Default, $Output, $ReferencePlan
+        if ($SavedState) { $arguments += ' --saved-state' }
         if ($ObserveHiddenTailAliases) { $arguments += ' --observe-hidden-tail-aliases' }
     } else {
         $arguments = 'regression targeted-compare --original "{0}" --default "{1}" --output "{2}" --observatory-group-dir "{3}" --host-script "{4}"' -f `

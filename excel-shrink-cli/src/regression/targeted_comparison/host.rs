@@ -836,6 +836,24 @@ impl ExcelHost {
         measured_geometry(&response["geometry"])
     }
 
+    /// Activate the private capture view before a reference geometry is frozen.
+    pub(super) fn prepare_capture_view(
+        &mut self,
+        lane: LaneId,
+        sheet: &str,
+        telemetry: &Telemetry,
+    ) -> Result<()> {
+        let response = self.call(
+            json!({"kind":"prepare_capture_view", "lane":lane.key(), "sheet":sheet}),
+            telemetry,
+        )?;
+        ensure!(
+            response["capture_view_prepared"] == true,
+            "Capture view was not prepared"
+        );
+        Ok(())
+    }
+
     /// Measure bounded same-sheet ranges with one Office.js synchronization per lane.
     pub(super) fn measure_ranges(
         &mut self,

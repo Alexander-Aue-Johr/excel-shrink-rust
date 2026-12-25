@@ -19,6 +19,10 @@ pub(crate) struct Args {
     plan: PathBuf,
     #[arg(long)]
     output: PathBuf,
+    /// Observe the supplied cached values without recalculating or saving them.
+    /// Intended for explicit fixed-value controls, not Full-Rebuild validation.
+    #[arg(long, conflicts_with_all = ["verify_objects", "observe_hidden_tail_aliases"])]
+    saved_state: bool,
     #[arg(long, default_value_t = 120, value_parser = clap::value_parser!(u64).range(1..))]
     operation_timeout_seconds: u64,
     /// Require supported native picture/chart bounds to fit inside the supplied areas.
@@ -37,10 +41,11 @@ struct Region {
     range: String,
 }
 
-/// Rebuild both working copies and render exactly the supplied reference areas.
+/// Render exactly the supplied reference areas in the explicitly selected state.
 /// Production selection, content clipping, CF proofs and chart exclusion never
 /// choose these ranges. The plan author owns their asserted full-area coverage.
 pub(crate) fn run(input: Args) -> Result<()> {
+    let saved_state = input.saved_state;
     let plan_bytes = fs::read(&input.plan)?;
     let regions = parse_plan(&plan_bytes)?;
     if input.observe_hidden_tail_aliases {
@@ -69,7 +74,8 @@ pub(crate) fn run(input: Args) -> Result<()> {
     };
     let mut receipt = json!({
         "version": 1, "status": "running", "regions": [],
-        "selection": "explicit_independent_reference_plan",
+        "selection": if saved_state { "explicit_saved_state_reference_plan" }
+            else { "explicit_independent_reference_plan" },
         "plan": serde_json::from_slice::<Value>(&plan_bytes)?,
         "plan_sha256": digest(&plan_bytes),
         "original_sha256": deltasieve_engine::reuse::file_sha256(&args.original)?,
@@ -78,15 +84,31 @@ pub(crate) fn run(input: Args) -> Result<()> {
         "started_at": chrono::Utc::now().to_rfc3339(),
         "limitations": [
             "Coverage is exactly the supplied areas; the command does not establish their completeness.",
-            "Both workbooks are rebuilt and saved in the native renderer before reference captures.",
+            if saved_state {
+                "Supplied cached values are observed with manual calculation; no Full Rebuild or save is performed."
+            } else {
+                "Both workbooks are rebuilt and saved in the native renderer before reference captures."
+            },
             "Oversized images and failed commands remain failed reference cases."
         ]
     });
+    receipt["full_rebuild_performed"] = json!(false);
+    receipt["save_performed"] = json!(false);
+    receipt["rebuilt_lanes"] = json!([]);
+    receipt["saved_lanes"] = json!([]);
     let started = Instant::now();
     let mut comparison = Comparison::prepare(&args)?;
     comparison.telemetry.update(|state| {
-        state.capture_policy = "explicit-reference-plan-v1";
-        state.execution_strategy = "reference-paired-rebuild-v1";
+        state.capture_policy = if saved_state {
+            "explicit-saved-state-reference-plan-v1"
+        } else {
+            "explicit-reference-plan-v1"
+        };
+        state.execution_strategy = if saved_state {
+            "reference-paired-saved-state-v1"
+        } else {
+            "reference-paired-rebuild-v1"
+        };
     })?;
     receipt["verify_objects"] = json!(input.verify_objects);
     receipt["observe_hidden_tail_aliases"] = json!(input.observe_hidden_tail_aliases);
@@ -106,6 +128,7 @@ pub(crate) fn run(input: Args) -> Result<()> {
         &mut receipt,
         input.verify_objects,
         input.observe_hidden_tail_aliases,
+        saved_state,
     );
     let cleanup = comparison.release_excel_and_wait_for_exit();
     let error = result.as_ref().err().or(cleanup.as_ref().err());
@@ -160,6 +183,7 @@ fn observe(
     receipt: &mut Value,
     verify_objects: bool,
     observe_alias_controls: bool,
+    saved_state: bool,
 ) -> Result<()> {
     publish(&comparison.args.output, receipt)?;
     comparison.open_workbooks(true)?;
@@ -167,14 +191,32 @@ fn observe(
         .excel
         .as_mut()
         .context("Reference Excel host is missing")?;
-    for lane in [LaneId::O, LaneId::SD] {
-        host.recalculate_workbook(lane, &comparison.telemetry)?;
-        host.save_workbook(lane, &comparison.telemetry)?;
+    if !saved_state {
+        for lane in [LaneId::O, LaneId::SD] {
+            host.recalculate_workbook(lane, &comparison.telemetry)?;
+            let rebuilt = receipt["rebuilt_lanes"].as_array_mut().unwrap();
+            rebuilt.push(json!(lane.key()));
+            receipt["full_rebuild_performed"] = json!(rebuilt.len() == 2);
+            host.save_workbook(lane, &comparison.telemetry)?;
+            let saved = receipt["saved_lanes"].as_array_mut().unwrap();
+            saved.push(json!(lane.key()));
+            receipt["save_performed"] = json!(saved.len() == 2);
+        }
     }
-    receipt["original_rebuilt_sha256"] = json!(deltasieve_engine::reuse::file_sha256(
+    let original_identity = if saved_state {
+        "original_observed_sha256"
+    } else {
+        "original_rebuilt_sha256"
+    };
+    let default_identity = if saved_state {
+        "default_observed_sha256"
+    } else {
+        "default_rebuilt_sha256"
+    };
+    receipt[original_identity] = json!(deltasieve_engine::reuse::file_sha256(
         &comparison.paths.original
     )?);
-    receipt["default_rebuilt_sha256"] = json!(deltasieve_engine::reuse::file_sha256(
+    receipt[default_identity] = json!(deltasieve_engine::reuse::file_sha256(
         &comparison.paths.default
     )?);
     if observe_alias_controls {
@@ -182,7 +224,11 @@ fn observe(
         publish(&comparison.args.output, receipt)?;
     }
     observe_diagnostic_shape_exports(
-        host, regions, &comparison.telemetry, &comparison.args.output, receipt,
+        host,
+        regions,
+        &comparison.telemetry,
+        &comparison.args.output,
+        receipt,
     )?;
     if verify_objects {
         objects::verify(
@@ -195,6 +241,11 @@ fn observe(
         publish(&comparison.args.output, receipt)?;
     }
     for (index, region) in regions.iter().enumerate() {
+        // First activation can settle Excel's lazy layout. Measure in the same
+        // gridline-free view used by capture, retaining the exact drift check.
+        for lane in [LaneId::O, LaneId::SD] {
+            host.prepare_capture_view(lane, &region.sheet, &comparison.telemetry)?;
+        }
         let measured = host.measure_ranges(
             &[
                 (LaneId::O, vec![region.clone()]),
@@ -229,7 +280,7 @@ fn observe(
             let observed: super::capture_layout::Geometry = serde_json::from_value(observed)?;
             ensure!(
                 observed == geometry,
-                "Reference geometry changed during capture"
+                "Reference geometry changed during capture: {geometry:?} -> {observed:?}"
             );
             images.push(Some(read_image(&path)?));
             retained.push(json!({
@@ -283,7 +334,8 @@ fn observe_diagnostic_shape_exports(
         (LaneId::SD, "default_rebuilt_sha256"),
     ] {
         let padded_group = std::env::var("EXCEL_SHRINK_DIAGNOSTIC_PADDED_GROUP").ok();
-        let diagnosis = host.diagnostic_shape_images(lane, &sheet, padded_group.as_deref(), telemetry)?;
+        let diagnosis =
+            host.diagnostic_shape_images(lane, &sheet, padded_group.as_deref(), telemetry)?;
         ensure!(
             diagnosis["diagnostic_only"] == true && diagnosis["coverage_qualified"] == false,
             "Shape export unexpectedly claims qualified coverage"
@@ -491,5 +543,29 @@ mod tests {
             assert!(parse_plan(text.as_bytes()).is_err(), "Accepted {text}");
         }
         Ok(())
+    }
+
+    #[test]
+    fn saved_state_requires_an_explicit_request_and_disallows_rebuilt_scene_extensions() {
+        let base = [
+            "reference-compare",
+            "--original",
+            "left.xlsx",
+            "--default",
+            "right.xlsx",
+            "--plan",
+            "plan.json",
+            "--output",
+            "output",
+        ];
+        assert!(!Args::try_parse_from(base).unwrap().saved_state);
+        let mut saved = base.to_vec();
+        saved.push("--saved-state");
+        assert!(Args::try_parse_from(saved.clone()).unwrap().saved_state);
+        for extension in ["--verify-objects", "--observe-hidden-tail-aliases"] {
+            let mut invalid = saved.clone();
+            invalid.push(extension);
+            assert!(Args::try_parse_from(invalid).is_err());
+        }
     }
 }

@@ -230,6 +230,34 @@ test('invalid geometry batches never load ranges or synchronize', async () => {
   }
 });
 
+test('reference view preparation settles the capture view without rendering or recalculating', async () => {
+  const savedHide = globalThis.CaptureGridlines.hide;
+  const calls = [];
+  const worksheet = {getRange() {assert.fail('Preparation must not read or render a range');}};
+  const context = {
+    workbook: {worksheets: {getItem: name => {
+      assert.equal(name, 'Cash Schedule');
+      return worksheet;
+    }}},
+    sync: async () => {calls.push('sync');}
+  };
+  globalThis.CaptureGridlines.hide = async (receivedContext, receivedWorksheet) => {
+    assert.equal(receivedContext, context);
+    assert.equal(receivedWorksheet, worksheet);
+    calls.push('capture-view');
+    return {scope: 'all_windows', window_count: 1};
+  };
+  try {
+    const result = await globalThis.TargetedDiagnosis.run(
+      {kind: 'prepare_capture_view', sheet: 'Cash Schedule'}, action => action(context));
+    assert.deepEqual(calls, ['capture-view', 'sync']);
+    assert.equal(result.capture_view_prepared, true);
+    assert.equal(result.gridlines.scope, 'all_windows');
+  } finally {
+    globalThis.CaptureGridlines.hide = savedHide;
+  }
+});
+
 test('capture checks visible geometry before rendering', async () => {
   let synchronizations = 0;
   const range = {

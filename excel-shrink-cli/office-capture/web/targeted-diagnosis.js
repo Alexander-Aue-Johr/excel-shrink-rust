@@ -366,6 +366,12 @@
     }
     return office(async context => {
       if (command.kind === 'worksheet_inventory') return worksheetInventory(context);
+      if (command.kind === 'prepare_capture_view') {
+        const worksheet = context.workbook.worksheets.getItem(command.sheet);
+        const gridlines = await CaptureGridlines.hide(context, worksheet);
+        await context.sync();
+        return {capture_view_prepared: true, gridlines};
+      }
       if (command.kind === 'capture_chart' && command.group_capture !== undefined) {
         return captureChartGroup(context, command);
       }
